@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { dashboardService } from '../services/dashboardService';
+import { usePreferences } from '../context/PreferencesContext';
 import PageHeader from '../components/common/PageHeader';
 import KpiCard from '../components/common/KpiCard';
 import ChartCard from '../components/common/ChartCard';
@@ -20,6 +21,8 @@ import PredictionCard from '../components/common/PredictionCard';
 import LoadingSkeleton from '../components/common/LoadingSkeleton';
 import ErrorState from '../components/common/ErrorState';
 import DomainDisclaimer from '../components/common/DomainDisclaimer';
+import Button from '../components/ui/Button';
+import ChennaiRiskMap from '../components/map/ChennaiRiskMap';
 import { PROVISIONAL_THRESHOLD_NOTICE } from '../utils/riskHelpers';
 
 const MODULE_LINKS = [
@@ -31,6 +34,7 @@ const MODULE_LINKS = [
 
 export default function DashboardPage() {
   const navigate = useNavigate();
+  const { prefs } = usePreferences();
   const { data, loading, error, refetch } = useAsyncData(
     () => dashboardService.getSummary(),
     []
@@ -39,33 +43,41 @@ export default function DashboardPage() {
   if (loading) return <LoadingSkeleton rows={4} />;
   if (error) return <ErrorState message={error} onRetry={refetch} />;
 
-  const { summary, groundwater_trend, supply_demand_trend, risk_distribution, recent_alerts, recent_predictions } =
-    data;
+  const {
+    summary,
+    groundwater_trend,
+    supply_demand_trend,
+    risk_distribution,
+    recent_alerts,
+    recent_predictions,
+  } = data;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageHeader
         title="Chennai Urban Water Risk Overview"
         subtitle="Executive synthesis across Groundwater, Water Scarcity, Flood Susceptibility, and Water Quality modules."
         badge="GCC Reference · Mock Adapter"
+        breadcrumbs={[{ label: 'JALNETRA', to: '/' }, { label: 'Overview' }, { label: 'Dashboard' }]}
         actions={
-          <button
-            type="button"
-            onClick={() => navigate('/map')}
-            className="inline-flex items-center gap-1.5 rounded-md border border-cyan-500/40 bg-cyan-500/10 px-3 py-1.5 text-xs font-medium text-cyan-300 hover:bg-cyan-500/20"
-          >
-            Open Risk Map
-            <ArrowUpRight className="h-3.5 w-3.5" />
-          </button>
+          <Button variant="secondary" onClick={() => navigate('/map')}>
+            Open Spatial Map
+            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Button>
         }
       />
 
-      <DomainDisclaimer title="Provisional Risk Scale Notice">
-        {PROVISIONAL_THRESHOLD_NOTICE} Module spatial resolutions vary (station vs. zone) and are displayed explicitly on each card.
-      </DomainDisclaimer>
+      {prefs.showProvisionalNotice && (
+        <DomainDisclaimer title="Provisional Risk Scale Notice">
+          {PROVISIONAL_THRESHOLD_NOTICE} Module spatial resolutions vary (station vs. zone) and are displayed explicitly on each card.
+        </DomainDisclaimer>
+      )}
 
       {/* Top KPI Row */}
-      <section aria-label="Overview metrics" className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-3">
+      <section
+        aria-label="Overview metrics"
+        className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
+      >
         <KpiCard
           title="Total Monitored Locations"
           value={summary.locations_monitored}
@@ -114,9 +126,7 @@ export default function DashboardPage() {
             data={groundwater_trend}
             xKey="month"
             yUnit="m"
-            series={[
-              { dataKey: 'depth_m_bgl', name: 'Depth (m bgl)', color: '#22D3EE' },
-            ]}
+            series={[{ dataKey: 'depth_m_bgl', name: 'Depth (m bgl)', color: '#28D7FF' }]}
           />
         </ChartCard>
 
@@ -131,15 +141,33 @@ export default function DashboardPage() {
             xKey="period"
             yUnit="MLD"
             series={[
-              { dataKey: 'supply_mld', name: 'Supply (MLD)', color: '#38BDF8' },
-              { dataKey: 'demand_mld', name: 'Demand (MLD)', color: '#F59E0B' },
+              { dataKey: 'supply_mld', name: 'Supply (MLD)', color: '#28D7FF' },
+              { dataKey: 'demand_mld', name: 'Demand (MLD)', color: '#1677FF' },
             ]}
           />
         </ChartCard>
       </section>
 
-      {/* Risk Distribution + Recent Alerts */}
+      {/* Geographical Context + Risk Distribution */}
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-5">
+        <ChartCard
+          title="Chennai Geographical Intelligence"
+          subtitle="Base map viewport centered on Greater Chennai Corporation"
+          badge="EPSG:4326"
+          className="lg:col-span-3"
+          actions={
+            <button
+              type="button"
+              onClick={() => navigate('/map')}
+              className="font-mono text-[11px] text-[#28D7FF] hover:underline"
+            >
+              Full Map ↗
+            </button>
+          }
+        >
+          <ChennaiRiskMap activeModule="all modules" heightClass="h-[245px]" interactive={false} />
+        </ChartCard>
+
         <ChartCard
           title="Provisional Risk Band Distribution (Mock)"
           subtitle="Counts grouped using provisional 0.00–1.00 thresholds"
@@ -150,23 +178,26 @@ export default function DashboardPage() {
             type="bar"
             data={risk_distribution}
             xKey="band"
-            series={[{ dataKey: 'count', name: 'Locations / Samples', color: '#06B6D4' }]}
-            height={230}
+            series={[{ dataKey: 'count', name: 'Locations / Samples', color: '#1677FF' }]}
+            height={245}
           />
         </ChartCard>
+      </section>
 
+      {/* Recent Alerts + Recent Prediction Activity */}
+      <section className="grid grid-cols-1 gap-4 lg:grid-cols-5">
         <ChartCard
           title="Recent Alerts (Mock)"
           subtitle="Latest threshold and model screening flags"
           badge="alerts"
-          className="lg:col-span-3"
+          className="lg:col-span-2"
           actions={
             <button
               type="button"
               onClick={() => navigate('/alerts')}
-              className="text-xs font-medium text-cyan-400 hover:text-cyan-300"
+              className="font-mono text-[11px] text-[#28D7FF] hover:underline"
             >
-              View all
+              View Queue
             </button>
           }
         >
@@ -176,33 +207,31 @@ export default function DashboardPage() {
             ))}
           </div>
         </ChartCard>
-      </section>
 
-      {/* Recent Prediction Activity */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Activity className="h-4 w-4 text-cyan-400" aria-hidden="true" />
-            <h2 className="text-sm font-semibold text-slate-100">
-              Recent Prediction Activity (Mock Stubs)
-            </h2>
+        <div className="space-y-3 lg:col-span-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Activity className="h-4 w-4 text-[#28D7FF]" aria-hidden="true" />
+              <h2 className="font-display text-sm font-semibold text-[#F5F8FF]">
+                Recent Prediction Activity (Mock Stubs)
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('/reports')}
+              className="font-mono text-[11px] text-[#28D7FF] hover:underline"
+            >
+              Export Reports
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => navigate('/reports')}
-            className="text-xs font-medium text-cyan-400 hover:text-cyan-300"
-          >
-            Export &amp; Reports
-          </button>
-        </div>
 
-        <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
-          {recent_predictions.map((pred) => (
-            <PredictionCard key={pred.id} prediction={pred} />
-          ))}
+          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+            {recent_predictions.map((pred) => (
+              <PredictionCard key={pred.id} prediction={pred} />
+            ))}
+          </div>
         </div>
       </section>
     </div>
   );
 }
-

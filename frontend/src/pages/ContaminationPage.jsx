@@ -1,4 +1,4 @@
-import { FlaskConical } from 'lucide-react';
+import { FlaskConical, Info } from 'lucide-react';
 import { useFilters } from '../context/FilterContext';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { contaminationService } from '../services/contaminationService';
@@ -11,6 +11,8 @@ import TrendChart from '../components/charts/TrendChart';
 import RiskBadge from '../components/common/RiskBadge';
 import LoadingSkeleton from '../components/common/LoadingSkeleton';
 import ErrorState from '../components/common/ErrorState';
+import DataTable from '../components/ui/DataTable';
+import Tooltip from '../components/ui/Tooltip';
 import { formatDateTime } from '../utils/formatters';
 
 export default function ContaminationPage() {
@@ -20,18 +22,79 @@ export default function ContaminationPage() {
     [selectedLocationId]
   );
 
-  if (loading) return <LoadingSkeleton rows={4} />;
+  if (loading && !data) return <LoadingSkeleton rows={4} />;
   if (error) return <ErrorState message={error} onRetry={refetch} />;
 
   const activeSample =
     data.samples.find((s) => s.location_id === selectedLocationId) || data.samples[0];
 
+  const sampleColumns = [
+    { key: 'location_name', label: 'Location', sortable: true },
+    {
+      key: 'sampled_at',
+      label: 'Sampled At',
+      sortable: true,
+      render: (s) => <span className="text-[#91A4BC]">{formatDateTime(s.sampled_at)}</span>,
+    },
+    { key: 'ph', label: 'pH', sortable: true, render: (s) => <span className="font-mono">{s.ph}</span> },
+    {
+      key: 'tds_mg_l',
+      label: 'TDS (mg/L)',
+      sortable: true,
+      render: (s) => <span className="font-mono">{s.tds_mg_l}</span>,
+    },
+    {
+      key: 'turbidity_ntu',
+      label: 'Turbidity (NTU)',
+      sortable: true,
+      render: (s) => <span className="font-mono">{s.turbidity_ntu}</span>,
+    },
+    {
+      key: 'dissolved_oxygen_mg_l',
+      label: 'DO (mg/L)',
+      sortable: true,
+      render: (s) => <span className="font-mono">{s.dissolved_oxygen_mg_l}</span>,
+    },
+    {
+      key: 'nitrate_mg_l',
+      label: 'Nitrate (mg/L)',
+      sortable: true,
+      render: (s) => <span className="font-mono">{s.nitrate_mg_l}</span>,
+    },
+    {
+      key: 'lab_verified',
+      label: 'Evidence',
+      render: (s) => (
+        <span
+          className={`rounded border px-1.5 py-0.5 font-mono text-[10px] ${
+            s.lab_verified
+              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+              : 'border-amber-500/30 bg-amber-500/10 text-amber-300'
+          }`}
+        >
+          {s.lab_verified ? 'Lab Verified' : 'Unverified Mock'}
+        </span>
+      ),
+    },
+    {
+      key: 'risk_score',
+      label: 'Indicator Band',
+      sortable: true,
+      render: (s) => <RiskBadge level={s.risk_level} score={s.risk_score} showScore />,
+    },
+  ];
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageHeader
         title="Water Quality & Contamination Analytics"
         subtitle="Physicochemical and biological water-quality indicators with laboratory verification tracking."
         badge="res: station · Evidence-Backed"
+        breadcrumbs={[
+          { label: 'JALNETRA', to: '/' },
+          { label: 'Intelligence' },
+          { label: 'Water Quality' },
+        ]}
         actions={<LocationSelector filterModule="contamination" />}
       />
 
@@ -40,7 +103,7 @@ export default function ContaminationPage() {
       </DomainDisclaimer>
 
       {/* Latest Parameter Indicators */}
-      <section className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-5">
+      <section className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
         <KpiCard
           title="pH Level"
           value={activeSample.ph}
@@ -91,7 +154,7 @@ export default function ContaminationPage() {
             xKey="month"
             yUnit="mg/L"
             series={[
-              { dataKey: 'tds_mg_l', name: 'TDS (mg/L)', color: '#22D3EE' },
+              { dataKey: 'tds_mg_l', name: 'TDS (mg/L)', color: '#28D7FF' },
               { dataKey: 'nitrate_mg_l', name: 'Nitrate (mg/L)', color: '#F59E0B' },
             ]}
           />
@@ -106,7 +169,7 @@ export default function ContaminationPage() {
             data={data.trends}
             xKey="month"
             series={[
-              { dataKey: 'ph', name: 'pH', color: '#38BDF8' },
+              { dataKey: 'ph', name: 'pH', color: '#1677FF' },
               { dataKey: 'turbidity_ntu', name: 'Turbidity (NTU)', color: '#FB923C' },
               { dataKey: 'dissolved_oxygen_mg_l', name: 'DO (mg/L)', color: '#34D399' },
             ]}
@@ -118,47 +181,20 @@ export default function ContaminationPage() {
         title="Station Sample Log (Mock)"
         subtitle="Shows lab_verified status alongside measured indicators — never auto-labels water safe/unsafe"
         badge="samples"
+        actions={
+          <Tooltip content="Potability determinations require verified laboratory records (lab_verified: true).">
+            <button
+              type="button"
+              aria-label="Evidence verification info"
+              className="text-[#91A4BC] hover:text-[#28D7FF]"
+            >
+              <Info className="h-4 w-4" />
+            </button>
+          </Tooltip>
+        }
       >
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-slate-800 text-[11px] uppercase text-slate-400">
-              <tr>
-                <th className="py-2 pr-3">Location</th>
-                <th className="py-2 px-2">Sampled At</th>
-                <th className="py-2 px-2">pH</th>
-                <th className="py-2 px-2">TDS (mg/L)</th>
-                <th className="py-2 px-2">Turbidity (NTU)</th>
-                <th className="py-2 px-2">DO (mg/L)</th>
-                <th className="py-2 px-2">Nitrate (mg/L)</th>
-                <th className="py-2 px-2">Evidence</th>
-                <th className="py-2 pl-2">Indicator Band</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-800/80 tabular-nums">
-              {data.samples.map((s) => (
-                <tr key={s.id} className="hover:bg-slate-900/40">
-                  <td className="py-2.5 pr-3 font-medium text-slate-200">{s.location_name}</td>
-                  <td className="py-2.5 px-2 text-slate-400">{formatDateTime(s.sampled_at)}</td>
-                  <td className="py-2.5 px-2 font-mono">{s.ph}</td>
-                  <td className="py-2.5 px-2 font-mono">{s.tds_mg_l}</td>
-                  <td className="py-2.5 px-2 font-mono">{s.turbidity_ntu}</td>
-                  <td className="py-2.5 px-2 font-mono">{s.dissolved_oxygen_mg_l}</td>
-                  <td className="py-2.5 px-2 font-mono">{s.nitrate_mg_l}</td>
-                  <td className="py-2.5 px-2">
-                    <span className="rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[10px] text-amber-300">
-                      {s.lab_verified ? 'Lab Verified' : 'Unverified Mock'}
-                    </span>
-                  </td>
-                  <td className="py-2.5 pl-2">
-                    <RiskBadge level={s.risk_level} score={s.risk_score} showScore />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable columns={sampleColumns} rows={data.samples} rowKey="id" />
       </ChartCard>
     </div>
   );
 }
-

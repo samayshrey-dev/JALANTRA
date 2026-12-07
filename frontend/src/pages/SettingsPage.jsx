@@ -1,84 +1,171 @@
-import { Cpu, Globe2, ShieldCheck, Sliders } from 'lucide-react';
+import { Bell, Cpu, Globe2, RotateCcw, ShieldCheck, Sliders, User } from 'lucide-react';
 import PageHeader from '../components/common/PageHeader';
 import DomainDisclaimer from '../components/common/DomainDisclaimer';
+import Button from '../components/ui/Button';
+import Select from '../components/ui/Select';
+import Input from '../components/ui/Input';
 import { USE_MOCK_FALLBACK } from '../services/apiClient';
+import { usePreferences } from '../context/PreferencesContext';
+import { useToast } from '../context/ToastContext';
 import { PROVISIONAL_RISK_BANDS, PROVISIONAL_THRESHOLD_NOTICE, RISK_STYLES } from '../utils/riskHelpers';
 
 export default function SettingsPage() {
+  const { prefs, updatePref, resetPrefs } = usePreferences();
+  const { pushToast } = useToast();
   const apiUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1';
   const studyCity = import.meta.env.VITE_DEFAULT_STUDY_CITY || 'Chennai';
 
+  const handleToggle = (key, label) => {
+    const next = !prefs[key];
+    updatePref(key, next);
+    pushToast({
+      title: `${label} ${next ? 'enabled' : 'disabled'}`,
+      tone: 'info',
+    });
+  };
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageHeader
-        title="System Configuration & Integrity"
-        subtitle="Study area defaults, provisional risk scale inspection, and API/ML adapter status."
-        badge="Phase 2 · Read-Only Config"
+        title="System Configuration & Preferences"
+        subtitle="Workspace display density, notification preferences, study area defaults, and provisional risk scale."
+        badge="Phase 2 · Local Preferences"
+        breadcrumbs={[{ label: 'JALNETRA', to: '/' }, { label: 'System' }, { label: 'Settings' }]}
+        actions={
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              resetPrefs();
+              pushToast({ title: 'Preferences reset to defaults', tone: 'info' });
+            }}
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            Reset Defaults
+          </Button>
+        }
       />
 
       <DomainDisclaimer title="Environment & Secret Discipline">
-        Runtime settings are injected via Vite environment variables (`.env`). No secrets, database credentials, or trained model binaries are stored in the frontend bundle.
+        API endpoints and runtime flags are loaded from Vite environment variables (`.env`). Display and notification preferences are stored locally in your browser without exposing secrets.
       </DomainDisclaimer>
 
+      {/* Account & Display + Notification Preferences */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <section className="tech-panel rounded-md p-4">
+        <section className="tech-panel space-y-4 rounded p-4">
           <div className="flex items-center gap-2 border-b border-[#183052] pb-2.5">
-            <Globe2 className="h-4 w-4 text-[#28D7FF]" aria-hidden="true" />
-            <h2 className="text-sm font-semibold text-[#F5F8FF]">Geospatial &amp; Study Area Defaults</h2>
+            <User className="h-4 w-4 text-[#28D7FF]" aria-hidden="true" />
+            <h2 className="font-display text-sm font-semibold text-[#F5F8FF]">
+              Analyst Profile &amp; Display
+            </h2>
           </div>
-          <dl className="mt-3 space-y-2.5 text-xs">
-            <div className="flex items-center justify-between border-b border-[#122440] pb-2">
-              <dt className="text-[#91A4BC]">Default Study City</dt>
-              <dd className="font-mono text-[#F5F8FF]">{studyCity}, Tamil Nadu, India</dd>
-            </div>
-            <div className="flex items-center justify-between border-b border-[#122440] pb-2">
-              <dt className="text-[#91A4BC]">Administrative Reference</dt>
-              <dd className="font-mono text-[#F5F8FF]">Greater Chennai Corporation (GCC)</dd>
-            </div>
-            <div className="flex items-center justify-between border-b border-[#122440] pb-2">
-              <dt className="text-[#91A4BC]">GeoJSON Exchange CRS</dt>
-              <dd className="font-mono text-[#28D7FF]">EPSG:4326</dd>
-            </div>
-            <div className="flex items-center justify-between">
-              <dt className="text-[#91A4BC]">Local Projected CRS</dt>
-              <dd className="font-mono text-[#91A4BC]">Configured in Phase 4 after GIS audit</dd>
-            </div>
-          </dl>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Input
+              label="Display Name"
+              value={prefs.displayName}
+              onChange={(e) => updatePref('displayName', e.target.value)}
+            />
+            <Select
+              label="Table Density"
+              value={prefs.density}
+              onChange={(val) => {
+                updatePref('density', val);
+                pushToast({ title: `Table density set to ${val}` });
+              }}
+              options={[
+                { value: 'comfortable', label: 'Comfortable' },
+                { value: 'compact', label: 'Compact' },
+              ]}
+            />
+          </div>
+
+          <div className="space-y-2.5 pt-1 text-xs">
+            <label className="flex cursor-pointer items-center justify-between rounded border border-[#183052] bg-[#050B16] px-3 py-2.5">
+              <span>
+                <span className="block font-medium text-[#F5F8FF]">Reduce Interface Motion</span>
+                <span className="text-[11px] text-[#91A4BC]">
+                  Minimizes transitions and animated effects across pages
+                </span>
+              </span>
+              <input
+                type="checkbox"
+                checked={prefs.reducedMotion}
+                onChange={() => handleToggle('reducedMotion', 'Reduced motion')}
+                className="h-4 w-4 accent-[#1677FF]"
+              />
+            </label>
+
+            <label className="flex cursor-pointer items-center justify-between rounded border border-[#183052] bg-[#050B16] px-3 py-2.5">
+              <span>
+                <span className="block font-medium text-[#F5F8FF]">Show Provisional Scale Banner</span>
+                <span className="text-[11px] text-[#91A4BC]">
+                  Displays threshold calibration notice on Overview Dashboard
+                </span>
+              </span>
+              <input
+                type="checkbox"
+                checked={prefs.showProvisionalNotice}
+                onChange={() => handleToggle('showProvisionalNotice', 'Provisional notice')}
+                className="h-4 w-4 accent-[#1677FF]"
+              />
+            </label>
+          </div>
         </section>
 
-        <section className="tech-panel rounded-md p-4">
+        <section className="tech-panel space-y-4 rounded p-4">
           <div className="flex items-center gap-2 border-b border-[#183052] pb-2.5">
-            <Cpu className="h-4 w-4 text-[#1677FF]" aria-hidden="true" />
-            <h2 className="text-sm font-semibold text-[#F5F8FF]">API &amp; ML Adapter Mode</h2>
+            <Bell className="h-4 w-4 text-[#1677FF]" aria-hidden="true" />
+            <h2 className="font-display text-sm font-semibold text-[#F5F8FF]">
+              Notification &amp; Adapter Settings
+            </h2>
           </div>
-          <dl className="mt-3 space-y-2.5 text-xs">
-            <div className="flex items-center justify-between border-b border-[#122440] pb-2">
-              <dt className="text-[#91A4BC]">API Base Endpoint</dt>
+
+          <Select
+            label="Alert Notification Threshold"
+            value={prefs.notifySeverity}
+            onChange={(val) => {
+              updatePref('notifySeverity', val);
+              pushToast({ title: 'Notification threshold updated' });
+            }}
+            options={[
+              { value: 'all', label: 'All Severities (Warning, High, Critical)' },
+              { value: 'high_critical', label: 'High & Critical Only' },
+              { value: 'critical_only', label: 'Critical Only' },
+            ]}
+          />
+
+          <dl className="space-y-2 pt-1 text-xs">
+            <div className="flex items-center justify-between border-b border-[#142947] pb-2">
+              <dt className="flex items-center gap-1.5 text-[#91A4BC]">
+                <Globe2 className="h-3.5 w-3.5 text-[#28D7FF]" aria-hidden="true" />
+                Default Study Area
+              </dt>
+              <dd className="font-mono text-[#F5F8FF]">{studyCity}, Tamil Nadu (GCC)</dd>
+            </div>
+            <div className="flex items-center justify-between border-b border-[#142947] pb-2">
+              <dt className="flex items-center gap-1.5 text-[#91A4BC]">
+                <Cpu className="h-3.5 w-3.5 text-[#1677FF]" aria-hidden="true" />
+                API Endpoint
+              </dt>
               <dd className="font-mono text-[#F5F8FF]">{apiUrl}</dd>
             </div>
-            <div className="flex items-center justify-between border-b border-[#122440] pb-2">
-              <dt className="text-[#91A4BC]">Mock Fallback Mode</dt>
-              <dd className="font-mono text-[#28D7FF]">
-                {USE_MOCK_FALLBACK ? 'ENABLED (is_mock: true)' : 'DISABLED (Live API)'}
-              </dd>
-            </div>
-            <div className="flex items-center justify-between border-b border-[#122440] pb-2">
-              <dt className="text-[#91A4BC]">Confidence Score Policy</dt>
-              <dd className="font-mono text-[#F5F8FF]">null unless model-validated</dd>
-            </div>
             <div className="flex items-center justify-between">
-              <dt className="text-[#91A4BC]">Backend &amp; ML Integration</dt>
-              <dd className="font-mono text-[#91A4BC]">Scheduled for Phases 3 &amp; 5</dd>
+              <dt className="text-[#91A4BC]">Adapter Mode</dt>
+              <dd className="font-mono text-[#28D7FF]">
+                {USE_MOCK_FALLBACK ? 'Mock Adapter (is_mock: true)' : 'Live Django API'}
+              </dd>
             </div>
           </dl>
         </section>
       </div>
 
-      <section className="tech-panel rounded-md p-4">
+      {/* Provisional Risk Bands */}
+      <section className="tech-panel rounded p-4">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#183052] pb-2.5">
           <div className="flex items-center gap-2">
             <Sliders className="h-4 w-4 text-[#28D7FF]" aria-hidden="true" />
-            <h2 className="text-sm font-semibold text-[#F5F8FF]">
+            <h2 className="font-display text-sm font-semibold text-[#F5F8FF]">
               Provisional Risk Classification Bands (0.00–1.00)
             </h2>
           </div>

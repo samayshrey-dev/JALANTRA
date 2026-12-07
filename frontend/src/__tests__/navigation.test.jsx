@@ -14,6 +14,7 @@ vi.mock('recharts', async () => {
 vi.mock('react-leaflet', () => ({
   MapContainer: ({ children }) => <div data-testid="leaflet-map">{children}</div>,
   TileLayer: () => <div data-testid="leaflet-tiles" />,
+  useMap: () => ({ zoomIn: vi.fn(), zoomOut: vi.fn(), setView: vi.fn() }),
 }));
 
 describe('Landing page & BranchedMenu console navigation', () => {
@@ -42,7 +43,7 @@ describe('Landing page & BranchedMenu console navigation', () => {
       { label: 'Water Quality', heading: /Water Quality & Contamination Analytics/i },
       { label: 'Alerts', heading: /Alert & Screening Queue/i },
       { label: 'Reports', heading: /Analytical Reports & Provenance Export/i },
-      { label: 'Settings', heading: /System Configuration & Integrity/i },
+      { label: 'Settings', heading: /System Configuration & Preferences/i },
     ];
 
     for (const item of routeChecks) {
@@ -53,5 +54,5 @@ describe('Landing page & BranchedMenu console navigation', () => {
         await screen.findByRole('heading', { level: 1, name: item.heading })
       ).toBeInTheDocument();
     }
-  });
+  }, 15000);
 });

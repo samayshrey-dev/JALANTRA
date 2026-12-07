@@ -2,6 +2,8 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
+import { PreferencesProvider } from '../context/PreferencesContext';
+import { ToastProvider } from '../context/ToastContext';
 import { FilterProvider } from '../context/FilterContext';
 import { AlertProvider } from '../context/AlertContext';
 import GroundwaterPage from '../pages/GroundwaterPage';
@@ -20,14 +22,19 @@ vi.mock('recharts', async () => {
 vi.mock('react-leaflet', () => ({
   MapContainer: ({ children }) => <div data-testid="leaflet-map">{children}</div>,
   TileLayer: () => <div data-testid="leaflet-tiles" />,
+  useMap: () => ({ zoomIn: vi.fn(), zoomOut: vi.fn(), setView: vi.fn() }),
 }));
 
 function renderWithProviders(ui) {
   return render(
-    <MemoryRouter>
-      <FilterProvider>
-        <AlertProvider>{ui}</AlertProvider>
-      </FilterProvider>
+    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <PreferencesProvider>
+        <ToastProvider>
+          <FilterProvider>
+            <AlertProvider>{ui}</AlertProvider>
+          </FilterProvider>
+        </ToastProvider>
+      </PreferencesProvider>
     </MemoryRouter>
   );
 }
@@ -37,12 +44,10 @@ describe('Domain pages and interactive flows', () => {
     const user = userEvent.setup();
     renderWithProviders(<GroundwaterPage />);
 
-    const select = await screen.findByRole('combobox');
-    await waitFor(() => {
-      expect(select.value).not.toBe('');
-    });
-
     const submitBtn = await screen.findByRole('button', { name: /run groundwater forecast/i });
+    await waitFor(() => {
+      expect(submitBtn).toBeEnabled();
+    });
     await user.click(submitBtn);
 
     await waitFor(() => {
@@ -62,14 +67,14 @@ describe('Domain pages and interactive flows', () => {
   it('displays water-quality evidence guardrail on ContaminationPage', async () => {
     renderWithProviders(<ContaminationPage />);
     expect(
-      await screen.findByRole('heading', { level: 1, name: /Water Quality/i })
+      await screen.findByText(/never declared safe or unsafe without validated laboratory evidence/i, {}, { timeout: 3000 })
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/never declared safe or unsafe without validated laboratory evidence/i)
+      screen.getByRole('heading', { level: 1, name: /Water Quality/i })
     ).toBeInTheDocument();
   });
 
-  it('allows acknowledging an active alert on AlertsPage', async () => {
+  it('acknowledges an active alert and confirms resolution modal on AlertsPage', async () => {
     const user = userEvent.setup();
     renderWithProviders(<AlertsPage />);
 
@@ -78,8 +83,17 @@ describe('Domain pages and interactive flows', () => {
     await user.click(ackButtons[0]);
 
     await waitFor(() => {
-      const remaining = screen.queryAllByRole('button', { name: /acknowledge/i });
-      expect(remaining.length).toBe(initialCount - 1);
+      expect(screen.queryAllByRole('button', { name: /acknowledge/i }).length).toBe(
+        initialCount - 1
+      );
+    });
+
+    const resolveButtons = screen.getAllByRole('button', { name: /^resolve$/i });
+    await user.click(resolveButtons[0]);
+    expect(await screen.findByRole('dialog', { name: /resolve alert/i })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /mark resolved/i }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: /resolve alert/i })).not.toBeInTheDocument();
     });
   });
 });

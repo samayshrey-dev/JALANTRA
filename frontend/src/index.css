@@ -26,6 +26,13 @@
   font-variant-numeric: tabular-nums;
 }
 
+.reduce-motion *,
+.reduce-motion *::before,
+.reduce-motion *::after {
+  animation-duration: 0.001ms !important;
+  transition-duration: 0.001ms !important;
+}
+
 .tech-grid-bg {
   background-image:
     linear-gradient(to right, rgba(36, 70, 109, 0.14) 1px, transparent 1px),
