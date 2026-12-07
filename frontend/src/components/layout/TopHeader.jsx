@@ -97,7 +97,7 @@ export default function TopHeader({ onMenuOpen }) {
           <Menu className="h-4 w-4" />
         </button>
 
-        <h2 className="font-display text-sm font-semibold text-[#F5F8FF] sm:text-base">
+        <h2 className="text-sm font-medium tracking-[-0.02em] text-[#F5F8FF] sm:text-base">
           {pageTitle}
         </h2>
 

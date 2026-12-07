@@ -91,15 +91,15 @@ export default function Sidebar({ isOpen, onClose }) {
           isOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="flex h-14 items-center justify-between border-b border-[#183052] px-4">
+        <div className="flex h-14 items-center justify-between border-b border-[#172B47] px-4">
           <Link to="/" onClick={onClose} className="flex items-center gap-2.5">
-            <img src={logoUrl} alt="JALNETRA logo" className="h-8 w-8" />
+            <img src={logoUrl} alt="JALNETRA logo" className="h-7 w-7" />
             <div>
-              <span className="font-display block text-sm font-bold tracking-[0.12em] text-[#F5F8FF]">
-                JALNETRA
+              <span className="block text-sm font-medium tracking-[-0.02em] text-[#F5F8FF]">
+                JALNETRA<sup className="ml-0.5 text-[9px] text-[#91A4BC]">®</sup>
               </span>
-              <span className="block font-mono text-[10px] uppercase tracking-[0.16em] text-[#28D7FF]">
-                Mission Console
+              <span className="block text-[10px] tracking-[0.04em] text-[#91A4BC]">
+                Water Intelligence
               </span>
             </div>
           </Link>

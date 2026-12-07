@@ -2,181 +2,228 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
+  ChevronDown,
   CloudRain,
-  Cpu,
-  Database,
   Droplets,
   FlaskConical,
   Gauge,
-  Globe2,
-  MapPin,
-  ShieldCheck,
 } from 'lucide-react';
 import DarkVeil from '../components/effects/DarkVeil';
 import ScrambledText from '../components/effects/ScrambledText';
 import ChennaiRiskMap from '../components/map/ChennaiRiskMap';
 import logoUrl from '../assets/logo.svg';
 
-const MODULES = [
+const PROGRAMS = [
   {
-    code: 'MOD-01',
+    number: '01',
     title: 'Groundwater Depletion',
     route: '/groundwater',
     icon: Droplets,
-    resolution: 'station',
-    unit: 'm bgl',
+    meta: 'Station resolution · m bgl',
     summary:
-      'Monitors borewell water-table depth below ground level, tracks seasonal pre/post-monsoon recovery, and runs location-first depletion horizon estimates.',
+      'Longitudinal borewell depth tracking below ground level, pre- and post-monsoon seasonal comparisons, and location-first depletion horizon estimates.',
   },
   {
-    code: 'MOD-02',
-    title: 'Water Scarcity',
+    number: '02',
+    title: 'Urban Water Scarcity',
     route: '/scarcity',
     icon: Gauge,
-    resolution: 'zone',
-    unit: 'MLD',
+    meta: 'Zone resolution · MLD',
     summary:
-      'Evaluates urban supply against projected demand in million litres per day to surface supply-demand deficits and scarcity pressure across zones.',
+      'Supply-versus-demand accounting in million litres per day across urban zones to quantify recurring deficits and seasonal water stress.',
   },
   {
-    code: 'MOD-03',
+    number: '03',
     title: 'Flood Susceptibility',
     route: '/flooding',
     icon: CloudRain,
-    resolution: 'zone',
-    unit: 'index (0–1)',
+    meta: 'Zone resolution · Susceptibility index',
     summary:
-      'Maps structural flood-prone terrain using elevation, slope, drainage capacity, impervious surface cover, and rainfall scenarios. Not real-time forecasting.',
+      'Structural terrain vulnerability mapping combining elevation, slope, drainage capacity, and impervious cover. Distinct from real-time flood forecasting.',
   },
   {
-    code: 'MOD-04',
-    title: 'Water Contamination',
+    number: '04',
+    title: 'Water Quality & Contamination',
     route: '/contamination',
     icon: FlaskConical,
-    resolution: 'station',
-    unit: 'pH / mg/L / NTU',
+    meta: 'Station resolution · pH / mg/L / NTU',
     summary:
-      'Analyzes physicochemical and biological indicators with explicit lab-verification provenance—never declaring potability without validated evidence.',
+      'Indicator monitoring across physicochemical and biological parameters with explicit lab-verification provenance—never claiming safety without validated proof.',
   },
 ];
 
-const PIPELINE_STEPS = [
+const MILESTONES = [
   {
-    step: '01',
-    title: 'Environmental & GIS Ingestion',
-    detail:
-      'Records source, date, spatial resolution, and licence for every Chennai GCC and station dataset.',
+    phase: 'Step 01',
+    title: 'Source-Verified Ingestion',
+    description:
+      'Every dataset enters with documented publisher, collection date, spatial granularity, and licence—keeping mock placeholders strictly isolated from observed records.',
   },
   {
-    step: '02',
-    title: 'PostGIS Spatial Anchor',
-    detail:
-      'Hierarchical City → Zone → Ward → Station model exchanging geometries strictly in EPSG:4326.',
+    phase: 'Step 02',
+    title: 'Chennai GCC Spatial Anchor',
+    description:
+      'Built around Greater Chennai Corporation zones, wards, and monitoring stations using EPSG:4326 GeoJSON exchange, extensible to additional Indian cities.',
   },
   {
-    step: '03',
-    title: 'Isolated ML Contracts',
-    detail:
-      'Four independent inference interfaces returning null confidence unless validated by the trained model.',
+    phase: 'Step 03',
+    title: 'Dedicated ML Contracts',
+    description:
+      'Four separate predictors communicate over validated feature schemas, returning null confidence unless the trained model produces a calibrated estimate.',
   },
   {
-    step: '04',
-    title: 'Provisional Risk & Alerting',
-    detail:
-      'Configurable 0.00–1.00 display bands driving triage alerts, trend charts, and auditable CSV exports.',
+    phase: 'Step 04',
+    title: 'Transparent Risk & Reporting',
+    description:
+      'Normalized 0.00–1.00 scores group into provisional display bands for triage alerts, trend charts, and auditable CSV or JSON reports.',
   },
 ];
 
 export default function LandingPage() {
-  const [previewModule, setPreviewModule] = useState('groundwater');
+  const [previewModule, setPreviewModule] = useState('Groundwater Depletion');
+  const [openDropdown, setOpenDropdown] = useState(null);
 
   return (
-    <div className="min-h-screen bg-[#050B16] text-[#F5F8FF]">
-      {/* Floating Mission Header */}
-      <header className="fixed inset-x-0 top-0 z-30 border-b border-[#183052]/80 bg-[#050B16]/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
+    <div className="min-h-screen bg-[#060F1E] text-[#F5F8FF]">
+      {/* Top Editorial Announcement Strip (RadiatingHope style) */}
+      <div className="border-b border-[#172B47] bg-[#0B1F3A] px-4 py-2 text-xs">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 sm:px-2">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="rounded-sm bg-[#1677FF] px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-white">
+              Study Area
+            </span>
+            <p className="text-[#D8E4F5]">
+              <strong className="font-medium text-white">Chennai, Tamil Nadu:</strong> Active
+              Greater Chennai Corporation reference build running in Phase 2 mock-adapter mode.
+            </p>
+          </div>
+          <Link
+            to="/reports"
+            className="inline-flex items-center gap-1.5 font-medium text-[#28D7FF] transition-colors hover:text-white"
+          >
+            <span>Review provenance</span>
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+        </div>
+      </div>
+
+      {/* Editorial Navigation Header */}
+      <header className="sticky top-0 z-30 border-b border-[#172B47]/80 bg-[#060F1E]/90 backdrop-blur-md">
+        <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between px-4 sm:px-6">
           <Link to="/" className="flex items-center gap-3">
             <img src={logoUrl} alt="JALNETRA emblem" className="h-8 w-8" />
-            <div>
-              <span className="font-display block text-sm font-bold tracking-[0.12em] text-[#F5F8FF]">
-                JALNETRA
-              </span>
-              <span className="block font-mono text-[10px] uppercase tracking-[0.18em] text-[#28D7FF]">
-                Urban Water Intelligence
-              </span>
-            </div>
+            <span className="text-base font-medium tracking-[-0.02em] text-[#F5F8FF]">
+              JALNETRA<sup className="ml-0.5 text-[10px] text-[#91A4BC]">®</sup>
+            </span>
           </Link>
 
           <nav
             aria-label="Landing navigation"
-            className="hidden items-center gap-7 text-xs font-medium text-[#91A4BC] md:flex"
+            className="hidden items-center gap-7 text-sm font-normal text-[#C8D6E8] md:flex"
           >
-            <a href="#mission" className="transition-colors hover:text-[#F5F8FF]">
-              Mission
+            <a href="#mission" className="transition-colors hover:text-white">
+              Our Why
             </a>
-            <a href="#modules" className="transition-colors hover:text-[#F5F8FF]">
-              Modules
+
+            <div
+              className="relative"
+              onMouseEnter={() => setOpenDropdown('programs')}
+              onMouseLeave={() => setOpenDropdown(null)}
+            >
+              <button
+                type="button"
+                aria-expanded={openDropdown === 'programs'}
+                onClick={() =>
+                  setOpenDropdown((prev) => (prev === 'programs' ? null : 'programs'))
+                }
+                className="inline-flex items-center gap-1 transition-colors hover:text-white"
+              >
+                <span>Modules</span>
+                <ChevronDown className="h-3.5 w-3.5 opacity-70" aria-hidden="true" />
+              </button>
+              {openDropdown === 'programs' && (
+                <div className="absolute left-0 top-full w-64 pt-2">
+                  <div className="rounded border border-[#1E3A5F] bg-[#0A172B] p-2 shadow-2xl">
+                    {PROGRAMS.map((prog) => (
+                      <Link
+                        key={prog.route}
+                        to={prog.route}
+                        onClick={() => setOpenDropdown(null)}
+                        className="block rounded px-3 py-2 text-xs text-[#C8D6E8] transition-colors hover:bg-[#112544] hover:text-white"
+                      >
+                        <span className="block font-medium text-[#F5F8FF]">{prog.title}</span>
+                        <span className="mt-0.5 block text-[11px] text-[#91A4BC]">
+                          {prog.meta}
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <a href="#geospatial" className="transition-colors hover:text-white">
+              Chennai Map
             </a>
-            <a href="#geospatial" className="transition-colors hover:text-[#F5F8FF]">
-              Geospatial
+            <a href="#process" className="transition-colors hover:text-white">
+              Methodology
             </a>
-            <a href="#architecture" className="transition-colors hover:text-[#F5F8FF]">
-              How It Works
-            </a>
+            <Link to="/alerts" className="transition-colors hover:text-white">
+              Alerts
+            </Link>
           </nav>
 
-          <div className="flex items-center gap-2.5">
-            <span className="hidden rounded border border-[#24466D] bg-[#091426] px-2.5 py-1 font-mono text-[10px] text-[#28D7FF] sm:inline-block">
-              PHASE 2 · MOCK MODE
-            </span>
+          <div className="flex items-center gap-3">
+            <Link
+              to="/map"
+              className="hidden text-xs font-medium text-[#C8D6E8] transition-colors hover:text-[#28D7FF] sm:inline-block"
+            >
+              Risk Map
+            </Link>
             <Link
               to="/dashboard"
-              className="inline-flex items-center gap-2 rounded border border-[#1677FF] bg-[#1677FF] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#2584FF]"
+              className="inline-flex items-center gap-2 rounded-full bg-[#1677FF] px-5 py-2.5 text-xs font-medium text-white transition-colors hover:bg-[#2584FF]"
             >
-              Launch Console
+              <span>Launch Console</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </div>
         </div>
       </header>
 
-      {/* SECTION 1: FULL-SCREEN CINEMATIC HERO */}
-      <section className="relative flex min-h-screen flex-col justify-between overflow-hidden pt-16">
+      {/* SECTION 1: FULL-BLEED ATMOSPHERIC HERO */}
+      <section className="relative flex min-h-[86vh] flex-col justify-between overflow-hidden bg-[#060F1E]">
         <div className="absolute inset-0 z-0">
           <DarkVeil
             color="#1677FF"
-            speed={0.5}
+            speed={0.45}
             scale={1}
             rotation={0}
             flow={1}
             warp={0}
             variation={0}
             sheen={0}
-            glow={0.4}
-            brightness={1}
+            glow={0.35}
+            brightness={0.95}
             grain={0.03}
             quality={0.5}
-            fade={0}
+            fade={0.15}
             opacity={1}
             mouseInteraction
             mouseStrength={1}
             intro
             lightMode={false}
           />
-          <div className="tech-grid-bg absolute inset-0 opacity-60" />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#050B16]/40 via-transparent to-[#050B16]" />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#060F1E]/35 via-transparent to-[#060F1E]/95" />
         </div>
 
-        <div className="relative z-10 mx-auto flex w-full max-w-7xl flex-1 flex-col justify-center px-4 py-16 sm:px-6 lg:py-24">
-          <div className="max-w-4xl">
-            <div className="inline-flex items-center gap-2.5 rounded border border-[#24466D] bg-[#091426]/85 px-3 py-1.5 backdrop-blur-sm">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#28D7FF] shadow-[0_0_8px_#28D7FF]" />
-              <span className="font-mono text-[11px] font-medium uppercase tracking-[0.22em] text-[#28D7FF]">
-                India Water Intelligence Initiative
-              </span>
-            </div>
+        <div className="relative z-10 mx-auto flex w-full max-w-7xl flex-1 flex-col justify-center px-4 py-20 sm:px-6 lg:py-28">
+          <div className="max-w-4xl space-y-6">
+            <p className="text-xs font-medium uppercase tracking-[0.16em] text-[#28D7FF]">
+              India Water Intelligence Initiative
+            </p>
 
-            <h1 className="font-display mt-7 text-4xl font-bold leading-[1.08] tracking-tight text-[#F5F8FF] sm:text-5xl lg:text-6xl">
+            <h1 className="text-4xl font-normal leading-[1.06] tracking-[-0.04em] text-[#F5F8FF] sm:text-6xl lg:text-[4.5rem]">
               <ScrambledText
                 className="scrambled-text-demo block"
                 effect="scramble"
@@ -191,11 +238,11 @@ export default function LandingPage() {
               >
                 WATER IS OUR FUTURE.
               </ScrambledText>
-              <span className="mt-2 block text-[#91A4BC]">
+              <span className="mt-2 block text-[#C8D6E8]">
                 <ScrambledText
                   effect="scramble"
                   radius={100}
-                  strength={0.9}
+                  strength={0.85}
                   trail={0.5}
                   duration={1.35}
                   speed={0.5}
@@ -203,173 +250,151 @@ export default function LandingPage() {
                   clickBurst
                   intro
                 >
-                  PROTECTING IT STARTS WITH INTELLIGENCE.
+                  Protecting it starts with intelligence.
                 </ScrambledText>
               </span>
             </h1>
 
-            <p className="mt-6 max-w-2xl text-sm leading-relaxed text-[#C8D6E8] sm:text-base">
-              JALNETRA transforms environmental data, geospatial intelligence and artificial
-              intelligence into actionable urban water risk insights — engineered for{' '}
-              <span className="font-medium text-[#F5F8FF]">Chennai, Tamil Nadu</span> using
-              Greater Chennai Corporation geography and built to scale nationwide.
+            <p className="max-w-2xl text-base font-normal leading-[1.55] text-[#C8D6E8] sm:text-lg">
+              JALNETRA brings together environmental monitoring, geospatial analysis, and
+              machine learning to help cities anticipate water stress—beginning with Chennai,
+              Tamil Nadu.
             </p>
 
-            <div className="mt-8 flex flex-wrap items-center gap-3.5">
+            <div className="flex flex-wrap items-center gap-4 pt-2">
               <Link
                 to="/dashboard"
-                className="inline-flex items-center gap-2 rounded border border-[#28D7FF]/40 bg-[#1677FF] px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-white transition-colors hover:bg-[#2383FF]"
+                className="inline-flex items-center gap-2 rounded-full bg-[#F5F8FF] px-6 py-3 text-sm font-medium text-[#060F1E] transition-colors hover:bg-[#28D7FF]"
               >
-                Enter Intelligence Console
+                <span>Explore the Console</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
               <Link
                 to="/map"
-                className="inline-flex items-center gap-2 rounded border border-[#24466D] bg-[#091426]/85 px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-[#F5F8FF] backdrop-blur-sm transition-colors hover:border-[#28D7FF]/60 hover:text-[#28D7FF]"
+                className="inline-flex items-center gap-2 rounded-full border border-[#F5F8FF]/30 px-6 py-3 text-sm font-normal text-[#F5F8FF] transition-colors hover:border-[#28D7FF] hover:text-[#28D7FF]"
               >
-                <Globe2 className="h-4 w-4 text-[#28D7FF]" aria-hidden="true" />
-                Explore Risk Map
+                <span>View Chennai Map</span>
               </Link>
             </div>
           </div>
         </div>
 
-        {/* Telemetry Provenance Strip */}
-        <div className="relative z-10 border-t border-[#183052] bg-[#050B16]/90 backdrop-blur-md">
-          <div className="mx-auto grid max-w-7xl grid-cols-2 gap-4 px-4 py-4 font-mono text-[11px] sm:px-6 lg:grid-cols-4">
-            <div>
-              <span className="block text-[#91A4BC]">INITIAL STUDY AREA</span>
-              <span className="mt-0.5 block text-[#F5F8FF]">Chennai, Tamil Nadu (GCC)</span>
-            </div>
-            <div>
-              <span className="block text-[#91A4BC]">SPATIAL EXCHANGE</span>
-              <span className="mt-0.5 block text-[#28D7FF]">GeoJSON · EPSG:4326</span>
-            </div>
-            <div>
-              <span className="block text-[#91A4BC]">RISK SCALE</span>
-              <span className="mt-0.5 block text-[#F5F8FF]">0.00–1.00 (Provisional Bands)</span>
-            </div>
-            <div>
-              <span className="block text-[#91A4BC]">DATA ADAPTER STATUS</span>
-              <span className="mt-0.5 block text-[#28D7FF]">Phase 2 Mock Mode (is_mock: true)</span>
-            </div>
+        <div className="relative z-10 border-t border-[#F5F8FF]/10">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4 text-xs text-[#91A4BC] sm:px-6">
+            <span>Reference Jurisdiction: Greater Chennai Corporation (GCC)</span>
+            <span>GeoJSON Exchange: EPSG:4326 · Provisional Scale 0.00–1.00</span>
           </div>
         </div>
       </section>
 
-      {/* SECTION 2: MISSION & SCIENTIFIC INTEGRITY */}
-      <section id="mission" className="border-t border-[#183052] bg-[#071020] py-20">
+      {/* SECTION 2: OUR WHY & MISSION (Light Editorial Paper Band — RadiatingHope rhythm) */}
+      <section id="mission" className="bg-[#F7F9FC] py-24 text-[#0B1F3A]">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
+          <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
             <div className="lg:col-span-5">
-              <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-[#28D7FF]">
-                01 // Mission &amp; Integrity
-              </span>
-              <h2 className="font-display mt-3 text-2xl font-bold tracking-tight text-[#F5F8FF] sm:text-3xl">
+              <p className="text-xs font-medium uppercase tracking-[0.14em] text-[#1677FF]">
+                Our Why &amp; Mission
+              </p>
+              <h2 className="mt-4 text-3xl font-normal leading-[1.15] tracking-[-0.03em] text-[#0B1F3A] sm:text-4xl">
                 <ScrambledText intro={false} clickBurst>
-                  BUILT FOR SCIENTIFIC HONESTY.
+                  Urban water risk demands clarity, not guesswork.
                 </ScrambledText>
               </h2>
-              <p className="mt-4 text-sm leading-relaxed text-[#91A4BC]">
-                Urban water decisions cannot rely on opaque black-box scores or fabricated map
-                overlays. JALNETRA enforces strict separation between historical field
-                observations, ML model outputs, and pre-integration mock placeholders.
-              </p>
-              <div className="mt-6 flex items-center gap-2 text-xs text-[#28D7FF]">
-                <MapPin className="h-4 w-4" aria-hidden="true" />
-                <span>Reference Geography: Greater Chennai Corporation Zones &amp; Wards</span>
-              </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-7">
-              {[
-                {
-                  title: 'Resolution Honesty',
-                  text: 'Never claims ward-level precision when underlying borewell or water-quality datasets only support station or zone granularity.',
-                },
-                {
-                  title: 'Validated Confidence Only',
-                  text: 'Confidence scores remain null unless the trained model supplies a calibrated, validated estimate—never hardcoded.',
-                },
-                {
-                  title: 'Susceptibility ≠ Forecasting',
-                  text: 'Flood analytics explicitly model terrain and drainage susceptibility under rainfall scenarios, distinct from real-time flood alerts.',
-                },
-                {
-                  title: 'Evidence-Backed Quality',
-                  text: 'Water-quality indicators track laboratory verification status and never declare water safe or unsafe without validated proof.',
-                },
-              ].map((card) => (
-                <div key={card.title} className="tech-panel rounded p-5">
-                  <div className="flex items-center gap-2">
-                    <ShieldCheck className="h-4 w-4 text-[#28D7FF]" aria-hidden="true" />
-                    <h3 className="text-sm font-semibold text-[#F5F8FF]">{card.title}</h3>
-                  </div>
-                  <p className="mt-2 text-xs leading-relaxed text-[#91A4BC]">{card.text}</p>
+            <div className="space-y-8 lg:col-span-7">
+              <p className="text-base leading-[1.6] text-[#334E6E] sm:text-lg">
+                Coastal megacities face four intersecting water pressures: declining aquifer
+                tables, seasonal supply–demand deficits, localized drainage flooding, and
+                water-quality degradation. JALNETRA organizes these observations into one
+                auditable system where historical measurements stay strictly separated from
+                predictive estimates.
+              </p>
+
+              <div className="grid grid-cols-1 gap-8 border-t border-[#D6E0EC] pt-8 sm:grid-cols-3">
+                <div>
+                  <p className="text-3xl font-normal tracking-[-0.03em] text-[#0B1F3A] sm:text-4xl">
+                    4 Modules
+                  </p>
+                  <p className="mt-2 text-xs leading-relaxed text-[#486588]">
+                    Groundwater, water scarcity, flood susceptibility, and contamination screening.
+                  </p>
                 </div>
-              ))}
+                <div>
+                  <p className="text-3xl font-normal tracking-[-0.03em] text-[#0B1F3A] sm:text-4xl">
+                    Honest Scale
+                  </p>
+                  <p className="mt-2 text-xs leading-relaxed text-[#486588]">
+                    Reports station or zone granularity accurately—never fabricating ward polygons.
+                  </p>
+                </div>
+                <div>
+                  <p className="text-3xl font-normal tracking-[-0.03em] text-[#0B1F3A] sm:text-4xl">
+                    Null Default
+                  </p>
+                  <p className="mt-2 text-xs leading-relaxed text-[#486588]">
+                    Confidence stays null unless a trained model provides a validated estimate.
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* SECTION 3: FOUR INTELLIGENCE MODULES */}
-      <section id="modules" className="border-t border-[#183052] bg-[#050B16] py-20">
+      {/* SECTION 3: CORE PROGRAMS (Clean Editorial Rows with Hairline Rules) */}
+      <section id="programs" className="border-t border-[#E2E8F0] bg-white py-24 text-[#0B1F3A]">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+          <div className="flex flex-col justify-between gap-4 pb-12 sm:flex-row sm:items-end">
             <div>
-              <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-[#28D7FF]">
-                02 // Core Modules
-              </span>
-              <h2 className="font-display mt-2 text-2xl font-bold tracking-tight text-[#F5F8FF] sm:text-3xl">
-                FOUR URBAN WATER RISK DOMAINS
+              <p className="text-xs font-medium uppercase tracking-[0.14em] text-[#1677FF]">
+                Core Programs
+              </p>
+              <h2 className="mt-3 text-3xl font-normal leading-[1.15] tracking-[-0.03em] text-[#0B1F3A] sm:text-4xl">
+                Four pillars of urban water monitoring
               </h2>
             </div>
             <Link
               to="/dashboard"
-              className="inline-flex items-center gap-1.5 font-mono text-xs text-[#28D7FF] hover:underline"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-[#1677FF] hover:underline"
             >
-              Open Live Dashboard
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Open overview console</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
 
-          <div className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-2">
-            {MODULES.map(({ code, title, route, icon: Icon, resolution, unit, summary }) => (
+          <div className="divide-y divide-[#E2E8F0] border-y border-[#E2E8F0]">
+            {PROGRAMS.map(({ number, title, route, icon: Icon, meta, summary }) => (
               <Link
-                key={code}
+                key={number}
                 to={route}
-                className="tech-panel group flex flex-col justify-between rounded p-6 transition-colors hover:border-[#28D7FF]/50"
+                className="group grid grid-cols-1 items-center gap-4 py-8 transition-colors hover:bg-[#F7F9FC] md:grid-cols-12 md:px-4"
               >
-                <div>
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-[11px] text-[#28D7FF]">{code}</span>
-                    <div className="flex items-center gap-2 font-mono text-[10px] text-[#91A4BC]">
-                      <span className="rounded border border-[#183052] bg-[#050B16] px-2 py-0.5">
-                        res: {resolution}
-                      </span>
-                      <span className="rounded border border-[#183052] bg-[#050B16] px-2 py-0.5">
-                        {unit}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="mt-4 flex items-center gap-3">
-                    <span className="rounded border border-[#24466D] bg-[#0B1F3A] p-2 text-[#28D7FF]">
-                      <Icon className="h-5 w-5" aria-hidden="true" />
-                    </span>
-                    <h3 className="font-display text-lg font-semibold text-[#F5F8FF] group-hover:text-[#28D7FF]">
+                <div className="flex items-center gap-4 md:col-span-4">
+                  <span className="font-mono text-xs text-[#647A96]">{number}</span>
+                  <span className="flex h-10 w-10 items-center justify-center rounded-full border border-[#D6E0EC] bg-[#F7F9FC] text-[#1677FF] transition-colors group-hover:border-[#1677FF]">
+                    <Icon className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <div>
+                    <h3 className="text-lg font-medium tracking-[-0.02em] text-[#0B1F3A] group-hover:text-[#1677FF]">
                       {title}
                     </h3>
+                    <span className="text-xs text-[#647A96]">{meta}</span>
                   </div>
-                  <p className="mt-3 text-xs leading-relaxed text-[#91A4BC]">{summary}</p>
                 </div>
 
-                <div className="mt-5 flex items-center gap-1.5 font-mono text-[11px] text-[#28D7FF]">
-                  <span>Inspect Module</span>
-                  <ArrowRight
-                    className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1"
-                    aria-hidden="true"
-                  />
+                <p className="text-sm leading-relaxed text-[#486588] md:col-span-6">
+                  {summary}
+                </p>
+
+                <div className="flex items-center justify-start md:col-span-2 md:justify-end">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#0B1F3A] group-hover:text-[#1677FF]">
+                    <span>Explore</span>
+                    <ArrowRight
+                      className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1"
+                      aria-hidden="true"
+                    />
+                  </span>
                 </div>
               </Link>
             ))}
@@ -377,37 +402,36 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* SECTION 4: GEOSPATIAL INTELLIGENCE PREVIEW */}
-      <section id="geospatial" className="border-t border-[#183052] bg-[#071020] py-20">
+      {/* SECTION 4: GEOSPATIAL ANCHOR (Deep Ocean Dark Band) */}
+      <section id="geospatial" className="bg-[#081426] py-24 text-[#F5F8FF]">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
-            <div className="space-y-4 lg:col-span-5">
-              <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-[#28D7FF]">
-                03 // Geospatial Preview
-              </span>
-              <h2 className="font-display text-2xl font-bold tracking-tight text-[#F5F8FF] sm:text-3xl">
-                CHENNAI SPATIAL ANCHOR
+          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
+            <div className="space-y-5 lg:col-span-5">
+              <p className="text-xs font-medium uppercase tracking-[0.14em] text-[#28D7FF]">
+                Geospatial Intelligence
+              </p>
+              <h2 className="text-3xl font-normal leading-[1.15] tracking-[-0.03em] text-[#F5F8FF] sm:text-4xl">
+                Grounded in Chennai geography
               </h2>
-              <p className="text-sm leading-relaxed text-[#91A4BC]">
-                Built around Greater Chennai Corporation administrative hierarchy (`City → Zone →
-                Ward`) and hydro-monitoring stations. Geometries exchange strictly in{' '}
-                <code className="font-mono text-[#28D7FF]">EPSG:4326</code> without fabricated
-                ward boundaries prior to Phase 4 dataset ingestion.
+              <p className="text-sm leading-[1.65] text-[#C8D6E8]">
+                Every location record anchors to Greater Chennai Corporation zones, wards, or
+                station coordinates while keeping the schema ready for future cities. Verified
+                ward boundaries load from PostGIS in Phase 4—never fabricated beforehand.
               </p>
 
               <div className="flex flex-wrap gap-2 pt-1">
-                {MODULES.map((m) => (
+                {PROGRAMS.map((p) => (
                   <button
-                    key={m.code}
+                    key={p.number}
                     type="button"
-                    onClick={() => setPreviewModule(m.title)}
-                    className={`rounded border px-2.5 py-1.5 font-mono text-[11px] transition-colors ${
-                      previewModule === m.title
-                        ? 'border-[#28D7FF]/60 bg-[#1677FF]/15 text-[#28D7FF]'
-                        : 'border-[#183052] bg-[#091426] text-[#91A4BC] hover:text-[#F5F8FF]'
+                    onClick={() => setPreviewModule(p.title)}
+                    className={`rounded-full border px-3.5 py-1.5 text-xs transition-colors ${
+                      previewModule === p.title
+                        ? 'border-[#28D7FF] bg-[#1677FF]/20 text-[#28D7FF]'
+                        : 'border-[#1E3A5F] text-[#91A4BC] hover:border-[#28D7FF]/50 hover:text-white'
                     }`}
                   >
-                    {m.title}
+                    {p.title}
                   </button>
                 ))}
               </div>
@@ -415,78 +439,150 @@ export default function LandingPage() {
               <div className="pt-2">
                 <Link
                   to="/map"
-                  className="inline-flex items-center gap-2 rounded border border-[#24466D] bg-[#091426] px-4 py-2 text-xs font-semibold text-[#F5F8FF] hover:border-[#28D7FF]/60 hover:text-[#28D7FF]"
+                  className="inline-flex items-center gap-2 text-sm font-medium text-[#28D7FF] hover:underline"
                 >
-                  Open Full Spatial Map
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Open full spatial map</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
               </div>
             </div>
 
             <div className="lg:col-span-7">
-              <ChennaiRiskMap activeModule={previewModule} heightClass="h-[340px]" />
+              <ChennaiRiskMap activeModule={previewModule} heightClass="h-[360px]" />
             </div>
           </div>
         </div>
       </section>
 
-      {/* SECTION 5: HOW IT WORKS / PIPELINE */}
-      <section id="architecture" className="border-t border-[#183052] bg-[#050B16] py-20">
+      {/* SECTION 5: HOW IT WORKS (Light Paper Editorial Timeline) */}
+      <section id="process" className="bg-[#F7F9FC] py-24 text-[#0B1F3A]">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <div className="flex flex-col gap-2">
-            <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-[#28D7FF]">
-              04 // How It Works
-            </span>
-            <h2 className="font-display text-2xl font-bold tracking-tight text-[#F5F8FF] sm:text-3xl">
-              FROM RAW OBSERVATIONS TO ACTIONABLE INTELLIGENCE
+          <div className="max-w-2xl">
+            <p className="text-xs font-medium uppercase tracking-[0.14em] text-[#1677FF]">
+              How It Works
+            </p>
+            <h2 className="mt-3 text-3xl font-normal leading-[1.15] tracking-[-0.03em] text-[#0B1F3A] sm:text-4xl">
+              From field measurements to verified decisions
             </h2>
           </div>
 
-          <div className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {PIPELINE_STEPS.map((item) => (
-              <div key={item.step} className="tech-panel rounded p-5">
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-xs font-semibold text-[#28D7FF]">
-                    STAGE {item.step}
-                  </span>
-                  {item.step === '02' ? (
-                    <Database className="h-4 w-4 text-[#1677FF]" aria-hidden="true" />
-                  ) : item.step === '03' ? (
-                    <Cpu className="h-4 w-4 text-[#1677FF]" aria-hidden="true" />
-                  ) : (
-                    <Globe2 className="h-4 w-4 text-[#1677FF]" aria-hidden="true" />
-                  )}
-                </div>
-                <h3 className="mt-3 text-sm font-semibold text-[#F5F8FF]">{item.title}</h3>
-                <p className="mt-2 text-xs leading-relaxed text-[#91A4BC]">{item.detail}</p>
+          <div className="mt-14 grid grid-cols-1 gap-8 border-t border-[#D6E0EC] pt-10 sm:grid-cols-2 lg:grid-cols-4">
+            {MILESTONES.map((item) => (
+              <div key={item.phase} className="space-y-3">
+                <span className="font-mono text-xs font-medium text-[#1677FF]">
+                  {item.phase}
+                </span>
+                <h3 className="text-base font-medium tracking-[-0.02em] text-[#0B1F3A]">
+                  {item.title}
+                </h3>
+                <p className="text-sm leading-relaxed text-[#486588]">{item.description}</p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* FOOTER */}
-      <footer className="border-t border-[#183052] bg-[#050B16] py-8">
-        <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-4 px-4 text-xs text-[#91A4BC] sm:flex-row sm:items-center sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <img src={logoUrl} alt="JALNETRA emblem" className="h-6 w-6" />
-            <span>
-              <strong className="text-[#F5F8FF]">JALNETRA</strong> — Urban Water Crisis Prediction
-              System · Chennai Reference Build
-            </span>
+      {/* SECTION 6: CLOSING CTA WITH SUBTLE DARKVEIL */}
+      <section className="relative overflow-hidden bg-[#060F1E] py-24 text-center">
+        <div className="absolute inset-0 z-0 opacity-65">
+          <DarkVeil
+            color="#1677FF"
+            speed={0.35}
+            glow={0.3}
+            grain={0.03}
+            mouseInteraction={false}
+            intro={false}
+          />
+        </div>
+        <div className="relative z-10 mx-auto max-w-3xl space-y-6 px-4 sm:px-6">
+          <p className="text-xs font-medium uppercase tracking-[0.16em] text-[#28D7FF]">
+            Ready to Inspect
+          </p>
+          <h2 className="text-3xl font-normal leading-[1.12] tracking-[-0.03em] text-[#F5F8FF] sm:text-5xl">
+            Explore the Chennai water intelligence workspace.
+          </h2>
+          <p className="mx-auto max-w-xl text-sm leading-relaxed text-[#C8D6E8]">
+            Review historical trends, test location-first scenario estimators, inspect alerts,
+            and export provenance-tagged CSV or JSON reports.
+          </p>
+          <div className="flex flex-wrap justify-center gap-4 pt-2">
+            <Link
+              to="/dashboard"
+              className="inline-flex items-center gap-2 rounded-full bg-[#1677FF] px-7 py-3 text-sm font-medium text-white transition-colors hover:bg-[#2584FF]"
+            >
+              <span>Enter Dashboard</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+            <Link
+              to="/reports"
+              className="inline-flex items-center gap-2 rounded-full border border-[#F5F8FF]/30 px-7 py-3 text-sm text-[#F5F8FF] transition-colors hover:border-[#28D7FF] hover:text-[#28D7FF]"
+            >
+              <span>View Reports</span>
+            </Link>
           </div>
-          <div className="flex flex-wrap items-center gap-5 font-mono text-[11px]">
-            <Link to="/dashboard" className="hover:text-[#28D7FF]">
-              Dashboard
-            </Link>
-            <Link to="/map" className="hover:text-[#28D7FF]">
-              Risk Map
-            </Link>
-            <Link to="/reports" className="hover:text-[#28D7FF]">
-              Reports
-            </Link>
-            <Link to="/settings" className="hover:text-[#28D7FF]">
-              Settings
+        </div>
+      </section>
+
+      {/* EDITORIAL 4-COLUMN FOOTER */}
+      <footer className="border-t border-[#172B47] bg-[#060F1E] py-14 text-xs text-[#91A4BC]">
+        <div className="mx-auto grid max-w-7xl grid-cols-1 gap-10 px-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
+          <div className="space-y-3">
+            <div className="flex items-center gap-2.5">
+              <img src={logoUrl} alt="JALNETRA emblem" className="h-7 w-7" />
+              <span className="text-sm font-medium text-[#F5F8FF]">JALNETRA®</span>
+            </div>
+            <p className="leading-relaxed">
+              AI-Powered Urban Water Crisis Prediction System. Built with strict spatial and
+              scientific provenance.
+            </p>
+          </div>
+
+          <div className="space-y-2.5">
+            <p className="font-medium text-[#F5F8FF]">Workspace</p>
+            <ul className="space-y-2">
+              <li>
+                <Link to="/dashboard" className="hover:text-[#28D7FF]">
+                  Dashboard Overview
+                </Link>
+              </li>
+              <li>
+                <Link to="/map" className="hover:text-[#28D7FF]">
+                  Chennai Risk Map
+                </Link>
+              </li>
+              <li>
+                <Link to="/alerts" className="hover:text-[#28D7FF]">
+                  Alert Queue
+                </Link>
+              </li>
+              <li>
+                <Link to="/reports" className="hover:text-[#28D7FF]">
+                  Reports &amp; Exports
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          <div className="space-y-2.5">
+            <p className="font-medium text-[#F5F8FF]">Intelligence Modules</p>
+            <ul className="space-y-2">
+              {PROGRAMS.map((p) => (
+                <li key={p.route}>
+                  <Link to={p.route} className="hover:text-[#28D7FF]">
+                    {p.title}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="space-y-2.5">
+            <p className="font-medium text-[#F5F8FF]">Configuration</p>
+            <p>Study Area: Chennai, Tamil Nadu, India</p>
+            <p>CRS Exchange: EPSG:4326</p>
+            <p>Phase 2 Status: Mock Adapter (`is_mock: true`)</p>
+            <Link to="/settings" className="inline-block text-[#28D7FF] hover:underline">
+              System Preferences →
             </Link>
           </div>
         </div>

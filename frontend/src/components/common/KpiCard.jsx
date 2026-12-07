@@ -26,18 +26,18 @@ export default function KpiCard({
       }`}
     >
       <div className="flex items-start justify-between gap-2">
-        <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-[#91A4BC]">
+        <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#91A4BC]">
           {title}
         </span>
         {Icon && (
-          <span className="rounded border border-[#24466D] bg-[#0B1F3A] p-1.5 text-[#28D7FF]">
+          <span className="rounded border border-[#1E3A5F] bg-[#0B1F3A] p-1.5 text-[#28D7FF]">
             <Icon className="h-4 w-4" aria-hidden="true" />
           </span>
         )}
       </div>
 
       <div className="mt-3 flex items-baseline gap-1.5 tabular-nums">
-        <span className="font-display text-2xl font-semibold tracking-tight text-[#F5F8FF]">
+        <span className="text-2xl font-medium tracking-[-0.03em] text-[#F5F8FF]">
           {value}
         </span>
         {unit && <span className="font-mono text-xs text-[#91A4BC]">{unit}</span>}

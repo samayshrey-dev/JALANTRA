@@ -3,22 +3,27 @@
 @tailwind utilities;
 
 @layer base {
-  html,
+  html {
+    scroll-behavior: smooth;
+  }
+
   body {
-    background-color: #050b16;
+    background-color: #060f1e;
     color: #f5f8ff;
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    font-weight: 400;
+    letter-spacing: -0.015em;
   }
 
   h1,
   h2,
-  h3,
-  .font-display {
-    font-family: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+  h3 {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    letter-spacing: -0.03em;
   }
 
   * {
-    border-color: #183052;
+    border-color: #172b47;
   }
 }
 
@@ -33,35 +38,32 @@
   transition-duration: 0.001ms !important;
 }
 
-.tech-grid-bg {
-  background-image:
-    linear-gradient(to right, rgba(36, 70, 109, 0.14) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(36, 70, 109, 0.14) 1px, transparent 1px);
-  background-size: 44px 44px;
+.editorial-panel {
+  background-color: #0a172b;
+  border: 1px solid #172b47;
 }
 
+/* Alias preserved for backwards compatibility across components */
 .tech-panel {
-  background: linear-gradient(180deg, rgba(9, 20, 38, 0.94) 0%, rgba(5, 11, 22, 0.96) 100%);
-  border: 1px solid #183052;
-  box-shadow: 0 0 0 1px rgba(40, 215, 255, 0.04), 0 12px 32px rgba(2, 6, 16, 0.55);
+  background-color: #0a172b;
+  border: 1px solid #172b47;
 }
 
 .leaflet-container {
   font-family: inherit;
-  background-color: #091426;
+  background-color: #0a172b;
   z-index: 1;
 }
 
-/* Subtle dark scrollbar */
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;
 }
 ::-webkit-scrollbar-track {
-  background: #050b16;
+  background: #060f1e;
 }
 ::-webkit-scrollbar-thumb {
-  background: #183052;
+  background: #1a3150;
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {

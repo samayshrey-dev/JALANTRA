@@ -1,18 +1,19 @@
 /**
- * JALNETRA Canonical Design Tokens
- * Blue-anchored environmental intelligence palette with calm neutral surfaces.
+ * JALNETRA Editorial Design Tokens
+ * Inspired by calm, human-centered editorial platforms with deep-ocean blue accents.
  */
 export const DESIGN_TOKENS = {
   colors: {
     brandPrimary: '#1677FF',
     brandSecondary: '#28D7FF',
-    bgPrimary: '#050B16',
-    bgSecondary: '#091426',
+    bgPrimary: '#060F1E',
+    bgSecondary: '#0A172B',
     bgElevated: '#0B1F3A',
+    paperLight: '#F7F9FC',
+    inkDark: '#0B1F3A',
     textPrimary: '#F5F8FF',
     textMuted: '#91A4BC',
-    textSubtle: '#647A96',
-    borderSubtle: '#183052',
+    borderSubtle: '#172B47',
     borderActive: '#24466D',
     success: '#34D399',
     warning: '#FBBF24',
@@ -25,12 +26,12 @@ export const DESIGN_TOKENS = {
     gridGap: 'gap-4',
   },
   typography: {
-    display: 'font-display tracking-tight text-[#F5F8FF]',
-    pageHeading: 'font-display text-xl font-semibold tracking-tight text-[#F5F8FF] sm:text-2xl',
-    sectionHeading: 'font-display text-sm font-semibold tracking-tight text-[#F5F8FF]',
+    display: 'font-normal tracking-[-0.04em] text-[#F5F8FF]',
+    pageHeading: 'text-xl font-medium tracking-[-0.03em] text-[#F5F8FF] sm:text-2xl',
+    sectionHeading: 'text-sm font-medium tracking-[-0.02em] text-[#F5F8FF]',
     body: 'text-sm leading-relaxed text-[#C8D6E8]',
     supporting: 'text-xs leading-relaxed text-[#91A4BC]',
-    dataLabel: 'font-mono text-[11px] uppercase tracking-[0.14em] text-[#91A4BC]',
-    metric: 'font-display tabular-nums tracking-tight text-[#F5F8FF]',
+    dataLabel: 'text-[11px] font-medium uppercase tracking-[0.08em] text-[#91A4BC]',
+    metric: 'font-normal tabular-nums tracking-[-0.03em] text-[#F5F8FF]',
   },
 };
