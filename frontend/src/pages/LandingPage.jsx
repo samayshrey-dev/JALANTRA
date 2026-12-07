@@ -448,7 +448,7 @@ export default function LandingPage() {
             </div>
 
             <div className="lg:col-span-7">
-              <ChennaiRiskMap activeModule={previewModule} heightClass="h-[360px]" />
+              <ChennaiRiskMap activeModule={previewModule} heightPx={360} />
             </div>
           </div>
         </div>

@@ -87,9 +87,8 @@ export default function Sidebar({ isOpen, onClose }) {
       )}
       <aside
         aria-label="Primary navigation"
-        className={`fixed inset-y-0 left-0 z-40 flex w-[264px] flex-col border-r border-[#183052] bg-[#050B16] transition-transform duration-200 lg:static lg:translate-x-0 ${
-          isOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
+        className={`fixed inset-y-0 left-0 z-40 flex w-[264px] flex-col border-r border-[#183052] bg-[#050B16] transition-transform duration-200 lg:static lg:translate-x-0 ${isOpen ? 'translate-x-0' : '-translate-x-full'
+          }`}
       >
         <div className="flex h-14 items-center justify-between border-b border-[#172B47] px-4">
           <Link to="/" onClick={onClose} className="flex items-center gap-2.5">

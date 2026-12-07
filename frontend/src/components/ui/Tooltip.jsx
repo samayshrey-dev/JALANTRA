@@ -20,7 +20,7 @@ export default function Tooltip({ content, children, position = 'top' }) {
       {visible && content && (
         <span
           role="tooltip"
-          className={`pointer-events-none absolute z-40 w-max max-w-[240px] rounded border border-[#24466D] bg-[#050B16] px-2.5 py-1.5 text-[11px] leading-snug text-[#F5F8FF] shadow-xl ${posClass}`}
+          className={`pointer-events-none absolute z-40 w-max max-w-[240px] rounded border border-[#CBD5E1] bg-[#0B1F3A] px-2.5 py-1.5 text-[11px] leading-snug text-white shadow-lg ${posClass}`}
         >
           {content}
         </span>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Droplets, Play, TrendingDown } from 'lucide-react';
+import { Play } from 'lucide-react';
 import { useFilters } from '../context/FilterContext';
 import { useToast } from '../context/ToastContext';
 import { useAsyncData } from '../hooks/useAsyncData';
@@ -63,7 +63,7 @@ export default function GroundwaterPage() {
     {
       key: 'resolution',
       label: 'Resolution',
-      render: (r) => <span className="font-mono text-[#28D7FF]">{r.resolution}</span>,
+      render: (r) => <span className="font-mono text-[#1677FF]">{r.resolution}</span>,
     },
     {
       key: 'latest_depth_m',
@@ -111,25 +111,20 @@ export default function GroundwaterPage() {
           value={data.latest_depth_m}
           unit="m bgl"
           subtitle={selectedLocation?.name || 'Selected location'}
-          icon={Droplets}
           resolution={data.spatial_resolution}
-          isMock={data.is_mock}
         />
         <KpiCard
           title="6-Month Net Depth Change"
           value={data.seasonal_change_m > 0 ? `+${data.seasonal_change_m}` : data.seasonal_change_m}
           unit="m bgl"
           subtitle="Negative indicates water-table recovery"
-          icon={TrendingDown}
           riskLevel={data.seasonal_change_m > 0.5 ? 'high' : 'low'}
-          isMock={data.is_mock}
         />
         <KpiCard
           title="Latest Rainfall Context"
           value={data.trend[data.trend.length - 1]?.rainfall_mm ?? '—'}
           unit="mm"
           subtitle="Paired monthly observation"
-          isMock={data.is_mock}
         />
       </section>
 
@@ -145,7 +140,7 @@ export default function GroundwaterPage() {
       </div>
 
       {activeTab === 'trends' ? (
-        <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <section className="grid grid-cols-1 gap-5 lg:grid-cols-2">
           <ChartCard
             title="Historical Groundwater Depth Trend"
             subtitle="Metres below ground level (m bgl) — higher values indicate deeper water table"
@@ -155,7 +150,7 @@ export default function GroundwaterPage() {
               data={data.trend}
               xKey="month"
               yUnit="m"
-              series={[{ dataKey: 'depth_m_bgl', name: 'Observed Depth (m bgl)', color: '#28D7FF' }]}
+              series={[{ dataKey: 'depth_m_bgl', name: 'Observed Depth (m bgl)', color: '#1677FF' }]}
             />
           </ChartCard>
 
@@ -170,8 +165,8 @@ export default function GroundwaterPage() {
               xKey="month"
               yUnit="m"
               series={[
-                { dataKey: 'pre_monsoon', name: 'Pre-Monsoon (m bgl)', color: '#F59E0B' },
-                { dataKey: 'post_monsoon', name: 'Post-Monsoon (m bgl)', color: '#1677FF' },
+                { dataKey: 'pre_monsoon', name: 'Pre-Monsoon (m bgl)', color: '#D97706' },
+                { dataKey: 'post_monsoon', name: 'Post-Monsoon (m bgl)', color: '#0EA5E9' },
               ]}
             />
           </ChartCard>
@@ -191,16 +186,16 @@ export default function GroundwaterPage() {
       )}
 
       {/* Prediction Interface */}
-      <section className="grid grid-cols-1 gap-4 lg:grid-cols-5">
+      <section className="grid grid-cols-1 gap-5 lg:grid-cols-5">
         <form
           onSubmit={handlePredict}
-          className="tech-panel space-y-4 rounded p-4 lg:col-span-2"
+          className="space-y-4 rounded border border-[#E2E8F0] bg-white p-5 lg:col-span-2"
         >
           <div>
-            <h2 className="font-display text-sm font-semibold text-[#F5F8FF]">
+            <h2 className="text-sm font-medium text-[#0B1F3A]">
               Groundwater Depletion Forecast Input
             </h2>
-            <p className="mt-0.5 text-xs text-[#91A4BC]">
+            <p className="mt-0.5 text-xs text-[#64748B]">
               Location-first request with optional scenario feature overrides.
             </p>
           </div>
@@ -266,7 +261,7 @@ export default function GroundwaterPage() {
               title={`Forecast for ${selectedLocation?.name || 'Selected Location'} (+${prediction.result.horizon_days}d)`}
             />
           ) : (
-            <div className="flex h-full min-h-[190px] items-center justify-center rounded border border-dashed border-[#24466D] bg-[#091426]/60 p-6 text-center text-xs text-[#91A4BC]">
+            <div className="flex h-full min-h-[190px] items-center justify-center rounded border border-dashed border-[#CBD5E1] bg-white p-6 text-center text-xs text-[#64748B]">
               Submit location features on the left to inspect the mock groundwater forecast contract output.
             </div>
           )}

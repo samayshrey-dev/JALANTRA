@@ -51,11 +51,11 @@ export default function SettingsPage() {
       </DomainDisclaimer>
 
       {/* Account & Display + Notification Preferences */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <section className="tech-panel space-y-4 rounded p-4">
-          <div className="flex items-center gap-2 border-b border-[#183052] pb-2.5">
-            <User className="h-4 w-4 text-[#28D7FF]" aria-hidden="true" />
-            <h2 className="font-display text-sm font-semibold text-[#F5F8FF]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <section className="space-y-4 rounded border border-[#E2E8F0] bg-white p-5">
+          <div className="flex items-center gap-2 border-b border-[#F1F5F9] pb-2.5">
+            <User className="h-4 w-4 text-[#1677FF]" aria-hidden="true" />
+            <h2 className="text-sm font-medium text-[#0B1F3A]">
               Analyst Profile &amp; Display
             </h2>
           </div>
@@ -81,10 +81,10 @@ export default function SettingsPage() {
           </div>
 
           <div className="space-y-2.5 pt-1 text-xs">
-            <label className="flex cursor-pointer items-center justify-between rounded border border-[#183052] bg-[#050B16] px-3 py-2.5">
+            <label className="flex cursor-pointer items-center justify-between rounded border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5">
               <span>
-                <span className="block font-medium text-[#F5F8FF]">Reduce Interface Motion</span>
-                <span className="text-[11px] text-[#91A4BC]">
+                <span className="block font-medium text-[#0B1F3A]">Reduce Interface Motion</span>
+                <span className="text-[11px] text-[#64748B]">
                   Minimizes transitions and animated effects across pages
                 </span>
               </span>
@@ -96,10 +96,10 @@ export default function SettingsPage() {
               />
             </label>
 
-            <label className="flex cursor-pointer items-center justify-between rounded border border-[#183052] bg-[#050B16] px-3 py-2.5">
+            <label className="flex cursor-pointer items-center justify-between rounded border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5">
               <span>
-                <span className="block font-medium text-[#F5F8FF]">Show Provisional Scale Banner</span>
-                <span className="text-[11px] text-[#91A4BC]">
+                <span className="block font-medium text-[#0B1F3A]">Show Provisional Scale Banner</span>
+                <span className="text-[11px] text-[#64748B]">
                   Displays threshold calibration notice on Overview Dashboard
                 </span>
               </span>
@@ -113,10 +113,10 @@ export default function SettingsPage() {
           </div>
         </section>
 
-        <section className="tech-panel space-y-4 rounded p-4">
-          <div className="flex items-center gap-2 border-b border-[#183052] pb-2.5">
+        <section className="space-y-4 rounded border border-[#E2E8F0] bg-white p-5">
+          <div className="flex items-center gap-2 border-b border-[#F1F5F9] pb-2.5">
             <Bell className="h-4 w-4 text-[#1677FF]" aria-hidden="true" />
-            <h2 className="font-display text-sm font-semibold text-[#F5F8FF]">
+            <h2 className="text-sm font-medium text-[#0B1F3A]">
               Notification &amp; Adapter Settings
             </h2>
           </div>
@@ -135,24 +135,24 @@ export default function SettingsPage() {
             ]}
           />
 
-          <dl className="space-y-2 pt-1 text-xs">
-            <div className="flex items-center justify-between border-b border-[#142947] pb-2">
-              <dt className="flex items-center gap-1.5 text-[#91A4BC]">
-                <Globe2 className="h-3.5 w-3.5 text-[#28D7FF]" aria-hidden="true" />
+          <dl className="space-y-2.5 pt-1 text-xs">
+            <div className="flex items-center justify-between border-b border-[#F1F5F9] pb-2">
+              <dt className="flex items-center gap-1.5 text-[#64748B]">
+                <Globe2 className="h-3.5 w-3.5 text-[#1677FF]" aria-hidden="true" />
                 Default Study Area
               </dt>
-              <dd className="font-mono text-[#F5F8FF]">{studyCity}, Tamil Nadu (GCC)</dd>
+              <dd className="font-mono text-[#0B1F3A]">{studyCity}, Tamil Nadu (GCC)</dd>
             </div>
-            <div className="flex items-center justify-between border-b border-[#142947] pb-2">
-              <dt className="flex items-center gap-1.5 text-[#91A4BC]">
+            <div className="flex items-center justify-between border-b border-[#F1F5F9] pb-2">
+              <dt className="flex items-center gap-1.5 text-[#64748B]">
                 <Cpu className="h-3.5 w-3.5 text-[#1677FF]" aria-hidden="true" />
                 API Endpoint
               </dt>
-              <dd className="font-mono text-[#F5F8FF]">{apiUrl}</dd>
+              <dd className="font-mono text-[#0B1F3A]">{apiUrl}</dd>
             </div>
             <div className="flex items-center justify-between">
-              <dt className="text-[#91A4BC]">Adapter Mode</dt>
-              <dd className="font-mono text-[#28D7FF]">
+              <dt className="text-[#64748B]">Adapter Mode</dt>
+              <dd className="font-mono text-[#1677FF]">
                 {USE_MOCK_FALLBACK ? 'Mock Adapter (is_mock: true)' : 'Live Django API'}
               </dd>
             </div>
@@ -161,21 +161,21 @@ export default function SettingsPage() {
       </div>
 
       {/* Provisional Risk Bands */}
-      <section className="tech-panel rounded p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#183052] pb-2.5">
+      <section className="rounded border border-[#E2E8F0] bg-white p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F1F5F9] pb-2.5">
           <div className="flex items-center gap-2">
-            <Sliders className="h-4 w-4 text-[#28D7FF]" aria-hidden="true" />
-            <h2 className="font-display text-sm font-semibold text-[#F5F8FF]">
+            <Sliders className="h-4 w-4 text-[#1677FF]" aria-hidden="true" />
+            <h2 className="text-sm font-medium text-[#0B1F3A]">
               Provisional Risk Classification Bands (0.00–1.00)
             </h2>
           </div>
-          <span className="inline-flex items-center gap-1 rounded border border-[#24466D] bg-[#0B1F3A] px-2 py-0.5 font-mono text-[10px] text-[#28D7FF]">
+          <span className="inline-flex items-center gap-1 rounded bg-[#EFF6FF] px-2.5 py-0.5 font-mono text-[10px] text-[#1677FF]">
             <ShieldCheck className="h-3 w-3" aria-hidden="true" />
             Configurable · Uncalibrated UI Grouping
           </span>
         </div>
 
-        <p className="mt-2.5 text-xs text-[#91A4BC]">{PROVISIONAL_THRESHOLD_NOTICE}</p>
+        <p className="mt-2.5 text-xs text-[#64748B]">{PROVISIONAL_THRESHOLD_NOTICE}</p>
 
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {PROVISIONAL_RISK_BANDS.map((band) => {
@@ -183,17 +183,17 @@ export default function SettingsPage() {
             return (
               <div
                 key={band.key}
-                className="rounded border border-[#183052] bg-[#050B16] p-3 text-xs"
+                className="rounded border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 text-xs"
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-semibold text-[#F5F8FF]">{band.label}</span>
+                  <span className="font-medium text-[#0B1F3A]">{band.label}</span>
                   <span
                     className="h-2.5 w-2.5 rounded-sm"
                     style={{ backgroundColor: style.hex }}
                     aria-hidden="true"
                   />
                 </div>
-                <p className="mt-1.5 font-mono text-sm text-[#28D7FF] tabular-nums">
+                <p className="mt-1.5 font-mono text-sm text-[#1677FF] tabular-nums">
                   {band.min.toFixed(2)} – {band.max.toFixed(2)}
                 </p>
               </div>

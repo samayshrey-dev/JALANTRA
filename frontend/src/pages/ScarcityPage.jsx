@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Gauge, Play, Scale } from 'lucide-react';
+import { Play } from 'lucide-react';
 import { useFilters } from '../context/FilterContext';
 import { useToast } from '../context/ToastContext';
 import { useAsyncData } from '../hooks/useAsyncData';
@@ -71,7 +71,7 @@ export default function ScarcityPage() {
       key: 'gap_mld',
       label: 'Deficit Gap (MLD)',
       sortable: true,
-      render: (r) => <span className="font-mono text-amber-300">{r.gap_mld}</span>,
+      render: (r) => <span className="font-mono text-amber-700">{r.gap_mld}</span>,
     },
     {
       key: 'risk_score',
@@ -100,17 +100,13 @@ export default function ScarcityPage() {
           title="Available Supply"
           value={data.latest_supply_mld}
           unit="MLD"
-          icon={Gauge}
           resolution={data.spatial_resolution}
-          isMock={data.is_mock}
         />
         <KpiCard
           title="Estimated Demand"
           value={data.latest_demand_mld}
           unit="MLD"
-          icon={Scale}
           resolution={data.spatial_resolution}
-          isMock={data.is_mock}
         />
         <KpiCard
           title="Current Shortage Gap"
@@ -118,11 +114,10 @@ export default function ScarcityPage() {
           unit="MLD"
           riskLevel={data.latest_gap_mld > 100 ? 'high' : 'moderate'}
           resolution={data.spatial_resolution}
-          isMock={data.is_mock}
         />
       </section>
 
-      <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <section className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <ChartCard
           title="Supply vs. Demand Comparison (Mock)"
           subtitle="Million litres per day (MLD)"
@@ -134,8 +129,8 @@ export default function ScarcityPage() {
             xKey="period"
             yUnit="MLD"
             series={[
-              { dataKey: 'supply_mld', name: 'Supply (MLD)', color: '#28D7FF' },
-              { dataKey: 'demand_mld', name: 'Demand (MLD)', color: '#1677FF' },
+              { dataKey: 'supply_mld', name: 'Supply (MLD)', color: '#0EA5E9' },
+              { dataKey: 'demand_mld', name: 'Demand (MLD)', color: '#0B1F3A' },
             ]}
           />
         </ChartCard>
@@ -149,7 +144,7 @@ export default function ScarcityPage() {
             data={data.trend}
             xKey="period"
             yUnit="MLD"
-            series={[{ dataKey: 'gap_mld', name: 'Shortage Gap (MLD)', color: '#F59E0B' }]}
+            series={[{ dataKey: 'gap_mld', name: 'Shortage Gap (MLD)', color: '#D97706' }]}
           />
         </ChartCard>
       </section>
@@ -162,16 +157,16 @@ export default function ScarcityPage() {
         <DataTable columns={zoneColumns} rows={data.zone_breakdown || []} rowKey="location_id" />
       </ChartCard>
 
-      <section className="grid grid-cols-1 gap-4 lg:grid-cols-5">
+      <section className="grid grid-cols-1 gap-5 lg:grid-cols-5">
         <form
           onSubmit={handleAssess}
-          className="tech-panel space-y-4 rounded p-4 lg:col-span-2"
+          className="space-y-4 rounded border border-[#E2E8F0] bg-white p-5 lg:col-span-2"
         >
           <div>
-            <h2 className="font-display text-sm font-semibold text-[#F5F8FF]">
+            <h2 className="text-sm font-medium text-[#0B1F3A]">
               Scarcity Assessment Input
             </h2>
-            <p className="mt-0.5 text-xs text-[#91A4BC]">
+            <p className="mt-0.5 text-xs text-[#64748B]">
               Estimate shortage gap for the selected Chennai zone.
             </p>
           </div>
@@ -225,7 +220,7 @@ export default function ScarcityPage() {
               title={`Scarcity Output — ${selectedLocation?.name || 'Zone'}`}
             />
           ) : (
-            <div className="flex h-full min-h-[175px] items-center justify-center rounded border border-dashed border-[#24466D] bg-[#091426]/60 p-6 text-center text-xs text-[#91A4BC]">
+            <div className="flex h-full min-h-[175px] items-center justify-center rounded border border-dashed border-[#CBD5E1] bg-white p-6 text-center text-xs text-[#64748B]">
               Run an assessment to inspect projected shortage gap and provisional scarcity band.
             </div>
           )}

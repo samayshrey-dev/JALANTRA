@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Bell, CheckCircle2, ShieldAlert } from 'lucide-react';
 import { useAlerts } from '../context/AlertContext';
 import { useToast } from '../context/ToastContext';
 import PageHeader from '../components/common/PageHeader';
@@ -73,9 +72,9 @@ export default function AlertsPage() {
       />
 
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <KpiCard title="Active Alerts" value={activeCount} icon={Bell} riskLevel="high" />
-        <KpiCard title="Acknowledged" value={ackCount} icon={ShieldAlert} riskLevel="moderate" />
-        <KpiCard title="Resolved" value={resolvedCount} icon={CheckCircle2} riskLevel="low" />
+        <KpiCard title="Active Alerts" value={activeCount} riskLevel="high" />
+        <KpiCard title="Acknowledged" value={ackCount} riskLevel="moderate" />
+        <KpiCard title="Resolved" value={resolvedCount} riskLevel="low" />
       </section>
 
       <div className="flex flex-wrap items-center justify-between gap-3">

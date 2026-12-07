@@ -24,35 +24,35 @@ export default function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#02060E]/80 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#060F1E]/60 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label={title}
       onClick={onClose}
     >
       <div
-        className={`tech-panel w-full ${maxWidth} rounded p-5 shadow-2xl`}
+        className={`w-full ${maxWidth} rounded border border-[#E2E8F0] bg-white p-5 shadow-2xl`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-[#183052] pb-3">
+        <div className="flex items-start justify-between gap-3 border-b border-[#E2E8F0] pb-3">
           <div>
-            <h3 className="font-display text-base font-semibold text-[#F5F8FF]">{title}</h3>
-            {subtitle && <p className="mt-0.5 text-xs text-[#91A4BC]">{subtitle}</p>}
+            <h3 className="text-base font-medium tracking-[-0.02em] text-[#0B1F3A]">{title}</h3>
+            {subtitle && <p className="mt-0.5 text-xs text-[#64748B]">{subtitle}</p>}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="rounded p-1 text-[#91A4BC] hover:bg-[#0B1F3A] hover:text-[#F5F8FF]"
+            className="rounded p-1 text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0B1F3A]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="py-4 text-xs text-[#C8D6E8]">{children}</div>
+        <div className="py-4 text-xs text-[#334155]">{children}</div>
 
         {footer && (
-          <div className="flex items-center justify-end gap-2 border-t border-[#183052] pt-3">
+          <div className="flex items-center justify-end gap-2 border-t border-[#E2E8F0] pt-3">
             {footer}
           </div>
         )}
@@ -94,7 +94,7 @@ export function ConfirmDialog({
         </>
       }
     >
-      <p className="leading-relaxed text-[#91A4BC]">{message}</p>
+      <p className="leading-relaxed text-[#475569]">{message}</p>
     </Modal>
   );
 }

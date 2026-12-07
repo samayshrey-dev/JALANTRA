@@ -22,7 +22,7 @@ vi.mock('recharts', async () => {
 vi.mock('react-leaflet', () => ({
   MapContainer: ({ children }) => <div data-testid="leaflet-map">{children}</div>,
   TileLayer: () => <div data-testid="leaflet-tiles" />,
-  useMap: () => ({ zoomIn: vi.fn(), zoomOut: vi.fn(), setView: vi.fn() }),
+  useMap: () => ({ zoomIn: vi.fn(), zoomOut: vi.fn(), setView: vi.fn(), invalidateSize: vi.fn() }),
 }));
 
 function renderWithProviders(ui) {

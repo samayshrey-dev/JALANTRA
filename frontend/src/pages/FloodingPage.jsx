@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CloudRain, Layers, Play } from 'lucide-react';
+import { Layers, Play } from 'lucide-react';
 import { useFilters } from '../context/FilterContext';
 import { useToast } from '../context/ToastContext';
 import { useAsyncData } from '../hooks/useAsyncData';
@@ -107,7 +107,7 @@ export default function FloodingPage() {
         {data.disclaimer}
       </DomainDisclaimer>
 
-      <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <section className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <ChartCard
           title="Susceptibility Distribution by Provisional Band (Mock)"
           subtitle="Number of reference zones per provisional risk band"
@@ -117,7 +117,7 @@ export default function FloodingPage() {
             type="bar"
             data={data.distribution}
             xKey="band"
-            series={[{ dataKey: 'zones', name: 'Reference Zones', color: '#28D7FF' }]}
+            series={[{ dataKey: 'zones', name: 'Reference Zones', color: '#1677FF' }]}
           />
         </ChartCard>
 
@@ -131,8 +131,8 @@ export default function FloodingPage() {
             data={data.factors}
             xKey="location_name"
             series={[
-              { dataKey: 'rainfall_mm', name: 'Rainfall (mm)', color: '#28D7FF' },
-              { dataKey: 'impervious_surface_pct', name: 'Impervious (%)', color: '#F59E0B' },
+              { dataKey: 'rainfall_mm', name: 'Rainfall (mm)', color: '#0EA5E9' },
+              { dataKey: 'impervious_surface_pct', name: 'Impervious (%)', color: '#D97706' },
             ]}
           />
         </ChartCard>
@@ -146,16 +146,16 @@ export default function FloodingPage() {
         <DataTable columns={columns} rows={data.factors} rowKey="location_id" />
       </ChartCard>
 
-      <section className="grid grid-cols-1 gap-4 lg:grid-cols-5">
+      <section className="grid grid-cols-1 gap-5 lg:grid-cols-5">
         <form
           onSubmit={handleAssess}
-          className="tech-panel space-y-4 rounded p-4 lg:col-span-2"
+          className="space-y-4 rounded border border-[#E2E8F0] bg-white p-5 lg:col-span-2"
         >
           <div>
-            <h2 className="font-display text-sm font-semibold text-[#F5F8FF]">
+            <h2 className="text-sm font-medium text-[#0B1F3A]">
               Scenario Susceptibility Evaluator
             </h2>
-            <p className="mt-0.5 text-xs text-[#91A4BC]">
+            <p className="mt-0.5 text-xs text-[#64748B]">
               Test terrain sensitivity under rainfall scenarios (not a live forecast).
             </p>
           </div>
@@ -228,12 +228,11 @@ export default function FloodingPage() {
       </section>
 
       <section className="space-y-2.5">
-        <div className="flex items-center gap-2 text-sm font-semibold text-[#F5F8FF]">
-          <Layers className="h-4 w-4 text-[#28D7FF]" aria-hidden="true" />
-          <span className="font-display">Geographical Susceptibility Context (Base Map Placeholder)</span>
-          <CloudRain className="h-4 w-4 text-[#91A4BC]" aria-hidden="true" />
+        <div className="flex items-center gap-2 text-sm font-medium text-[#0B1F3A]">
+          <Layers className="h-4 w-4 text-[#1677FF]" aria-hidden="true" />
+          <span>Geographical Susceptibility Context (Base Map)</span>
         </div>
-        <ChennaiRiskMap activeModule="flooding" heightClass="h-[320px]" />
+        <ChennaiRiskMap activeModule="flooding" heightPx={320} />
       </section>
     </div>
   );

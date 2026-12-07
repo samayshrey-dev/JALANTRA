@@ -14,7 +14,7 @@ vi.mock('recharts', async () => {
 vi.mock('react-leaflet', () => ({
   MapContainer: ({ children }) => <div data-testid="leaflet-map">{children}</div>,
   TileLayer: () => <div data-testid="leaflet-tiles" />,
-  useMap: () => ({ zoomIn: vi.fn(), zoomOut: vi.fn(), setView: vi.fn() }),
+  useMap: () => ({ zoomIn: vi.fn(), zoomOut: vi.fn(), setView: vi.fn(), invalidateSize: vi.fn() }),
 }));
 
 describe('Landing page & BranchedMenu console navigation', () => {
@@ -31,7 +31,7 @@ describe('Landing page & BranchedMenu console navigation', () => {
     // Enter Dashboard at /dashboard
     await user.click(screen.getByRole('link', { name: /launch console/i }));
     expect(
-      await screen.findByRole('heading', { level: 1, name: /Chennai Urban Water Risk Overview/i })
+      await screen.findByRole('heading', { level: 1, name: /Chennai Urban Water Overview/i })
     ).toBeInTheDocument();
 
     const sidebar = screen.getByRole('complementary', { name: /primary navigation/i });

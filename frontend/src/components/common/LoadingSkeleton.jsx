@@ -5,14 +5,14 @@ export default function LoadingSkeleton({ rows = 4, heightClass = 'h-24' }) {
         {Array.from({ length: Math.min(rows, 4) }).map((_, idx) => (
           <div
             key={idx}
-            className={`${heightClass} animate-pulse rounded border border-[#183052] bg-[#091426] p-4`}
+            className={`${heightClass} animate-pulse rounded border border-[#E2E8F0] bg-white p-4`}
           >
-            <div className="h-2.5 w-24 rounded bg-[#183052]" />
-            <div className="mt-4 h-6 w-32 rounded bg-[#142947]" />
+            <div className="h-2.5 w-24 rounded bg-[#E2E8F0]" />
+            <div className="mt-4 h-6 w-32 rounded bg-[#F1F5F9]" />
           </div>
         ))}
       </div>
-      <div className="h-56 animate-pulse rounded border border-[#183052] bg-[#091426] p-4" />
+      <div className="h-56 animate-pulse rounded border border-[#E2E8F0] bg-white p-4" />
     </div>
   );
 }

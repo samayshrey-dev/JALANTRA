@@ -53,15 +53,15 @@ export default function RiskMapPage() {
       <PageHeader
         title="Chennai Spatial Risk Map"
         subtitle="Interactive React Leaflet base map with layer switching, viewport controls, and location inspection."
-        badge="EPSG:4326 · Placeholder Base Map"
+        badge="EPSG:4326 · Base Map"
         breadcrumbs={[{ label: 'JALNETRA', to: '/' }, { label: 'Intelligence' }, { label: 'Risk Map' }]}
       />
 
       {/* Layer Selector + Type Filter + Search */}
-      <div className="tech-panel flex flex-col gap-3 rounded p-3.5 xl:flex-row xl:items-center xl:justify-between">
+      <div className="flex flex-col gap-3 rounded border border-[#E2E8F0] bg-white p-4 xl:flex-row xl:items-center xl:justify-between">
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Risk map layer selector">
-          <span className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-[#91A4BC]">
-            <Layers className="h-3.5 w-3.5 text-[#28D7FF]" aria-hidden="true" />
+          <span className="flex items-center gap-1.5 text-xs font-medium text-[#64748B]">
+            <Layers className="h-3.5 w-3.5 text-[#1677FF]" aria-hidden="true" />
             Layer:
           </span>
           {MODULE_OPTIONS.map((opt) => (
@@ -69,10 +69,10 @@ export default function RiskMapPage() {
               key={opt.key}
               type="button"
               onClick={() => setActiveModule(opt.key)}
-              className={`rounded border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+              className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
                 activeModule === opt.key
-                  ? 'border-[#28D7FF]/50 bg-[#1677FF]/15 text-[#28D7FF]'
-                  : 'border-[#183052] bg-[#050B16] text-[#91A4BC] hover:border-[#24466D] hover:text-[#F5F8FF]'
+                  ? 'border-[#0B1F3A] bg-[#0B1F3A] text-white'
+                  : 'border-[#CBD5E1] bg-white text-[#475569] hover:border-[#1677FF] hover:text-[#0B1F3A]'
               }`}
             >
               {opt.label}{' '}
@@ -106,32 +106,32 @@ export default function RiskMapPage() {
       </div>
 
       {/* Map + Selected Location Inspector */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <div className="space-y-3 lg:col-span-2">
           <ChennaiRiskMap
             activeModule={activeModule}
             selectedLocation={selectedLocation}
-            heightClass="h-[440px]"
+            heightPx={450}
           />
 
           {/* Provisional Legend */}
-          <div className="tech-panel rounded p-3.5">
+          <div className="rounded border border-[#E2E8F0] bg-white p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
-                <span className="text-xs font-semibold text-[#F5F8FF]">
+                <span className="text-xs font-medium text-[#0B1F3A]">
                   Provisional Risk Legend (0.00–1.00)
                 </span>
                 <Tooltip content={PROVISIONAL_THRESHOLD_NOTICE}>
                   <button
                     type="button"
                     aria-label="About provisional risk legend"
-                    className="text-[#91A4BC] hover:text-[#28D7FF]"
+                    className="text-[#64748B] hover:text-[#1677FF]"
                   >
                     <Info className="h-3.5 w-3.5" />
                   </button>
                 </Tooltip>
               </div>
-              <span className="font-mono text-[10px] text-[#91A4BC]">
+              <span className="text-[11px] text-[#64748B]">
                 No fabricated ward boundaries
               </span>
             </div>
@@ -139,14 +139,14 @@ export default function RiskMapPage() {
               {PROVISIONAL_RISK_BANDS.map((band) => {
                 const style = RISK_STYLES[band.key];
                 return (
-                  <div key={band.key} className="flex items-center gap-1.5 text-xs text-[#C8D6E8]">
+                  <div key={band.key} className="flex items-center gap-1.5 text-xs text-[#334155]">
                     <span
                       className="h-2.5 w-2.5 rounded-sm"
                       style={{ backgroundColor: style.hex }}
                       aria-hidden="true"
                     />
                     <span className="font-medium">{band.label}</span>
-                    <span className="font-mono text-[11px] text-[#91A4BC]">
+                    <span className="font-mono text-[11px] text-[#64748B]">
                       ({band.min.toFixed(2)}–{band.max.toFixed(2)})
                     </span>
                   </div>
@@ -157,37 +157,35 @@ export default function RiskMapPage() {
         </div>
 
         {/* Selected Location Inspector + Location List */}
-        <aside className="space-y-3">
-          <div className="tech-panel rounded p-4">
-            <div className="flex items-center justify-between border-b border-[#183052] pb-2">
-              <span className="font-mono text-[10px] uppercase tracking-wider text-[#28D7FF]">
+        <aside className="space-y-4">
+          <div className="rounded border border-[#E2E8F0] bg-white p-4">
+            <div className="flex items-center justify-between border-b border-[#F1F5F9] pb-2">
+              <span className="text-[11px] font-medium uppercase tracking-wider text-[#1677FF]">
                 Selected Location
               </span>
-              <span className="rounded border border-[#24466D] bg-[#1677FF]/15 px-1.5 py-0.5 font-mono text-[10px] text-[#28D7FF]">
-                MOCK
-              </span>
+              <span className="font-mono text-[10px] text-[#64748B]">MOCK</span>
             </div>
 
             {selectedLocation ? (
               <div className="mt-3 space-y-3">
-                <h3 className="font-display text-sm font-semibold text-[#F5F8FF]">
+                <h3 className="text-sm font-medium text-[#0B1F3A]">
                   {selectedLocation.name}
                 </h3>
                 <dl className="grid grid-cols-2 gap-2.5 text-xs">
                   <div>
-                    <dt className="text-[#91A4BC]">Code</dt>
-                    <dd className="font-mono text-[#F5F8FF]">{selectedLocation.code}</dd>
+                    <dt className="text-[#64748B]">Code</dt>
+                    <dd className="font-mono text-[#0B1F3A]">{selectedLocation.code}</dd>
                   </div>
                   <div>
-                    <dt className="text-[#91A4BC]">Granularity</dt>
-                    <dd className="font-mono text-[#F5F8FF]">{selectedLocation.location_type}</dd>
+                    <dt className="text-[#64748B]">Granularity</dt>
+                    <dd className="font-mono text-[#0B1F3A]">{selectedLocation.location_type}</dd>
                   </div>
                   <div>
-                    <dt className="text-[#91A4BC]">Elevation</dt>
-                    <dd className="font-mono text-[#F5F8FF]">{selectedLocation.elevation_m} m MSL</dd>
+                    <dt className="text-[#64748B]">Elevation</dt>
+                    <dd className="font-mono text-[#0B1F3A]">{selectedLocation.elevation_m} m MSL</dd>
                   </div>
                   <div>
-                    <dt className="text-[#91A4BC]">Active Layer Status</dt>
+                    <dt className="text-[#64748B]">Active Layer</dt>
                     <dd className="mt-0.5">
                       <RiskBadge
                         level={activeModuleInfo.risk_level}
@@ -208,20 +206,20 @@ export default function RiskMapPage() {
                 </Button>
               </div>
             ) : (
-              <p className="mt-2 text-xs text-[#91A4BC]">Select a location below to inspect.</p>
+              <p className="mt-2 text-xs text-[#64748B]">Select a location below to inspect.</p>
             )}
           </div>
 
-          <div className="tech-panel rounded p-3.5">
-            <h3 className="mb-2 font-mono text-[11px] font-semibold uppercase tracking-wider text-[#91A4BC]">
+          <div className="rounded border border-[#E2E8F0] bg-white p-4">
+            <h3 className="mb-2.5 text-xs font-medium uppercase tracking-wider text-[#64748B]">
               Reference Locations ({matchingLocations.length})
             </h3>
             {matchingLocations.length === 0 ? (
-              <p className="py-4 text-center text-xs text-[#647A96]">
+              <p className="py-4 text-center text-xs text-[#64748B]">
                 No locations match the current filter.
               </p>
             ) : (
-              <ul className="max-h-[245px] space-y-1.5 overflow-y-auto pr-1">
+              <ul className="max-h-[250px] space-y-1.5 overflow-y-auto pr-1">
                 {matchingLocations.map((loc) => (
                   <li key={loc.id}>
                     <button
@@ -229,15 +227,15 @@ export default function RiskMapPage() {
                       onClick={() => setSelectedLocationId(loc.id)}
                       className={`flex w-full items-center justify-between rounded border px-2.5 py-2 text-left text-xs transition-colors ${
                         loc.id === selectedLocationId
-                          ? 'border-[#28D7FF]/50 bg-[#1677FF]/15 text-[#28D7FF]'
-                          : 'border-[#183052] bg-[#050B16] text-[#C8D6E8] hover:border-[#24466D]'
+                          ? 'border-[#1677FF] bg-[#EFF6FF] text-[#1677FF]'
+                          : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#334155] hover:border-[#CBD5E1]'
                       }`}
                     >
                       <span className="flex items-center gap-2 truncate">
-                        <MapPin className="h-3.5 w-3.5 shrink-0 text-[#28D7FF]" aria-hidden="true" />
+                        <MapPin className="h-3.5 w-3.5 shrink-0 text-[#1677FF]" aria-hidden="true" />
                         <span className="truncate">{loc.name}</span>
                       </span>
-                      <span className="ml-2 shrink-0 font-mono text-[10px] text-[#91A4BC]">
+                      <span className="ml-2 shrink-0 font-mono text-[10px] text-[#64748B]">
                         {loc.location_type}
                       </span>
                     </button>
@@ -259,7 +257,6 @@ export default function RiskMapPage() {
             riskLevel={mod.risk_level}
             riskScore={mod.risk_score}
             resolution={mod.spatial_resolution}
-            isMock={data.is_mock}
             onClick={() => setActiveModule(key)}
           />
         ))}

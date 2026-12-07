@@ -5,11 +5,9 @@ export default function KpiCard({
   value,
   unit,
   subtitle,
-  icon: Icon,
   riskLevel,
   riskScore,
   resolution,
-  isMock = true,
   onClick,
 }) {
   const interactive = typeof onClick === 'function';
@@ -19,47 +17,33 @@ export default function KpiCard({
     <Wrapper
       type={interactive ? 'button' : undefined}
       onClick={onClick}
-      className={`tech-panel w-full rounded p-4 text-left transition-colors ${
+      className={`w-full rounded border border-[#E2E8F0] bg-white p-4 text-left transition-colors ${
         interactive
-          ? 'hover:border-[#28D7FF]/50 focus:outline-none focus:ring-1 focus:ring-[#28D7FF]'
+          ? 'hover:border-[#1677FF] focus:outline-none focus:ring-2 focus:ring-[#1677FF]/30'
           : ''
       }`}
     >
-      <div className="flex items-start justify-between gap-2">
-        <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#91A4BC]">
-          {title}
-        </span>
-        {Icon && (
-          <span className="rounded border border-[#1E3A5F] bg-[#0B1F3A] p-1.5 text-[#28D7FF]">
-            <Icon className="h-4 w-4" aria-hidden="true" />
-          </span>
-        )}
-      </div>
+      <span className="block text-[11px] font-medium uppercase tracking-[0.06em] text-[#64748B]">
+        {title}
+      </span>
 
-      <div className="mt-3 flex items-baseline gap-1.5 tabular-nums">
-        <span className="text-2xl font-medium tracking-[-0.03em] text-[#F5F8FF]">
+      <div className="mt-2.5 flex items-baseline gap-1.5 tabular-nums">
+        <span className="text-2xl font-normal tracking-[-0.03em] text-[#0B1F3A] sm:text-[1.75rem]">
           {value}
         </span>
-        {unit && <span className="font-mono text-xs text-[#91A4BC]">{unit}</span>}
+        {unit && <span className="font-mono text-xs text-[#64748B]">{unit}</span>}
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#183052] pt-2.5">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#F1F5F9] pt-2.5">
         <div className="flex items-center gap-2">
           {riskLevel && <RiskBadge level={riskLevel} score={riskScore} />}
-          {!riskLevel && subtitle && <span className="text-xs text-[#91A4BC]">{subtitle}</span>}
+          {!riskLevel && subtitle && <span className="text-xs text-[#64748B]">{subtitle}</span>}
         </div>
-        <div className="flex items-center gap-1.5 font-mono text-[10px] text-[#91A4BC]">
-          {resolution && (
-            <span className="rounded border border-[#183052] bg-[#050B16] px-1.5 py-0.5">
-              res: {resolution}
-            </span>
-          )}
-          {isMock && (
-            <span className="rounded border border-[#24466D] bg-[#1677FF]/15 px-1.5 py-0.5 text-[#28D7FF]">
-              MOCK
-            </span>
-          )}
-        </div>
+        {resolution && (
+          <span className="font-mono text-[10px] text-[#64748B]">
+            res: {resolution}
+          </span>
+        )}
       </div>
     </Wrapper>
   );
