@@ -14,7 +14,7 @@ export default function ChennaiRiskMap({
   selectedLocation,
 }) {
   return (
-    <div className="relative overflow-hidden rounded-lg border border-slate-800 bg-[#091326]">
+    <div className="relative overflow-hidden rounded border border-[#183052] bg-[#091426]">
       <div className={`w-full ${heightClass}`}>
         <MapContainer
           center={CHENNAI_VIEWPORT_CENTER}
@@ -30,16 +30,16 @@ export default function ChennaiRiskMap({
       </div>
 
       {/* Explicit placeholder overlay notice: prevents fabricating ward polygons prior to Phase 4 */}
-      <div className="pointer-events-none absolute inset-x-3 bottom-3 z-[400] flex flex-wrap items-center justify-between gap-2 rounded-md border border-cyan-500/30 bg-[#050B16]/90 px-3 py-2 text-xs backdrop-blur-sm">
-        <div className="flex items-center gap-2 text-slate-200">
-          <Layers className="h-4 w-4 text-cyan-400" aria-hidden="true" />
+      <div className="pointer-events-none absolute inset-x-3 bottom-3 z-[400] flex flex-wrap items-center justify-between gap-2 rounded border border-[#24466D] bg-[#050B16]/92 px-3 py-2 text-xs backdrop-blur-sm">
+        <div className="flex items-center gap-2 text-[#F5F8FF]">
+          <Layers className="h-4 w-4 text-[#28D7FF]" aria-hidden="true" />
           <span>
-            <strong className="text-cyan-300">Placeholder Base Map ({activeModule}):</strong>{' '}
+            <strong className="text-[#28D7FF]">Placeholder Base Map ({activeModule}):</strong>{' '}
             Verified GCC EPSG:4326 ward/zone GeoJSON layers will load from PostGIS in Phase 4.
           </span>
         </div>
         {selectedLocation && (
-          <span className="font-mono text-[11px] text-slate-300">
+          <span className="font-mono text-[11px] text-[#91A4BC]">
             Focus: {selectedLocation.code}
           </span>
         )}

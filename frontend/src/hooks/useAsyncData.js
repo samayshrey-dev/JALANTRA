@@ -25,3 +25,4 @@ export function useAsyncData(fetcher, deps = []) {
 
   return { data, loading, error, refetch: execute };
 }
+

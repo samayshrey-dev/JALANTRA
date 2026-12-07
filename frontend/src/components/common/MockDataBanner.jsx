@@ -11,16 +11,16 @@ export default function MockDataBanner({
     <div
       role="status"
       aria-label="Mock data indicator"
-      className={`flex flex-wrap items-center justify-between gap-2 rounded-md border border-cyan-500/30 bg-cyan-500/5 px-3.5 py-2 text-xs text-cyan-200 ${className}`}
+      className={`flex flex-wrap items-center justify-between gap-2 rounded border border-[#24466D] bg-[#091426]/90 px-3.5 py-2 text-xs text-[#F5F8FF] ${className}`}
     >
-      <div className="flex items-center gap-2">
-        <FlaskConical className="h-4 w-4 shrink-0 text-cyan-400" aria-hidden="true" />
-        <span className="inline-flex items-center rounded border border-cyan-500/40 bg-cyan-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-cyan-300">
+      <div className="flex items-center gap-2.5">
+        <FlaskConical className="h-4 w-4 shrink-0 text-[#28D7FF]" aria-hidden="true" />
+        <span className="inline-flex items-center rounded border border-[#28D7FF]/40 bg-[#1677FF]/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#28D7FF]">
           DEMO / MOCK DATA
         </span>
-        <span className="text-slate-300">{message}</span>
+        <span className="text-[#91A4BC]">{message}</span>
       </div>
-      <span className="font-mono text-[11px] text-slate-400">is_mock: true</span>
+      <span className="font-mono text-[11px] text-[#28D7FF]">is_mock: true</span>
     </div>
   );
 }

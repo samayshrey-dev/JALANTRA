@@ -3,14 +3,22 @@
 @tailwind utilities;
 
 @layer base {
-
   html,
   body {
-    @apply bg-[#050B16] text-slate-100;
+    background-color: #050b16;
+    color: #f5f8ff;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: 'Space Grotesk', 'Inter', system-ui, sans-serif;
   }
 
   * {
-    @apply border-slate-800;
+    border-color: #183052;
   }
 }
 
@@ -18,27 +26,37 @@
   font-variant-numeric: tabular-nums;
 }
 
+.tech-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(36, 70, 109, 0.14) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(36, 70, 109, 0.14) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
+.tech-panel {
+  background: linear-gradient(180deg, rgba(9, 20, 38, 0.94) 0%, rgba(5, 11, 22, 0.96) 100%);
+  border: 1px solid #183052;
+  box-shadow: 0 0 0 1px rgba(40, 215, 255, 0.04), 0 12px 32px rgba(2, 6, 16, 0.55);
+}
+
 .leaflet-container {
   font-family: inherit;
-  background-color: #091326;
+  background-color: #091426;
   z-index: 1;
 }
 
-/* Custom subtle dark scrollbar */
+/* Subtle dark scrollbar */
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;
 }
-
 ::-webkit-scrollbar-track {
   background: #050b16;
 }
-
 ::-webkit-scrollbar-thumb {
-  background: #1e293b;
-  border-radius: 4px;
+  background: #183052;
+  border-radius: 3px;
 }
-
 ::-webkit-scrollbar-thumb:hover {
-  background: #334155;
+  background: #24466d;
 }

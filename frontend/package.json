@@ -11,6 +11,8 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@hugeicons/core-free-icons": "^4.4.0",
+    "@hugeicons/react": "^1.1.10",
     "axios": "^1.7.7",
     "leaflet": "^1.9.4",
     "lucide-react": "^0.460.0",

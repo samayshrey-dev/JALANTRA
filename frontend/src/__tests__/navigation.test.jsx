@@ -16,27 +16,38 @@ vi.mock('react-leaflet', () => ({
   TileLayer: () => <div data-testid="leaflet-tiles" />,
 }));
 
-describe('App routing & sidebar navigation across all 8 pages', () => {
-  it('navigates cleanly across all eight routes', async () => {
+describe('Landing page & BranchedMenu console navigation', () => {
+  it('renders public landing page at / and navigates across all console routes via BranchedMenu', async () => {
     const user = userEvent.setup();
     render(<App />);
 
-    expect(await screen.findByText(/Chennai Urban Water Risk Overview/i)).toBeInTheDocument();
+    // Public Landing Page at /
+    expect(
+      await screen.findByText(/India Water Intelligence Initiative/i)
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('WATER IS OUR FUTURE.')).toBeInTheDocument();
 
-    const routeChecks = [
-      { link: 'Risk Map', heading: /Chennai Spatial Risk Map/i },
-      { link: 'Groundwater', heading: /Groundwater Depletion Analytics/i },
-      { link: 'Water Scarcity', heading: /Water Scarcity Analytics/i },
-      { link: 'Flood Analytics', heading: /Urban Flood Susceptibility Analytics/i },
-      { link: 'Water Quality', heading: /Water Quality & Contamination Analytics/i },
-      { link: 'Alerts', heading: /Alert & Screening Queue/i },
-      { link: 'Reports', heading: /Analytical Reports & Provenance Export/i },
-    ];
+    // Enter Dashboard at /dashboard
+    await user.click(screen.getByRole('link', { name: /launch console/i }));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /Chennai Urban Water Risk Overview/i })
+    ).toBeInTheDocument();
 
     const sidebar = screen.getByRole('complementary', { name: /primary navigation/i });
+    const routeChecks = [
+      { label: 'Risk Map', heading: /Chennai Spatial Risk Map/i },
+      { label: 'Groundwater', heading: /Groundwater Depletion Analytics/i },
+      { label: 'Water Scarcity', heading: /Water Scarcity Analytics/i },
+      { label: 'Flood Intelligence', heading: /Urban Flood Susceptibility Analytics/i },
+      { label: 'Water Quality', heading: /Water Quality & Contamination Analytics/i },
+      { label: 'Alerts', heading: /Alert & Screening Queue/i },
+      { label: 'Reports', heading: /Analytical Reports & Provenance Export/i },
+      { label: 'Settings', heading: /System Configuration & Integrity/i },
+    ];
+
     for (const item of routeChecks) {
       await user.click(
-        within(sidebar).getByRole('link', { name: new RegExp(item.link, 'i') })
+        within(sidebar).getByRole('treeitem', { name: new RegExp(item.label, 'i') })
       );
       expect(
         await screen.findByRole('heading', { level: 1, name: item.heading })

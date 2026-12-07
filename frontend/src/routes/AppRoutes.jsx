@@ -1,4 +1,6 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
+import AppShell from '../components/layout/AppShell';
+import LandingPage from '../pages/LandingPage';
 import DashboardPage from '../pages/DashboardPage';
 import RiskMapPage from '../pages/RiskMapPage';
 import GroundwaterPage from '../pages/GroundwaterPage';
@@ -7,18 +9,33 @@ import FloodingPage from '../pages/FloodingPage';
 import ContaminationPage from '../pages/ContaminationPage';
 import AlertsPage from '../pages/AlertsPage';
 import ReportsPage from '../pages/ReportsPage';
+import SettingsPage from '../pages/SettingsPage';
+
+function ConsoleLayout() {
+  return (
+    <AppShell>
+      <Outlet />
+    </AppShell>
+  );
+}
 
 export default function AppRoutes() {
   return (
     <Routes>
-      <Route path="/" element={<DashboardPage />} />
-      <Route path="/map" element={<RiskMapPage />} />
-      <Route path="/groundwater" element={<GroundwaterPage />} />
-      <Route path="/scarcity" element={<ScarcityPage />} />
-      <Route path="/flooding" element={<FloodingPage />} />
-      <Route path="/contamination" element={<ContaminationPage />} />
-      <Route path="/alerts" element={<AlertsPage />} />
-      <Route path="/reports" element={<ReportsPage />} />
+      <Route path="/" element={<LandingPage />} />
+
+      <Route element={<ConsoleLayout />}>
+        <Route path="/dashboard" element={<DashboardPage />} />
+        <Route path="/map" element={<RiskMapPage />} />
+        <Route path="/groundwater" element={<GroundwaterPage />} />
+        <Route path="/scarcity" element={<ScarcityPage />} />
+        <Route path="/flooding" element={<FloodingPage />} />
+        <Route path="/contamination" element={<ContaminationPage />} />
+        <Route path="/alerts" element={<AlertsPage />} />
+        <Route path="/reports" element={<ReportsPage />} />
+        <Route path="/settings" element={<SettingsPage />} />
+      </Route>
+
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

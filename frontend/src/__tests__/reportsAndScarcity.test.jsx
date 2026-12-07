@@ -56,3 +56,4 @@ describe('ScarcityPage and ReportsPage flows', () => {
     expect(screen.queryByText(/North Chennai Reference Zone/i)).not.toBeInTheDocument();
   });
 });
+

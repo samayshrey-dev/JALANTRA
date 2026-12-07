@@ -41,3 +41,4 @@ export function usePrediction(module, predictFn) {
     },
   };
 }
+

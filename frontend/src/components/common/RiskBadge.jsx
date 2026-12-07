@@ -17,3 +17,4 @@ export default function RiskBadge({ level, score, showScore = false }) {
     </span>
   );
 }
+

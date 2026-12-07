@@ -22,3 +22,4 @@ export default function ErrorState({ message = 'Something went wrong loading thi
     </div>
   );
 }
+

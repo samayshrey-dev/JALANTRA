@@ -41,3 +41,4 @@ describe('Reusable common components', () => {
     expect(screen.getByText('station')).toBeInTheDocument();
   });
 });
+

@@ -15,3 +15,4 @@ export default function LoadingSkeleton({ rows = 3, heightClass = 'h-24' }) {
     </div>
   );
 }
+
