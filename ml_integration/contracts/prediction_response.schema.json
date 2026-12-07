@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://jalnetra.local/contracts/prediction_response.schema.json",
+  "title": "StandardPredictionOutput",
+  "description": "Standardized return contract for all four JALNETRA ML inference functions.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "module",
+    "city",
+    "analysis_resolution",
+    "predicted_value",
+    "unit",
+    "risk_score",
+    "risk_level",
+    "provisional_thresholds",
+    "confidence_score",
+    "model_version",
+    "is_mock",
+    "warnings"
+  ],
+  "properties": {
+    "module": {
+      "type": "string",
+      "enum": ["groundwater", "scarcity", "flooding", "contamination"]
+    },
+    "city": {
+      "type": "string"
+    },
+    "analysis_resolution": {
+      "type": "string",
+      "enum": ["station", "ward", "zone", "district", "grid"]
+    },
+    "predicted_value": {
+      "type": ["number", "null"],
+      "description": "Primary numeric prediction if applicable to the module."
+    },
+    "unit": {
+      "type": "string",
+      "description": "Explicit unit of predicted_value (e.g., m_bgl, MLD, index_0_1)."
+    },
+    "risk_score": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Normalized risk score on the 0.00-1.00 common scale."
+    },
+    "risk_level": {
+      "type": "string",
+      "enum": ["low", "moderate", "high", "critical"],
+      "description": "Provisional display band (0.00-0.29 low, 0.30-0.49 moderate, 0.50-0.74 high, 0.75-1.00 critical)."
+    },
+    "provisional_thresholds": {
+      "type": "boolean",
+      "const": true,
+      "description": "Indicates display bands are provisional until module-specific calibration."
+    },
+    "confidence_score": {
+      "type": ["number", "null"],
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Must be null unless the trained model explicitly produces a validated confidence estimate."
+    },
+    "model_version": {
+      "type": "string",
+      "description": "Registered ModelVersion string or mock-stub-v0 when is_mock is true."
+    },
+    "is_mock": {
+      "type": "boolean"
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

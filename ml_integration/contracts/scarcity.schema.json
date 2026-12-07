@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://jalnetra.local/contracts/scarcity.schema.json",
+  "title": "WaterScarcityInput",
+  "description": "Validated feature payload for predict_scarcity(input_data) retrieved from stored supply/demand and Location datasets.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "location_id",
+    "city",
+    "analysis_resolution",
+    "water_supply_mld",
+    "water_demand_mld",
+    "population",
+    "rainfall_mm",
+    "horizon_days"
+  ],
+  "properties": {
+    "location_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "city": {
+      "type": "string",
+      "default": "Chennai"
+    },
+    "analysis_resolution": {
+      "type": "string",
+      "enum": ["station", "ward", "zone", "district", "grid"]
+    },
+    "water_supply_mld": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Available water supply in million liters per day (MLD)."
+    },
+    "water_demand_mld": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Estimated water demand in million liters per day (MLD)."
+    },
+    "population": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Population count for the target administrative unit."
+    },
+    "rainfall_mm": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Rainfall in millimeters (mm)."
+    },
+    "horizon_days": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 365
+    }
+  }
+}

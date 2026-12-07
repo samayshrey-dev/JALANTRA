@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://jalnetra.local/contracts/contamination.schema.json",
+  "title": "WaterContaminationInput",
+  "description": "Validated feature payload for predict_contamination(input_data). Risk outputs require measured water-quality evidence and must not claim safety without validated lab/sensor backing.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "location_id",
+    "city",
+    "analysis_resolution",
+    "ph",
+    "tds_mg_l",
+    "turbidity_ntu",
+    "dissolved_oxygen_mg_l",
+    "nitrate_mg_l",
+    "lab_verified"
+  ],
+  "properties": {
+    "location_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "city": {
+      "type": "string",
+      "default": "Chennai"
+    },
+    "analysis_resolution": {
+      "type": "string",
+      "enum": ["station", "ward", "zone", "district", "grid"]
+    },
+    "ph": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 14,
+      "description": "Measured pH level (0 to 14)."
+    },
+    "tds_mg_l": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Total Dissolved Solids in mg/L."
+    },
+    "turbidity_ntu": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Turbidity in Nephelometric Turbidity Units (NTU)."
+    },
+    "dissolved_oxygen_mg_l": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Dissolved Oxygen in mg/L."
+    },
+    "nitrate_mg_l": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Nitrate concentration in mg/L."
+    },
+    "fecal_coliform_cfu": {
+      "type": ["number", "null"],
+      "minimum": 0,
+      "description": "Optional fecal coliform count in CFU/100mL."
+    },
+    "lab_verified": {
+      "type": "boolean",
+      "description": "Whether the underlying sample is backed by verified lab/certified sensor evidence."
+    }
+  }
+}

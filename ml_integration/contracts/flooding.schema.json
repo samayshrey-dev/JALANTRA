@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://jalnetra.local/contracts/flooding.schema.json",
+  "title": "FloodSusceptibilityInput",
+  "description": "Validated feature payload for predict_flood(input_data). Computes flood susceptibility mapping only (NOT real-time flood forecasting).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "location_id",
+    "city",
+    "analysis_resolution",
+    "rainfall_mm",
+    "elevation_m",
+    "slope_deg",
+    "drainage_capacity_index",
+    "impervious_surface_pct"
+  ],
+  "properties": {
+    "location_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "city": {
+      "type": "string",
+      "default": "Chennai"
+    },
+    "analysis_resolution": {
+      "type": "string",
+      "enum": ["station", "ward", "zone", "district", "grid"]
+    },
+    "rainfall_mm": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Scenario or historical rainfall in millimeters (mm)."
+    },
+    "elevation_m": {
+      "type": "number",
+      "description": "Elevation in meters above mean sea level (m MSL)."
+    },
+    "slope_deg": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 90,
+      "description": "Terrain slope in degrees."
+    },
+    "drainage_capacity_index": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Normalized stormwater drainage capacity index (0 to 1)."
+    },
+    "impervious_surface_pct": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100,
+      "description": "Percentage of impervious urban surface cover (0 to 100%)."
+    }
+  }
+}

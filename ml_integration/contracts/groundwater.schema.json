@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://jalnetra.local/contracts/groundwater.schema.json",
+  "title": "GroundwaterDepletionInput",
+  "description": "Validated feature payload for predict_groundwater(input_data). Features are retrieved by Django from stored Chennai/city Location datasets unless explicitly overridden.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "location_id",
+    "city",
+    "analysis_resolution",
+    "current_depth_m",
+    "rainfall_mm",
+    "extraction_rate_mld",
+    "horizon_days"
+  ],
+  "properties": {
+    "location_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "UUID of Location (monitoring station, ward, or zone)."
+    },
+    "city": {
+      "type": "string",
+      "default": "Chennai"
+    },
+    "analysis_resolution": {
+      "type": "string",
+      "enum": ["station", "ward", "zone", "district", "grid"],
+      "description": "Actual spatial granularity of the input features."
+    },
+    "current_depth_m": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Groundwater depth below ground level in meters (m bgl)."
+    },
+    "rainfall_mm": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Cumulative rainfall in millimeters (mm)."
+    },
+    "extraction_rate_mld": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Estimated extraction rate in million liters per day (MLD)."
+    },
+    "recharge_estimate_mm": {
+      "type": ["number", "null"],
+      "minimum": 0,
+      "description": "Optional groundwater recharge estimate in millimeters (mm)."
+    },
+    "horizon_days": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 365,
+      "description": "Forecast/estimation horizon in days."
+    }
+  }
+}
