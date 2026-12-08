@@ -1,0 +1,39 @@
+{
+  "module": "05_water_quality",
+  "generated_at": "2026-12-08T03:19:55.609176+00:00",
+  "exchange_srid": 4326,
+  "raw_sources": {
+    "tn_gwq": {
+      "raw_path": "/gis_data/raw/water_quality/ground_water_quality_manual_half_yearly_1972_2025.csv",
+      "bytes": 20084260,
+      "sha256": "5d02896d335efe04fa3b36400a929432f8cf60e0a55145705306205d4afd673a",
+      "source_url": "https://nwdp.nwic.gov.in/dataset/ec277fd5-25d3-418e-90b2-5939691cbc22/resource/b8a99f60-4910-46a3-9907-fe5ab4305a38/download/ground_water_quality_manual_half_yearly_1972_2025.csv"
+    },
+    "cpcb_phys": {
+      "raw_path": "/gis_data/raw/water_quality/swq_physical_parameter_manual_cpcb_tn_2021_2025.csv",
+      "bytes": 66024,
+      "sha256": "66a9b0aec4b3be83dc2a48b93ec7d931f5cd708ec4209574c7bee08175d16f76",
+      "source_url": "https://nwdp.nwic.gov.in/dataset/c547abaa-fbdc-4f46-b152-dc023be0c75c/resource/d44ae053-9b0f-420b-8851-f9ad67f1b0b5/download/swq_physical_parameter_manual_cpcb_tn_2021_2025.csv"
+    },
+    "cpcb_chem": {
+      "raw_path": "/gis_data/raw/water_quality/swq_chemical_parameter_manual_cpcb_tn_2021_2025.csv",
+      "bytes": 230969,
+      "sha256": "c23bf810f0ec3047bf13515c1f4da521a77a16252908e64fe0d78b48fe5bab50",
+      "source_url": "https://nwdp.nwic.gov.in/dataset/d54d7702-d21f-408f-8dc0-2665bde47201/resource/acc41e2e-3da2-43d2-8e6a-0081cc64392a/download/swq_chemical_parameter_manual_cpcb_tn_2021_2025.csv"
+    },
+    "cpcb_bio": {
+      "raw_path": "/gis_data/raw/water_quality/swq_biological_parameter_manual_cpcb_tn_2021_2025.csv",
+      "bytes": 142205,
+      "sha256": "ac9eff5da0c601320d8054b204389c963fe1798c9370dd32020a43bcd928bd13",
+      "source_url": "https://nwdp.nwic.gov.in/dataset/e97bcc1b-895e-4eb9-a826-09d52f7b5ca0/resource/38d272b1-9f88-41d7-ac60-843bf0b447aa/download/swq_biological_parameter_manual_cpcb_tn_2021_2025.csv"
+    }
+  },
+  "summary": {
+    "tn_gwq_stations": 61,
+    "tn_gwq_samples_ingested": 2138,
+    "cpcb_merged_sample_timestamps": 200,
+    "cpcb_valid_samples_ge_2_params": 169,
+    "cpcb_sparse_samples_excluded": 31,
+    "total_real_water_quality_records": 2307
+  }
+}

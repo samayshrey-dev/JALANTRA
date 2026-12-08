@@ -14,8 +14,8 @@ from .models import WaterQualityData
 from .serializers import ContaminationAssessRequestSerializer
 
 EVIDENCE_NOTICE = (
-    'Displays water-quality indicators only. Water is never declared safe or unsafe '
-    'without validated laboratory evidence.'
+    'Displays station water-quality indicators only. Water is never declared safe or unsafe '
+    'without validated laboratory evidence covering microbial and chemical drinking-water standards.'
 )
 
 
@@ -31,21 +31,26 @@ def _score_sample(sample):
 
 
 class ContaminationMeasurementsView(APIView):
-    """Retrieve historical water-quality observations and lab verification status."""
+    """Retrieve station water-quality observations keeping real & mock records strictly isolated."""
 
     def get(self, request):
         location_id = request.query_params.get('location_id')
         city = request.query_params.get('city', settings.JALNETRA_CONFIG['DEFAULT_STUDY_CITY'])
+        include_mock = request.query_params.get('include_mock', '').lower() == 'true'
 
-        qs = WaterQualityData.objects.select_related('location', 'dataset_source').filter(
+        base_qs = WaterQualityData.objects.select_related('location', 'dataset_source').filter(
             location__city__iexact=city
         )
+        if not include_mock and base_qs.filter(is_mock=False).exists():
+            base_qs = base_qs.filter(is_mock=False)
+
+        qs = base_qs
         if location_id:
             loc_qs = qs.filter(location_id=location_id)
             if loc_qs.exists():
                 qs = loc_qs
 
-        records = list(qs.order_by('-sampled_at'))
+        records = list(qs.order_by('-sampled_at')[:80])
         samples = []
         for s in records:
             score = _score_sample(s)
@@ -75,15 +80,17 @@ class ContaminationMeasurementsView(APIView):
             )
 
         month_buckets = OrderedDict()
-        for s in reversed(records):
-            label = s.sampled_at.strftime('%b')
+        for s in reversed(records[:24]):
+            label = s.sampled_at.strftime('%b %y') if not s.is_mock else s.sampled_at.strftime('%b')
             month_buckets[label] = {
                 'month': label,
-                'ph': float(s.ph or 7.0),
-                'tds_mg_l': float(s.tds_mg_l or 0),
-                'turbidity_ntu': float(s.turbidity_ntu or 0),
-                'dissolved_oxygen_mg_l': float(s.dissolved_oxygen_mg_l or 0),
-                'nitrate_mg_l': float(s.nitrate_mg_l or 0),
+                'ph': float(s.ph) if s.ph is not None else None,
+                'tds_mg_l': float(s.tds_mg_l) if s.tds_mg_l is not None else None,
+                'turbidity_ntu': float(s.turbidity_ntu) if s.turbidity_ntu is not None else None,
+                'dissolved_oxygen_mg_l': (
+                    float(s.dissolved_oxygen_mg_l) if s.dissolved_oxygen_mg_l is not None else None
+                ),
+                'nitrate_mg_l': float(s.nitrate_mg_l) if s.nitrate_mg_l is not None else None,
             }
 
         any_mock = any(s.is_mock for s in records)
@@ -95,7 +102,7 @@ class ContaminationMeasurementsView(APIView):
                 'samples': samples,
                 'trends': list(month_buckets.values()),
                 'is_mock': any_mock,
-                'data_source': 'mock' if any_mock else 'database',
+                'data_source': 'mock' if any_mock else (source_obj.source_organization if source_obj else 'database'),
                 'provenance': {
                     'source': source_obj.source_organization if source_obj else 'Database',
                     'date': str(source_obj.dataset_date) if source_obj else '',

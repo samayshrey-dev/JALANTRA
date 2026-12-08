@@ -1,0 +1,47 @@
+{
+  "module": "02_groundwater_rainfall",
+  "generated_at": "2026-12-08T03:16:54.493743+00:00",
+  "exchange_srid": 4326,
+  "projected_srid": 32644,
+  "raw_sources": {
+    "cgwb_1991_2020": {
+      "raw_path": "/gis_data/raw/groundwater/gwl_manual_quarterly_cgwb_tn_1991_2020.csv",
+      "bytes": 9219380,
+      "sha256": "d529771686cd2b79de52cc3c2eaa4fd327645f14f33afb5d271a00b5f11ad6b9",
+      "source_url": "https://nwdp.nwic.gov.in/dataset/956add67-cba9-41a5-9d5c-96d73db44aef/resource/528b106b-664a-4736-accc-72bbb808b74d/download/gwl_manual_quarterly_cgwb_tn_1991_2020.csv"
+    },
+    "cgwb_2021_2025": {
+      "raw_path": "/gis_data/raw/groundwater/gwl_manual_quarterly_cgwb_tn_2021_2025.csv",
+      "bytes": 1702164,
+      "sha256": "c0f0a0d8c2c03433d8b33493a48f9177dfc2201579ff4548ad51378e7327b93e",
+      "source_url": "https://nwdp.nwic.gov.in/dataset/956add67-cba9-41a5-9d5c-96d73db44aef/resource/21cfbb8e-ac1b-4837-a463-317c05fb6f1b/download/gwl_manual_quarterly_cgwb_tn_2021_2025.csv"
+    },
+    "gwr_blocks": {
+      "raw_path": "/gis_data/raw/groundwater/chennai-gwr-blocks.geojson",
+      "bytes": 870868,
+      "sha256": "5c5f9f9a44d6438b03c6d248426f4dbb7c14c7b8ac161bfa7099ae262341e9ca",
+      "source_url": "https://raw.githubusercontent.com/SundareshPrasanna/neer-vazhvu/main/public/geojson/chennai-gwr-blocks.geojson"
+    },
+    "imd_daily": {
+      "raw_path": "/gis_data/raw/rainfall/rainfall_districtwise_daily_imd.csv",
+      "bytes": 13075960,
+      "sha256": "1cc3d2c8267c00caa636c4d358d0af3b8740bbdece03adfa736a5af59048f565",
+      "source_url": "https://nwdp.nwic.gov.in/dataset/9380580f-9bf0-4708-9773-0cea3cbc595a/resource/8752174f-1d17-4aaf-8058-2eb396f50157/download/rainfall_districtwise_daily_imd.csv"
+    },
+    "tn_rain_telemetry": {
+      "raw_path": "/gis_data/raw/rainfall/rainfall_tel_hr_tn_2021_2025.csv",
+      "bytes": 21912881,
+      "sha256": "9bd384e078ae30d39ecdf87690fa95b90cc117058743680090a1544527e45035",
+      "source_url": "https://nwdp.nwic.gov.in/dataset/ef55862e-f828-4d22-bdf2-e034e3cfe24e/resource/51b0e617-02dc-4dd8-a6ce-fdce6c1731b9/download/rainfall_tel_hr_tamil_nadu_sw_gw_tn_2021_2025.csv"
+    }
+  },
+  "summary": {
+    "cgwb_chennai_stations": 33,
+    "cgwb_groundwater_records": 1334,
+    "cgwb_skipped_invalid_or_blank": 10,
+    "gwr_blocks_valid": 16,
+    "imd_chennai_daily_records": 110,
+    "tn_rain_telemetry_stations": 3,
+    "tn_rain_daily_aggregated_records": 1053
+  }
+}

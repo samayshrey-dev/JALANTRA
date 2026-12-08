@@ -1,0 +1,61 @@
+{
+  "module": "04_flood_drainage_terrain",
+  "generated_at": "2026-12-08T03:21:37.950273+00:00",
+  "exchange_srid": 4326,
+  "projected_srid": 32644,
+  "raw_sources": {
+    "drainage": {
+      "raw_path": "/gis_data/raw/flooding/chennai-drainage.geojson",
+      "bytes": 4482748,
+      "sha256": "019bdb8d52b7ddf1be27eb7a121100b988295a81363ffcc59c86f5540dfa3a5f",
+      "source_url": "https://raw.githubusercontent.com/SundareshPrasanna/neer-vazhvu/main/public/geojson/chennai-drainage.geojson"
+    },
+    "water_bodies": {
+      "raw_path": "/gis_data/raw/flooding/chennai-water-bodies-current.geojson",
+      "bytes": 1918575,
+      "sha256": "2a603ddcfede3c597b3c619f5c50eec7654e73af9e10c2d4adf18b171678d9e1",
+      "source_url": "https://raw.githubusercontent.com/SundareshPrasanna/neer-vazhvu/main/public/geojson/chennai-water-bodies-current.geojson"
+    },
+    "rivers": {
+      "raw_path": "/gis_data/raw/flooding/chennai-rivers.geojson",
+      "bytes": 168951,
+      "sha256": "571ab7dd94d707f0b7d9774e6102e186c9131265df78142c63b9ca540cbd4a26",
+      "source_url": "https://raw.githubusercontent.com/SundareshPrasanna/neer-vazhvu/main/public/geojson/chennai-rivers.geojson"
+    },
+    "elevation_bands": {
+      "raw_path": "/gis_data/raw/flooding/elevation-bands-chennai.geojson",
+      "bytes": 2228334,
+      "sha256": "37337116469b3ad3b8709fd55e4b326e0ca1b40ee5bd2b6470eb0f46b4bccb58",
+      "source_url": "https://raw.githubusercontent.com/SundareshPrasanna/neer-vazhvu/main/public/data/elevation-bands-chennai.geojson"
+    },
+    "cflows_hazard": {
+      "raw_path": "/gis_data/raw/flooding/chennai-flood-hazard-zones.geojson",
+      "bytes": 4078956,
+      "sha256": "39bff21550200204657ad6627eac2799f488deddc9554db27c965525ad8a8f29",
+      "source_url": "https://raw.githubusercontent.com/SundareshPrasanna/neer-vazhvu/main/public/geojson/chennai-flood-hazard-zones.geojson"
+    },
+    "hotspots_2015": {
+      "raw_path": "/gis_data/raw/flooding/chennai-flood-2015-hotspots.geojson",
+      "bytes": 138807,
+      "sha256": "351681fb467e68878f5b32c86da99e9c9ffb421e4170b175c394c3ab52b07167",
+      "source_url": "https://raw.githubusercontent.com/SundareshPrasanna/neer-vazhvu/main/public/geojson/chennai-flood-2015-hotspots.geojson"
+    },
+    "hotspots_2020": {
+      "raw_path": "/gis_data/raw/flooding/chennai-flood-2020-hotspots.geojson",
+      "bytes": 19393,
+      "sha256": "ae8c374015186b38d9c43fe9878b4186f73fb904a7ee7bbdb803e1dc8acd9cfd",
+      "source_url": "https://raw.githubusercontent.com/SundareshPrasanna/neer-vazhvu/main/public/geojson/chennai-flood-2020-hotspots.geojson"
+    }
+  },
+  "summary": {
+    "drain_segments_valid": 10308,
+    "drain_segments_skipped": 0,
+    "hotspots_2015_and_2020_total": 380,
+    "elevation_band_features_valid": 7,
+    "cflows_hazard_polygons_valid": 15524,
+    "cflows_hazard_polygons_invalid_skipped": 0,
+    "rivers_features": 4,
+    "water_body_polygons": 1636,
+    "ward_and_zone_susceptibility_records": 215
+  }
+}

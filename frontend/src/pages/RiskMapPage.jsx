@@ -19,9 +19,11 @@ import { PROVISIONAL_RISK_BANDS, PROVISIONAL_THRESHOLD_NOTICE, RISK_STYLES } fro
 
 const MODULE_OPTIONS = [
   { key: 'groundwater', label: 'Groundwater', resolution: 'station', route: '/groundwater' },
-  { key: 'scarcity', label: 'Water Scarcity', resolution: 'zone', route: '/scarcity' },
-  { key: 'flooding', label: 'Flood Susceptibility', resolution: 'zone', route: '/flooding' },
+  { key: 'scarcity', label: 'Water Scarcity', resolution: 'city / 6-lake', route: '/scarcity' },
+  { key: 'flooding', label: 'Flood Susceptibility', resolution: 'zone / ward', route: '/flooding' },
   { key: 'contamination', label: 'Water Quality', resolution: 'station', route: '/contamination' },
+  { key: 'hotspots', label: 'Flood Hotspots (2015/20)', resolution: 'point', route: '/flooding' },
+  { key: 'rivers', label: 'Chennai Rivers', resolution: 'line', route: '/flooding' },
 ];
 
 export default function RiskMapPage() {
@@ -46,7 +48,8 @@ export default function RiskMapPage() {
     return loc.name.toLowerCase().includes(q) || loc.code.toLowerCase().includes(q);
   });
 
-  const activeModuleInfo = data.summary.module_statuses[activeModule];
+  const activeModuleInfo =
+    data.summary.module_statuses[activeModule] || data.summary.module_statuses.flooding;
   const activeOption = MODULE_OPTIONS.find((m) => m.key === activeModule) || MODULE_OPTIONS[0];
 
   return (
@@ -71,11 +74,10 @@ export default function RiskMapPage() {
                 key={opt.key}
                 type="button"
                 onClick={() => setActiveModule(opt.key)}
-                className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
-                  activeModule === opt.key
-                    ? 'border-[#28D7FF] bg-[#1677FF] text-white'
-                    : 'border-white/15 bg-[#050C1A] text-[#C8D6E8] hover:border-[#28D7FF]/60 hover:text-white'
-                }`}
+                className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${activeModule === opt.key
+                  ? 'border-[#28D7FF] bg-[#1677FF] text-white'
+                  : 'border-white/15 bg-[#050C1A] text-[#C8D6E8] hover:border-[#28D7FF]/60 hover:text-white'
+                  }`}
               >
                 {opt.label}{' '}
                 <span className="font-mono text-[10px] opacity-80">({opt.resolution})</span>
@@ -90,8 +92,9 @@ export default function RiskMapPage() {
               onChange={setTypeFilter}
               options={[
                 { value: 'all', label: 'All Granularities' },
-                { value: 'zone', label: 'GCC Zones (Mock)' },
-                { value: 'station', label: 'Stations (Mock)' },
+                { value: 'zone', label: 'GCC Zones (15)' },
+                { value: 'ward', label: 'GCC Wards (200)' },
+                { value: 'station', label: 'Monitoring Stations' },
               ]}
             />
             <div className="w-full sm:w-56">
@@ -113,6 +116,7 @@ export default function RiskMapPage() {
         <div className="space-y-3 lg:col-span-2">
           <ChennaiRiskMap
             activeModule={activeModule}
+            locationType={typeFilter}
             selectedLocation={selectedLocation}
             onSelectLocationId={setSelectedLocationId}
             heightPx={470}
@@ -229,11 +233,10 @@ export default function RiskMapPage() {
                     <button
                       type="button"
                       onClick={() => setSelectedLocationId(loc.id)}
-                      className={`flex w-full items-center justify-between rounded border px-2.5 py-2 text-left text-xs transition-colors ${
-                        loc.id === selectedLocationId
-                          ? 'border-[#28D7FF] bg-[#1677FF]/20 text-[#28D7FF]'
-                          : 'border-white/10 bg-[#050C1A] text-[#C8D6E8] hover:border-[#28D7FF]/40 hover:text-white'
-                      }`}
+                      className={`flex w-full items-center justify-between rounded border px-2.5 py-2 text-left text-xs transition-colors ${loc.id === selectedLocationId
+                        ? 'border-[#28D7FF] bg-[#1677FF]/20 text-[#28D7FF]'
+                        : 'border-white/10 bg-[#050C1A] text-[#C8D6E8] hover:border-[#28D7FF]/40 hover:text-white'
+                        }`}
                     >
                       <span className="flex items-center gap-2 truncate">
                         <MapPin className="h-3.5 w-3.5 shrink-0 text-[#28D7FF]" aria-hidden="true" />

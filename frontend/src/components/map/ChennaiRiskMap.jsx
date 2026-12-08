@@ -1,10 +1,19 @@
 import 'leaflet/dist/leaflet.css';
-import { useEffect, useState } from 'react';
-import { CircleMarker, MapContainer, Popup, TileLayer, Tooltip as LeafletTooltip, useMap, useMapEvents } from 'react-leaflet';
-import { Compass, Layers, Minus, Navigation, Plus } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  CircleMarker,
+  GeoJSON,
+  MapContainer,
+  Popup,
+  TileLayer,
+  Tooltip as LeafletTooltip,
+  useMap,
+  useMapEvents,
+} from 'react-leaflet';
+import { AlertTriangle, Compass, Layers, Loader2, Minus, Navigation, Plus } from 'lucide-react';
+import { mapService } from '../../services/mapService';
 import { getRiskStyle } from '../../utils/riskHelpers';
 
-// Viewport initialization for Chennai study area (base map centering only; no fabricated ward boundaries).
 const CHENNAI_VIEWPORT_CENTER = [13.0827, 80.2707];
 
 const BASEMAPS = {
@@ -32,7 +41,7 @@ const BASEMAPS = {
   },
 };
 
-// Demo placeholder viewport pins strictly tagged as synthetic placeholders (NOT real survey coordinates or ward polygons).
+// Demo placeholder viewport pins strictly retained as labeled synthetic fallback (`is_mock: true`)
 const DEMO_VIEWPORT_MARKERS = [
   {
     id: '11111111-1111-4111-8111-111111111101',
@@ -137,26 +146,91 @@ function MapViewportControls() {
 
 export default function ChennaiRiskMap({
   activeModule = 'groundwater',
+  locationType = 'all',
   heightPx = 420,
   heightClass = '',
   selectedLocation,
   onSelectLocationId,
   interactive = true,
+  allowDataModeSwitch = true,
 }) {
   const [basemap, setBasemap] = useState('satellite');
   const [tileErrorCount, setTileErrorCount] = useState(0);
+  const [forceDemoFallback, setForceDemoFallback] = useState(false);
+  const [loadingLayer, setLoadingLayer] = useState(false);
+  const [layerResponse, setLayerResponse] = useState(null);
   const [telemetry, setTelemetry] = useState({
     lat: CHENNAI_VIEWPORT_CENTER[0].toFixed(4),
     lng: CHENNAI_VIEWPORT_CENTER[1].toFixed(4),
     zoom: 11,
   });
 
-  const activeTile = BASEMAPS[basemap] || BASEMAPS.satellite;
-  const moduleKey = ['groundwater', 'scarcity', 'flooding', 'contamination'].includes(
-    activeModule
-  )
+  const normalizedModule = [
+    'groundwater',
+    'scarcity',
+    'flooding',
+    'contamination',
+    'hotspots',
+    'rivers',
+  ].includes(activeModule)
     ? activeModule
     : 'groundwater';
+
+  useEffect(() => {
+    let cancelled = false;
+    if (forceDemoFallback) {
+      setLayerResponse(null);
+      return undefined;
+    }
+    setLoadingLayer(true);
+    mapService
+      .getRiskMapLayer({ module: normalizedModule, locationType })
+      .then((res) => {
+        if (!cancelled) {
+          setLayerResponse(res);
+          setLoadingLayer(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setLoadingLayer(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [normalizedModule, locationType, forceDemoFallback]);
+
+  const realFeatures = useMemo(
+    () => (layerResponse && !layerResponse.is_mock ? layerResponse.features || [] : []),
+    [layerResponse]
+  );
+
+  const shapeFeatures = useMemo(
+    () =>
+      realFeatures.filter((f) =>
+        ['Polygon', 'MultiPolygon', 'LineString', 'MultiLineString'].includes(f?.geometry?.type)
+      ),
+    [realFeatures]
+  );
+
+  const pointFeatures = useMemo(
+    () => realFeatures.filter((f) => f?.geometry?.type === 'Point'),
+    [realFeatures]
+  );
+
+  const showingRealData = !forceDemoFallback && realFeatures.length > 0;
+  const activeTile = BASEMAPS[basemap] || BASEMAPS.satellite;
+  const moduleKey = ['groundwater', 'scarcity', 'flooding', 'contamination'].includes(
+    normalizedModule
+  )
+    ? normalizedModule
+    : 'groundwater';
+
+  const firstRealProps = realFeatures[0]?.properties || {};
+  const realSourceSummary = firstRealProps.dataset_source || 'Verified PostGIS Dataset';
+  const realDateSummary = firstRealProps.dataset_date || 'Archived';
+  const realResSummary = firstRealProps.analysis_resolution || firstRealProps.spatial_resolution || locationType;
 
   return (
     <div className="relative overflow-hidden rounded border border-white/15 bg-[#071326] shadow-2xl">
@@ -182,87 +256,225 @@ export default function ChennaiRiskMap({
             }}
           />
 
-          {DEMO_VIEWPORT_MARKERS.map((marker) => {
-            const score = marker[moduleKey] ?? 0.5;
-            const style = getRiskStyle(score);
-            const isSelected = selectedLocation?.id === marker.id;
-
-            return (
-              <CircleMarker
-                key={marker.id}
-                center={marker.coords}
-                radius={isSelected ? 13 : 9}
-                pathOptions={{
+          {/* Real Verified GeoJSON Polygons & Rivers from PostGIS */}
+          {showingRealData && shapeFeatures.length > 0 && (
+            <GeoJSON
+              key={`${normalizedModule}-${locationType}-${shapeFeatures.length}`}
+              data={{ type: 'FeatureCollection', features: shapeFeatures }}
+              style={(feature) => {
+                if (normalizedModule === 'rivers') {
+                  return {
+                    color: '#28D7FF',
+                    weight: 2.5,
+                    opacity: 0.85,
+                  };
+                }
+                const props = feature?.properties || {};
+                const style = props.risk_score != null ? getRiskStyle(props.risk_score) : { hex: '#1677FF' };
+                const isSelected = selectedLocation?.id === props.location_id;
+                return {
                   color: isSelected ? '#FFFFFF' : style.hex,
-                  weight: isSelected ? 2.5 : 1.8,
+                  weight: isSelected ? 2.5 : 1.4,
                   fillColor: style.hex,
-                  fillOpacity: 0.45,
-                }}
-                eventHandlers={{
-                  click: () => onSelectLocationId?.(marker.id),
-                }}
-              >
-                <LeafletTooltip direction="top" offset={[0, -8]}>
-                  <span className="text-xs font-medium">{marker.label}</span>
-                </LeafletTooltip>
-                <Popup>
-                  <div className="space-y-1.5 text-xs">
-                    <p className="font-semibold text-[#F4F8FF]">{marker.label}</p>
-                    <p className="text-[11px] text-[#A8BCD6]">
-                      {activeModule} provisional score:{' '}
-                      <span className="font-mono font-semibold text-[#28D7FF]">
-                        {score.toFixed(2)} ({style.label})
-                      </span>
-                    </p>
-                    <p className="font-mono text-[10px] text-amber-300">
-                      is_mock: true · Demo viewport marker only
-                    </p>
-                  </div>
-                </Popup>
-              </CircleMarker>
-            );
-          })}
+                  fillOpacity: isSelected ? 0.42 : 0.22,
+                };
+              }}
+              onEachFeature={(feature, layer) => {
+                const props = feature?.properties || {};
+                const title = props.name || props.river_name || 'Chennai Spatial Feature';
+                const extra = [
+                  props.metric_label,
+                  props.area_sq_km ? `${props.area_sq_km} km²` : null,
+                  props.dataset_source ? `Source: ${props.dataset_source}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ');
+                layer.bindTooltip(`<strong>${title}</strong>${extra ? `<br/>${extra}` : ''}`, {
+                  sticky: true,
+                });
+                if (props.location_id) {
+                  layer.on('click', () => onSelectLocationId?.(props.location_id));
+                }
+              }}
+            />
+          )}
+
+          {/* Real Verified Stations & Flood Hotspot Points from PostGIS */}
+          {showingRealData &&
+            pointFeatures.map((feat, idx) => {
+              const [lon, lat] = feat.geometry.coordinates;
+              const props = feat.properties || {};
+              const isHotspot = normalizedModule === 'hotspots';
+              const score = props.risk_score ?? (isHotspot ? 0.72 : 0.35);
+              const style = getRiskStyle(score);
+              const isSelected = props.location_id && selectedLocation?.id === props.location_id;
+
+              return (
+                <CircleMarker
+                  key={feat.id || `${normalizedModule}-${idx}`}
+                  center={[lat, lon]}
+                  radius={isSelected ? 11 : isHotspot ? 5 : 7}
+                  pathOptions={{
+                    color: isSelected ? '#FFFFFF' : isHotspot ? '#F97316' : style.hex,
+                    weight: isSelected ? 2.5 : 1.5,
+                    fillColor: isHotspot ? '#F97316' : style.hex,
+                    fillOpacity: 0.72,
+                  }}
+                  eventHandlers={{
+                    click: () => {
+                      if (props.location_id) onSelectLocationId?.(props.location_id);
+                    },
+                  }}
+                >
+                  <LeafletTooltip direction="top" offset={[0, -6]}>
+                    <span className="text-xs font-medium">
+                      {props.name || props.location || 'Chennai Observation Point'}
+                    </span>
+                  </LeafletTooltip>
+                  <Popup>
+                    <div className="space-y-1 text-xs">
+                      <p className="font-semibold text-[#F4F8FF]">
+                        {props.name || props.location}
+                      </p>
+                      {props.metric_label && (
+                        <p className="font-mono text-[11px] text-[#28D7FF]">
+                          {props.metric_label}
+                        </p>
+                      )}
+                      {props.vulnerability && (
+                        <p className="text-[11px] text-amber-300">
+                          {props.event_year} Event · {props.vulnerability}
+                        </p>
+                      )}
+                      <p className="font-mono text-[10px] text-emerald-300">
+                        Verified GIS · res: {props.analysis_resolution || props.spatial_resolution || 'point'} · {props.dataset_source}
+                      </p>
+                    </div>
+                  </Popup>
+                </CircleMarker>
+              );
+            })}
+
+          {/* Explicit Mock Demo Viewport Pins (rendered ONLY when Demo Mode is active or backend unreachable) */}
+          {!showingRealData &&
+            DEMO_VIEWPORT_MARKERS.map((marker) => {
+              const score = marker[moduleKey] ?? 0.5;
+              const style = getRiskStyle(score);
+              const isSelected = selectedLocation?.id === marker.id;
+
+              return (
+                <CircleMarker
+                  key={marker.id}
+                  center={marker.coords}
+                  radius={isSelected ? 13 : 9}
+                  pathOptions={{
+                    color: isSelected ? '#FFFFFF' : style.hex,
+                    weight: isSelected ? 2.5 : 1.8,
+                    fillColor: style.hex,
+                    fillOpacity: 0.45,
+                  }}
+                  eventHandlers={{
+                    click: () => onSelectLocationId?.(marker.id),
+                  }}
+                >
+                  <LeafletTooltip direction="top" offset={[0, -8]}>
+                    <span className="text-xs font-medium">{marker.label}</span>
+                  </LeafletTooltip>
+                  <Popup>
+                    <div className="space-y-1.5 text-xs">
+                      <p className="font-semibold text-[#F4F8FF]">{marker.label}</p>
+                      <p className="text-[11px] text-[#A8BCD6]">
+                        {activeModule} provisional score:{' '}
+                        <span className="font-mono font-semibold text-[#28D7FF]">
+                          {score.toFixed(2)} ({style.label})
+                        </span>
+                      </p>
+                      <p className="font-mono text-[10px] text-amber-300">
+                        is_mock: true · Demo viewport marker only
+                      </p>
+                    </div>
+                  </Popup>
+                </CircleMarker>
+              );
+            })}
 
           {interactive && <MapViewportControls />}
         </MapContainer>
       </div>
 
-      {/* Top-Left Basemap Style Switcher */}
-      <div className="pointer-events-auto absolute left-3 top-3 z-[400] flex flex-wrap items-center gap-1 rounded border border-white/15 bg-[#071326]/90 p-1 text-[11px] shadow-lg backdrop-blur-md">
-        {Object.entries(BASEMAPS).map(([key, cfg]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => {
-              setTileErrorCount(0);
-              setBasemap(key);
-            }}
-            className={`rounded px-2.5 py-1 font-medium transition-colors ${basemap === key
-                ? 'bg-[#1677FF] text-white'
-                : 'text-[#A8BCD6] hover:bg-white/5 hover:text-white'
+      {/* Top-Left Basemap Style & Real/Mock Source Toggle */}
+      <div className="pointer-events-auto absolute left-3 top-3 z-[400] flex flex-wrap items-center gap-1.5">
+        <div className="flex items-center gap-1 rounded border border-white/15 bg-[#071326]/90 p-1 text-[11px] shadow-lg backdrop-blur-md">
+          {Object.entries(BASEMAPS).map(([key, cfg]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => {
+                setTileErrorCount(0);
+                setBasemap(key);
+              }}
+              className={`rounded px-2.5 py-1 font-medium transition-colors ${
+                basemap === key
+                  ? 'bg-[#1677FF] text-white'
+                  : 'text-[#A8BCD6] hover:bg-white/5 hover:text-white'
               }`}
+            >
+              {cfg.label}
+            </button>
+          ))}
+        </div>
+
+        {allowDataModeSwitch && (
+          <button
+            type="button"
+            onClick={() => setForceDemoFallback((prev) => !prev)}
+            className={`rounded border px-2.5 py-1.5 font-mono text-[10px] backdrop-blur-md transition-colors ${
+              showingRealData
+                ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+                : 'border-amber-400/40 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25'
+            }`}
+            title="Switch between Verified Chennai PostGIS GIS layers and Demo Mock pins"
           >
-            {cfg.label}
+            {showingRealData ? 'VERIFIED GIS · Click for Demo' : 'DEMO MOCK · Try Verified GIS'}
           </button>
-        ))}
+        )}
+
+        {loadingLayer && (
+          <span className="inline-flex items-center gap-1 rounded border border-white/15 bg-[#071326]/90 px-2 py-1 text-[10px] text-[#28D7FF]">
+            <Loader2 className="h-3 w-3 animate-spin" />
+            Loading layer...
+          </span>
+        )}
       </div>
 
       {tileErrorCount > 3 && (
-        <div className="pointer-events-none absolute inset-x-3 top-14 z-[400] rounded border border-amber-400/40 bg-[#071326]/95 px-3 py-1.5 text-xs text-amber-200">
-          Tiles from {activeTile.label} could not load. Switch basemap above or verify network connectivity.
+        <div className="pointer-events-none absolute inset-x-3 top-14 z-[400] flex items-center gap-2 rounded border border-amber-400/40 bg-[#071326]/95 px-3 py-1.5 text-xs text-amber-200">
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+          <span>Tiles from {activeTile.label} could not load. Switch basemap above.</span>
         </div>
       )}
 
-      {/* Live Map Telemetry & Honesty Strip */}
+      {/* Live Map Provenance, Resolution & Telemetry Strip */}
       <div className="pointer-events-none absolute inset-x-3 bottom-3 z-[400] flex flex-wrap items-center justify-between gap-2 rounded border border-white/15 bg-[#071326]/90 px-3 py-2 text-xs text-[#F4F8FF] backdrop-blur-md">
         <div className="flex items-center gap-2">
           <Layers className="h-4 w-4 shrink-0 text-[#28D7FF]" aria-hidden="true" />
-          <span>
-            <strong className="font-medium text-[#28D7FF]">Chennai Live Viewport:</strong>{' '}
-            <span className="text-[#C8D6E8]">
-              Demo pins (`is_mock: true`); real GCC ward GeoJSON loads in Phase 4.
+          {showingRealData ? (
+            <span>
+              <strong className="font-medium text-emerald-300">
+                Verified Chennai GIS ({realFeatures.length} features):
+              </strong>{' '}
+              <span className="text-[#C8D6E8]">
+                res: {realResSummary} · {realSourceSummary} ({realDateSummary}) · Not live sensors
+              </span>
             </span>
-          </span>
+          ) : (
+            <span>
+              <strong className="font-medium text-amber-300">Demo Mock Viewport (`is_mock: true`):</strong>{' '}
+              <span className="text-[#C8D6E8]">
+                {layerResponse?.fallback_reason || 'Synthetic placeholder pins shown'}
+              </span>
+            </span>
+          )}
         </div>
         <div className="flex items-center gap-2 font-mono text-[11px] text-[#A8BCD6] tabular-nums">
           <Navigation className="h-3 w-3 text-[#28D7FF]" aria-hidden="true" />

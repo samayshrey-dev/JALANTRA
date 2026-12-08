@@ -1,0 +1,55 @@
+{
+  "module": "01_admin_boundaries",
+  "generated_at": "2026-12-08T03:15:09.765625+00:00",
+  "exchange_srid": 4326,
+  "projected_srid": 32644,
+  "raw_sources": {
+    "gcc_wards_2022": {
+      "raw_path": "/gis_data/raw/admin/chennai-wards-2022.geojson",
+      "bytes": 2180893,
+      "sha256": "09e9092025bbdf0ad77222fca74a994e0d97ba0b7bddfcb8ad0014f00d3b7417",
+      "source_url": "https://raw.githubusercontent.com/SundareshPrasanna/neer-vazhvu/main/public/geojson/chennai-wards-2022.geojson"
+    },
+    "datameet_zones": {
+      "raw_path": "/gis_data/raw/admin/datameet_zones_pre2022.geojson",
+      "bytes": 201186,
+      "sha256": "21a57ebf3660513aaedfb9735e123c5ac43199e5475e1ea7d5b626711e80aa72",
+      "source_url": "https://raw.githubusercontent.com/datameet/Municipal_Spatial_Data/master/Chennai/Zones.geojson"
+    },
+    "datameet_wards": {
+      "raw_path": "/gis_data/raw/admin/datameet_wards_pre2022.geojson",
+      "bytes": 608157,
+      "sha256": "2dff80b6f514e644b9a428696909216e9d22aedd07c8ebab33192ec9e3cb1ab2",
+      "source_url": "https://raw.githubusercontent.com/datameet/Municipal_Spatial_Data/master/Chennai/Wards.geojson"
+    },
+    "datameet_cma": {
+      "raw_path": "/gis_data/raw/admin/datameet_cma.geojson",
+      "bytes": 42452,
+      "sha256": "89e81f8309a40ea9f24cf5e35c832b75ed937b65b111389d8ed8df4931804ad7",
+      "source_url": "https://raw.githubusercontent.com/datameet/Municipal_Spatial_Data/master/Chennai/CMA.geojson"
+    }
+  },
+  "discrepancy_audit": {
+    "gcc_2022_wards_count": 200,
+    "gcc_2022_zones_count": 15,
+    "datameet_pre2022_wards_count": 201,
+    "datameet_pre2022_zones_count": 16,
+    "datameet_extra_enclaves": [
+      {
+        "Zone_No": "-",
+        "Ward_No": 0,
+        "Zone_Name": "St. Thomas Mount",
+        "AREA": 0.000477,
+        "PERIMETER": 0.13185
+      }
+    ],
+    "decision": "Adopted 2022 GCC 200-ward delimitation cleanly; excluded DataMeet pre-2022 St. Thomas Mount cantonment enclave from GCC ward hierarchy to prevent mixing delimitations."
+  },
+  "geometries_repaired": 0,
+  "total_gcc_area_sq_km_32644": 431.9666,
+  "postgis_counts": {
+    "real_city": 1,
+    "real_zones": 15,
+    "real_wards": 200
+  }
+}

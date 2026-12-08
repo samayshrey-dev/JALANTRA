@@ -36,7 +36,7 @@ services:
       DEFAULT_STUDY_REGION: ${DEFAULT_STUDY_REGION:-Tamil Nadu, India}
       DEFAULT_ADMIN_AUTHORITY: ${DEFAULT_ADMIN_AUTHORITY:-Greater Chennai Corporation}
       DEFAULT_GEOJSON_CRS: ${DEFAULT_GEOJSON_CRS:-EPSG:4326}
-      DEFAULT_LOCAL_PROJECTED_CRS: ${DEFAULT_LOCAL_PROJECTED_CRS:-}
+      DEFAULT_LOCAL_PROJECTED_CRS: ${DEFAULT_LOCAL_PROJECTED_CRS:-EPSG:32644}
       ALLOW_MOCK_ML: ${ALLOW_MOCK_ML:-true}
       ALLOW_DEMO_PUBLIC_WRITES: ${ALLOW_DEMO_PUBLIC_WRITES:-true}
       ML_MODELS_DIR: /ml_integration/artifacts
@@ -50,6 +50,7 @@ services:
     volumes:
       - ./backend:/app
       - ./ml_integration:/ml_integration:ro
+      - ./gis_data:/gis_data
 
 volumes:
   postgres_data:

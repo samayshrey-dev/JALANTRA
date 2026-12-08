@@ -14,6 +14,7 @@ vi.mock('recharts', async () => {
 vi.mock('react-leaflet', () => ({
   MapContainer: ({ children }) => <div data-testid="leaflet-map">{children}</div>,
   TileLayer: () => <div data-testid="leaflet-tiles" />,
+  GeoJSON: () => <div data-testid="leaflet-geojson" />,
   CircleMarker: ({ children }) => <div>{children}</div>,
   Popup: ({ children }) => <div>{children}</div>,
   Tooltip: ({ children }) => <div>{children}</div>,

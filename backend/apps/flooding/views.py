@@ -19,16 +19,24 @@ FLOOD_DISCLAIMER = (
 
 
 class FloodFactorsView(APIView):
-    """Terrain, drainage capacity, and rainfall susceptibility factors by location."""
+    """Static terrain, drainage capacity, and vulnerability factors keeping real & mock separate."""
 
     def get(self, request):
         city = request.query_params.get('city', settings.JALNETRA_CONFIG['DEFAULT_STUDY_CITY'])
         location_id = request.query_params.get('location_id')
+        include_mock = request.query_params.get('include_mock', '').lower() == 'true'
+        res_type = request.query_params.get('resolution', 'zone')
 
         qs = EnvironmentalData.objects.select_related('location', 'dataset_source').filter(
             location__city__iexact=city,
             drainage_capacity_index__isnull=False,
         )
+        has_real = qs.filter(is_mock=False).exists()
+        if not include_mock and has_real:
+            qs = qs.filter(is_mock=False)
+            if res_type in ('zone', 'ward') and not location_id:
+                qs = qs.filter(spatial_resolution=res_type)
+
         if location_id:
             loc_qs = qs.filter(location_id=location_id)
             if loc_qs.exists():
@@ -42,27 +50,37 @@ class FloodFactorsView(APIView):
             if rec.location_id in seen:
                 continue
             seen.add(rec.location_id)
-            rain = float(rec.rainfall_mm or 0)
-            drainage = float(rec.drainage_capacity_index or 0.5)
-            impervious = float(rec.impervious_surface_pct or 50)
-            score = round(
-                min(1.0, max(0.05, (rain / 300.0) * 0.45 + (1.0 - drainage) * 0.35 + (impervious / 100.0) * 0.20)),
-                2,
-            )
+            elev = float(rec.location.elevation_m) if rec.location.elevation_m is not None else None
+            drainage = float(rec.drainage_capacity_index)
+            rain = float(rec.rainfall_mm) if rec.rainfall_mm is not None else None
+            slope = float(rec.slope_deg) if rec.slope_deg is not None else None
+            impervious = float(rec.impervious_surface_pct) if rec.impervious_surface_pct is not None else None
+
+            if rain is not None and impervious is not None:
+                score = round(
+                    min(1.0, max(0.05, (rain / 300.0) * 0.45 + (1.0 - drainage) * 0.35 + (impervious / 100.0) * 0.20)),
+                    2,
+                )
+            else:
+                # Static structural terrain + drainage susceptibility from verified elevation (low elev = higher risk) & SWD ratio
+                elev_factor = max(0.0, min(1.0, (15.0 - (elev if elev is not None else 7.5)) / 15.0))
+                score = round(min(1.0, max(0.05, 0.55 * (1.0 - drainage) + 0.45 * elev_factor)), 2)
+
             band = classify_risk_score(score)
             band_counts[band] += 1
             factors.append(
                 {
                     'location_id': str(rec.location_id),
                     'location_name': rec.location.name,
-                    'elevation_m': float(rec.location.elevation_m) if rec.location.elevation_m is not None else 0.0,
-                    'slope_deg': float(rec.slope_deg or 0),
+                    'elevation_m': elev,
+                    'slope_deg': slope,
                     'drainage_capacity_index': drainage,
                     'impervious_surface_pct': impervious,
                     'rainfall_mm': rain,
                     'susceptibility_score': score,
                     'risk_level': band,
                     'resolution': rec.spatial_resolution,
+                    'source_reference': rec.source_reference,
                 }
             )
 
@@ -80,7 +98,7 @@ class FloodFactorsView(APIView):
                     {'band': 'Critical', 'zones': band_counts['critical']},
                 ],
                 'is_mock': any_mock,
-                'data_source': 'mock' if any_mock else 'database',
+                'data_source': 'mock' if any_mock else (source_obj.source_organization if source_obj else 'database'),
                 'provenance': {
                     'source': source_obj.source_organization if source_obj else 'Database',
                     'date': str(source_obj.dataset_date) if source_obj else '',

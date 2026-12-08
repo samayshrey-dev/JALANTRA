@@ -30,11 +30,14 @@ backend/.env.*
 *.pem
 *.key
 
-# ML Model Artifacts & Raw GIS Binaries
+# ML Model Artifacts & Raw/Restricted/Large GIS Datasets
 ml_integration/artifacts/*
 !ml_integration/artifacts/.gitkeep
 gis_data/raw/*
 !gis_data/raw/.gitkeep
+gis_data/processed/*
+!gis_data/processed/.gitkeep
+!gis_data/processed/*.manifest.json
 
 # Testing & Coverage
 .coverage

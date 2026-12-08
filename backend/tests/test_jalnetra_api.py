@@ -307,3 +307,62 @@ def test_strict_auth_mode_blocks_unauthenticated_write(seed_domain_data):
     with override_settings(JALNETRA_CONFIG=strict_cfg):
         res = client.patch(f"/api/v1/alerts/{seed_domain_data['alert'].id}/acknowledge/")
     assert res.status_code in (401, 403)
+
+
+def test_real_datasets_are_isolated_from_mock_records_in_api(seed_domain_data):
+    from django.contrib.gis.geos import MultiPolygon, Polygon
+
+    real_src = DatasetSource.objects.create(
+        name='Verified CGWB Chennai',
+        module='groundwater',
+        source_organization='CGWB via NWIC',
+        dataset_date=datetime.date(2025, 12, 31),
+        spatial_resolution='station',
+        licence='other-open',
+        is_mock=False,
+    )
+    poly = MultiPolygon(Polygon(((80.2, 13.0), (80.3, 13.0), (80.3, 13.1), (80.2, 13.1), (80.2, 13.0)), srid=4326), srid=4326)
+    real_city = Location.objects.create(
+        name='Greater Chennai Corporation',
+        code='GCC-REAL-CITY',
+        location_type='city',
+        city='Chennai',
+        boundary=poly,
+        centroid=Point(80.25, 13.05, srid=4326),
+        supported_modules=['scarcity'],
+        dataset_source=real_src,
+        is_mock=False,
+    )
+    real_station = Location.objects.create(
+        name='ADAYAR_1 (CGWB Well)',
+        code='CGWB-ADAYAR_1',
+        location_type='station',
+        city='Chennai',
+        parent=real_city,
+        centroid=Point(80.2626, 13.0089, srid=4326),
+        supported_modules=['groundwater'],
+        dataset_source=real_src,
+        is_mock=False,
+    )
+    GroundwaterData.objects.create(
+        location=real_station,
+        dataset_source=real_src,
+        recorded_at=datetime.datetime(2024, 5, 30, 0, 0, tzinfo=datetime.timezone.utc),
+        spatial_resolution='station',
+        water_table_depth_m=Decimal('3.560'),
+        is_mock=False,
+    )
+
+    client = APIClient()
+    gw_res = client.get('/api/v1/groundwater/measurements/')
+    assert gw_res.status_code == 200
+    assert gw_res.json()['is_mock'] is False
+    assert gw_res.json()['latest_depth_m'] == 3.56
+    assert len(gw_res.json()['comparisons']) == 1
+
+    rmap = client.get('/api/v1/analytics/risk-map/?module=groundwater')
+    assert rmap.status_code == 200
+    assert rmap.json()['is_mock'] is False
+    assert rmap.json()['crs'] == 'EPSG:4326'
+    assert len(rmap.json()['features']) == 1
+    assert rmap.json()['features'][0]['properties']['code'] == 'CGWB-ADAYAR_1'

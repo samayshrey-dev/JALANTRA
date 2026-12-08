@@ -1,0 +1,28 @@
+{
+  "module": "03_supply_reservoirs",
+  "generated_at": "2026-12-08T03:17:58.429714+00:00",
+  "exchange_srid": 4326,
+  "raw_sources": {
+    "cmwssb_lake_html": {
+      "raw_path": "/gis_data/raw/supply/cmwssb_lake_level_snapshot.html",
+      "bytes": 55708,
+      "sha256": "4f471a329de255a3c11dbccff1880eb67de7a5ed8aea1dc8b34234e3cedba599",
+      "source_url": "https://cmwssb.tn.gov.in/lake-level"
+    },
+    "supply_overview_json": {
+      "raw_path": "/gis_data/raw/supply/chennai-supply-overview.json",
+      "bytes": 15716,
+      "sha256": "d24d8b21a8cd22e5f0dcb3a1dfe0e49a393c1e94424acf5bfb402e9de7e3a995",
+      "source_url": "https://raw.githubusercontent.com/SundareshPrasanna/neer-vazhvu/main/public/data/chennai-supply-overview.json"
+    }
+  },
+  "summary": {
+    "reservoirs_parsed": 6,
+    "observation_date": "2026-12-07",
+    "total_storage_mcft": 4740.08,
+    "reservoir_outflow_mld": 1653.88,
+    "wtp_installed_capacity_mld": 1687.0,
+    "city_demand_2027_mld": 1230.0,
+    "spatial_resolution": "city"
+  }
+}

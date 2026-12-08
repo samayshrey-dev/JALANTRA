@@ -23,8 +23,11 @@ class LocationListView(APIView):
         parent_id = request.query_params.get('parent_id')
         search = request.query_params.get('search', '').strip()
         module = request.query_params.get('module')
+        include_mock = request.query_params.get('include_mock', '').lower() == 'true'
 
         qs = Location.objects.select_related('dataset_source').filter(city__iexact=city)
+        if not include_mock and qs.filter(is_mock=False).exists():
+            qs = qs.filter(is_mock=False)
 
         if loc_type and loc_type != 'all':
             if loc_type not in ALLOWED_TYPES:
@@ -91,8 +94,11 @@ class LocationGeoJSONView(APIView):
         city = request.query_params.get('city', settings.JALNETRA_CONFIG['DEFAULT_STUDY_CITY'])
         loc_type = request.query_params.get('type')
         bbox_raw = request.query_params.get('bbox')
+        include_mock = request.query_params.get('include_mock', '').lower() == 'true'
 
         qs = Location.objects.select_related('dataset_source').filter(city__iexact=city)
+        if not include_mock and qs.filter(is_mock=False).exists():
+            qs = qs.filter(is_mock=False)
 
         if loc_type and loc_type != 'all':
             if loc_type not in ALLOWED_TYPES:
@@ -143,7 +149,11 @@ class LocationGeoJSONView(APIView):
                         'name': loc.name,
                         'location_type': loc.location_type,
                         'city': loc.city,
+                        'area_sq_km': float(loc.area_sq_km) if loc.area_sq_km is not None else None,
                         'elevation_m': float(loc.elevation_m) if loc.elevation_m is not None else None,
+                        'dataset_source': loc.dataset_source.source_organization if loc.dataset_source_id else None,
+                        'dataset_date': str(loc.dataset_source.dataset_date) if loc.dataset_source_id else None,
+                        'licence': loc.dataset_source.licence if loc.dataset_source_id else None,
                         'is_mock': loc.is_mock,
                     },
                 }

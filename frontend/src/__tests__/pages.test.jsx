@@ -10,6 +10,7 @@ import GroundwaterPage from '../pages/GroundwaterPage';
 import FloodingPage from '../pages/FloodingPage';
 import ContaminationPage from '../pages/ContaminationPage';
 import AlertsPage from '../pages/AlertsPage';
+import RiskMapPage from '../pages/RiskMapPage';
 
 vi.mock('recharts', async () => {
   const actual = await vi.importActual('recharts');
@@ -22,6 +23,7 @@ vi.mock('recharts', async () => {
 vi.mock('react-leaflet', () => ({
   MapContainer: ({ children }) => <div data-testid="leaflet-map">{children}</div>,
   TileLayer: () => <div data-testid="leaflet-tiles" />,
+  GeoJSON: () => <div data-testid="leaflet-geojson" />,
   CircleMarker: ({ children }) => <div>{children}</div>,
   Popup: ({ children }) => <div>{children}</div>,
   Tooltip: ({ children }) => <div>{children}</div>,
@@ -99,5 +101,17 @@ describe('Domain pages and interactive flows', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: /resolve alert/i })).not.toBeInTheDocument();
     });
+  });
+
+  it('renders Phase 4 RiskMapPage layer controls and clearly labels mock fallback under offline tests', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<RiskMapPage />);
+    expect(
+      await screen.findByRole('button', { name: /Flood Hotspots \(2015\/20\)/i })
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Chennai Rivers/i })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Filter by location granularity/i }));
+    expect(screen.getByRole('option', { name: /GCC Wards \(200\)/i })).toBeInTheDocument();
+    expect(screen.getByText(/Demo Mock Viewport/i)).toBeInTheDocument();
   });
 });
