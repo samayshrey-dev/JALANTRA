@@ -1,58 +1,70 @@
 import json
-import uuid
 from django.conf import settings
 from django.contrib.gis.geos import Polygon
-from django.db.models import Q
+from django.db.models import BooleanField, Case, Q, Value, When
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from jalnetra_backend.exceptions import api_error_response
+from jalnetra_backend.validators import (
+    ALLOWED_LOCATION_TYPES,
+    ALLOWED_MODULES,
+    validate_bbox_param,
+    validate_bool_param,
+    validate_enum_param,
+    validate_uuid_param,
+)
+from .geo_utils import annotate_readonly_geojson
 from .models import Location
 from .serializers import LocationSerializer
 
-ALLOWED_TYPES = {'city', 'district', 'zone', 'ward', 'station'}
-
 
 class LocationListView(APIView):
-    """List locations filtered by city, type, parent_id, and search text."""
+    """List locations filtered by city, type, parent_id, module, and search text."""
 
     def get(self, request):
         city = request.query_params.get('city', settings.JALNETRA_CONFIG['DEFAULT_STUDY_CITY'])
-        loc_type = request.query_params.get('type')
-        parent_id = request.query_params.get('parent_id')
+        loc_type = validate_enum_param(
+            request.query_params.get('type'),
+            ALLOWED_LOCATION_TYPES,
+            field_name='type',
+            allow_all=True,
+        )
+        parent_id = validate_uuid_param(request.query_params.get('parent_id'), 'parent_id')
+        module = validate_enum_param(
+            request.query_params.get('module'),
+            ALLOWED_MODULES,
+            field_name='module',
+            allow_all=True,
+        )
+        include_mock = validate_bool_param(
+            request.query_params.get('include_mock'), 'include_mock', default=False
+        )
         search = request.query_params.get('search', '').strip()
-        module = request.query_params.get('module')
-        include_mock = request.query_params.get('include_mock', '').lower() == 'true'
 
-        qs = Location.objects.select_related('dataset_source').filter(city__iexact=city)
+        qs = (
+            Location.objects.select_related('dataset_source')
+            .filter(city__iexact=city)
+            .defer('boundary', 'centroid')
+            .annotate(
+                _has_geom=Case(
+                    When(Q(boundary__isnull=False) | Q(centroid__isnull=False), then=Value(True)),
+                    default=Value(False),
+                    output_field=BooleanField(),
+                )
+            )
+        )
         if not include_mock and qs.filter(is_mock=False).exists():
             qs = qs.filter(is_mock=False)
 
         if loc_type and loc_type != 'all':
-            if loc_type not in ALLOWED_TYPES:
-                return api_error_response(
-                    'validation_error',
-                    'Invalid location type parameter.',
-                    {'type': [f'Expected one of {sorted(ALLOWED_TYPES)}.']},
-                )
             qs = qs.filter(location_type=loc_type)
-
         if parent_id:
-            try:
-                uuid.UUID(str(parent_id))
-            except ValueError:
-                return api_error_response(
-                    'validation_error',
-                    'Invalid parent_id UUID.',
-                    {'parent_id': ['Must be a valid UUID.']},
-                )
             qs = qs.filter(parent_id=parent_id)
-
         if search:
             qs = qs.filter(Q(name__icontains=search) | Q(code__icontains=search))
-
-        if module:
+        if module and module != 'all':
             qs = qs.filter(supported_modules__contains=[module])
 
         locations = list(qs)
@@ -92,49 +104,41 @@ class LocationGeoJSONView(APIView):
 
     def get(self, request):
         city = request.query_params.get('city', settings.JALNETRA_CONFIG['DEFAULT_STUDY_CITY'])
-        loc_type = request.query_params.get('type')
-        bbox_raw = request.query_params.get('bbox')
-        include_mock = request.query_params.get('include_mock', '').lower() == 'true'
+        loc_type = validate_enum_param(
+            request.query_params.get('type'),
+            ALLOWED_LOCATION_TYPES,
+            field_name='type',
+            allow_all=True,
+        )
+        bbox_coords = validate_bbox_param(request.query_params.get('bbox'))
+        include_mock = validate_bool_param(
+            request.query_params.get('include_mock'), 'include_mock', default=False
+        )
+        simplify = validate_bool_param(
+            request.query_params.get('simplify'), 'simplify', default=True
+        )
 
         qs = Location.objects.select_related('dataset_source').filter(city__iexact=city)
         if not include_mock and qs.filter(is_mock=False).exists():
             qs = qs.filter(is_mock=False)
 
         if loc_type and loc_type != 'all':
-            if loc_type not in ALLOWED_TYPES:
-                return api_error_response(
-                    'validation_error',
-                    'Invalid location type parameter.',
-                    {'type': [f'Expected one of {sorted(ALLOWED_TYPES)}.']},
-                )
             qs = qs.filter(location_type=loc_type)
 
         # Omit unverified empty geometries rather than fabricating coordinates
         qs = qs.filter(Q(boundary__isnull=False) | Q(centroid__isnull=False))
 
-        if bbox_raw:
-            try:
-                parts = [float(x) for x in bbox_raw.split(',')]
-                if len(parts) != 4:
-                    raise ValueError('Must contain exactly 4 comma-separated floats.')
-                min_lon, min_lat, max_lon, max_lat = parts
-                if not (-180 <= min_lon < max_lon <= 180 and -90 <= min_lat < max_lat <= 90):
-                    raise ValueError('Coordinates out of valid EPSG:4326 bbox bounds.')
-                bbox_poly = Polygon.from_bbox((min_lon, min_lat, max_lon, max_lat))
-                bbox_poly.srid = 4326
-                qs = qs.filter(Q(boundary__intersects=bbox_poly) | Q(centroid__intersects=bbox_poly))
-            except ValueError as exc:
-                return api_error_response(
-                    'validation_error',
-                    'Invalid bbox query parameter.',
-                    {'bbox': [str(exc)]},
-                )
+        if bbox_coords:
+            bbox_poly = Polygon.from_bbox(bbox_coords)
+            bbox_poly.srid = 4326
+            qs = qs.filter(Q(boundary__intersects=bbox_poly) | Q(centroid__intersects=bbox_poly))
+
+        qs = annotate_readonly_geojson(qs.defer('boundary', 'centroid'), simplify=simplify)
 
         features = []
         any_mock = False
         for loc in qs:
-            geom = loc.boundary or loc.centroid
-            if not geom:
+            if not loc.geojson_str:
                 continue
             if loc.is_mock:
                 any_mock = True
@@ -142,7 +146,7 @@ class LocationGeoJSONView(APIView):
                 {
                     'type': 'Feature',
                     'id': str(loc.id),
-                    'geometry': json.loads(geom.geojson),
+                    'geometry': json.loads(loc.geojson_str),
                     'properties': {
                         'id': str(loc.id),
                         'code': loc.code,
@@ -164,6 +168,7 @@ class LocationGeoJSONView(APIView):
                 'type': 'FeatureCollection',
                 'crs': settings.JALNETRA_CONFIG['DEFAULT_GEOJSON_CRS'],
                 'study_city': city,
+                'simplified_topology': simplify,
                 'omitted_unverified_geometries_note': (
                     'Locations lacking verified boundary or centroid geometries are omitted cleanly rather than fabricated.'
                 ),

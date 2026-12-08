@@ -6,6 +6,12 @@ from rest_framework.views import APIView
 
 from jalnetra_backend.exceptions import api_error_response
 from jalnetra_backend.permissions import AnalystOrDemoWritePermission
+from jalnetra_backend.validators import (
+    ALLOWED_ALERT_SEVERITIES,
+    ALLOWED_ALERT_STATUSES,
+    ALLOWED_MODULES,
+    validate_enum_param,
+)
 from .models import Alert
 from .serializers import AlertSerializer
 
@@ -15,9 +21,24 @@ class AlertListView(APIView):
 
     def get(self, request):
         city = request.query_params.get('city', settings.JALNETRA_CONFIG['DEFAULT_STUDY_CITY'])
-        status_filter = request.query_params.get('status')
-        severity = request.query_params.get('severity')
-        module = request.query_params.get('module')
+        status_filter = validate_enum_param(
+            request.query_params.get('status'),
+            ALLOWED_ALERT_STATUSES,
+            'status',
+            allow_all=True,
+        )
+        severity = validate_enum_param(
+            request.query_params.get('severity'),
+            ALLOWED_ALERT_SEVERITIES,
+            'severity',
+            allow_all=True,
+        )
+        module = validate_enum_param(
+            request.query_params.get('module'),
+            ALLOWED_MODULES,
+            'module',
+            allow_all=True,
+        )
 
         qs = Alert.objects.select_related('location').filter(location__city__iexact=city)
         if status_filter and status_filter != 'all':

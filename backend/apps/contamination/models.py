@@ -56,6 +56,8 @@ class WaterQualityData(models.Model):
         ordering = ['-sampled_at']
         indexes = [
             models.Index(fields=['location', '-sampled_at'], name='idx_wq_loc_sampled'),
+            models.Index(fields=['is_mock', '-sampled_at'], name='idx_wq_mock_sampled'),
+            models.Index(fields=['location', 'is_mock', '-sampled_at'], name='idx_wq_loc_mock_samp'),
         ]
 
     def __str__(self):

@@ -9,7 +9,11 @@ from apps.ml_engine.interfaces import execute_and_persist_prediction
 from apps.ml_engine.serializers import PredictionSerializer
 from jalnetra_backend.exceptions import api_error_response
 from jalnetra_backend.permissions import AnalystOrDemoWritePermission
-from jalnetra_backend.risk_bands import classify_risk_score
+from jalnetra_backend.validators import (
+    validate_bool_param,
+    validate_enum_param,
+    validate_uuid_param,
+)
 from .serializers import FloodSusceptibilityRequestSerializer
 
 FLOOD_DISCLAIMER = (
@@ -18,14 +22,34 @@ FLOOD_DISCLAIMER = (
 )
 
 
+def _elevation_tier(elev_m):
+    if elev_m is None:
+        return 'Unknown Elevation'
+    if elev_m < 5.0:
+        return 'Low-Lying (< 5m MSL)'
+    if elev_m <= 10.0:
+        return 'Moderate Elevation (5–10m MSL)'
+    return 'Higher Terrain (> 10m MSL)'
+
+
 class FloodFactorsView(APIView):
     """Static terrain, drainage capacity, and vulnerability factors keeping real & mock separate."""
 
     def get(self, request):
         city = request.query_params.get('city', settings.JALNETRA_CONFIG['DEFAULT_STUDY_CITY'])
-        location_id = request.query_params.get('location_id')
-        include_mock = request.query_params.get('include_mock', '').lower() == 'true'
-        res_type = request.query_params.get('resolution', 'zone')
+        location_id = validate_uuid_param(request.query_params.get('location_id'), 'location_id')
+        include_mock = validate_bool_param(
+            request.query_params.get('include_mock'), 'include_mock', default=False
+        )
+        res_type = (
+            validate_enum_param(
+                request.query_params.get('resolution'),
+                {'zone', 'ward'},
+                field_name='resolution',
+                allow_all=True,
+            )
+            or 'zone'
+        )
 
         qs = EnvironmentalData.objects.select_related('location', 'dataset_source').filter(
             location__city__iexact=city,
@@ -43,42 +67,35 @@ class FloodFactorsView(APIView):
                 qs = loc_qs
 
         factors = []
-        seen = set()
-        band_counts = {'low': 0, 'moderate': 0, 'high': 0, 'critical': 0}
-        records = list(qs.order_by('-recorded_at'))
+        tier_counts = {
+            'Low-Lying (< 5m MSL)': 0,
+            'Moderate Elevation (5–10m MSL)': 0,
+            'Higher Terrain (> 10m MSL)': 0,
+            'Unknown Elevation': 0,
+        }
+        records = list(qs.order_by('location_id', '-recorded_at').distinct('location_id'))
         for rec in records:
-            if rec.location_id in seen:
-                continue
-            seen.add(rec.location_id)
             elev = float(rec.location.elevation_m) if rec.location.elevation_m is not None else None
             drainage = float(rec.drainage_capacity_index)
             rain = float(rec.rainfall_mm) if rec.rainfall_mm is not None else None
             slope = float(rec.slope_deg) if rec.slope_deg is not None else None
             impervious = float(rec.impervious_surface_pct) if rec.impervious_surface_pct is not None else None
+            tier = _elevation_tier(elev)
+            tier_counts[tier] += 1
 
-            if rain is not None and impervious is not None:
-                score = round(
-                    min(1.0, max(0.05, (rain / 300.0) * 0.45 + (1.0 - drainage) * 0.35 + (impervious / 100.0) * 0.20)),
-                    2,
-                )
-            else:
-                # Static structural terrain + drainage susceptibility from verified elevation (low elev = higher risk) & SWD ratio
-                elev_factor = max(0.0, min(1.0, (15.0 - (elev if elev is not None else 7.5)) / 15.0))
-                score = round(min(1.0, max(0.05, 0.55 * (1.0 - drainage) + 0.45 * elev_factor)), 2)
-
-            band = classify_risk_score(score)
-            band_counts[band] += 1
             factors.append(
                 {
                     'location_id': str(rec.location_id),
                     'location_name': rec.location.name,
                     'elevation_m': elev,
+                    'elevation_tier': tier,
                     'slope_deg': slope,
                     'drainage_capacity_index': drainage,
                     'impervious_surface_pct': impervious,
                     'rainfall_mm': rain,
-                    'susceptibility_score': score,
-                    'risk_level': band,
+                    'susceptibility_score': None,
+                    'risk_level': None,
+                    'observation_only': True,
                     'resolution': rec.spatial_resolution,
                     'source_reference': rec.source_reference,
                 }
@@ -92,10 +109,9 @@ class FloodFactorsView(APIView):
                 'disclaimer': FLOOD_DISCLAIMER,
                 'factors': factors,
                 'distribution': [
-                    {'band': 'Low', 'zones': band_counts['low']},
-                    {'band': 'Moderate', 'zones': band_counts['moderate']},
-                    {'band': 'High', 'zones': band_counts['high']},
-                    {'band': 'Critical', 'zones': band_counts['critical']},
+                    {'band': band_name, 'zones': count}
+                    for band_name, count in tier_counts.items()
+                    if count > 0 or band_name != 'Unknown Elevation'
                 ],
                 'is_mock': any_mock,
                 'data_source': 'mock' if any_mock else (source_obj.source_organization if source_obj else 'database'),

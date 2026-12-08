@@ -52,6 +52,8 @@ class GroundwaterData(models.Model):
         ordering = ['-recorded_at']
         indexes = [
             models.Index(fields=['location', '-recorded_at'], name='idx_gw_loc_recorded'),
+            models.Index(fields=['is_mock', '-recorded_at'], name='idx_gw_mock_recorded'),
+            models.Index(fields=['location', 'is_mock', '-recorded_at'], name='idx_gw_loc_mock_rec'),
         ]
 
     def __str__(self):

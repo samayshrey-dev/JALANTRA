@@ -366,3 +366,138 @@ def test_real_datasets_are_isolated_from_mock_records_in_api(seed_domain_data):
     assert rmap.json()['crs'] == 'EPSG:4326'
     assert len(rmap.json()['features']) == 1
     assert rmap.json()['features'][0]['properties']['code'] == 'CGWB-ADAYAR_1'
+
+
+def test_query_parameter_validation_returns_400_on_invalid_inputs(seed_domain_data):
+    client = APIClient()
+    invalid_endpoints = [
+        '/api/v1/locations/?parent_id=not-a-uuid',
+        '/api/v1/locations/?type=invalid_type',
+        '/api/v1/groundwater/measurements/?location_id=not-a-uuid',
+        '/api/v1/groundwater/measurements/?from=2025-13-99',
+        '/api/v1/groundwater/measurements/?from=2026-06-01&to=2026-01-01',
+        '/api/v1/scarcity/assessments/?location_id=bad-uuid',
+        '/api/v1/flooding/factors/?location_id=bad-uuid',
+        '/api/v1/flooding/factors/?resolution=country',
+        '/api/v1/contamination/measurements/?location_id=bad-uuid',
+        '/api/v1/alerts/?status=unknown',
+        '/api/v1/predictions/?location_id=bad-uuid',
+        '/api/v1/analytics/risk-map/?module=invalid_mod',
+        '/api/v1/analytics/risk-map/?location_type=country',
+        '/api/v1/analytics/trends/?from=not-a-date',
+        '/api/v1/analytics/reports/export/?format=xlsx',
+    ]
+    for url in invalid_endpoints:
+        res = client.get(url)
+        assert res.status_code == 400, f'Expected 400 for {url}, got {res.status_code}'
+        assert res.json()['error']['code'] == 'validation_error'
+
+
+def test_historical_observation_endpoints_never_fabricate_risk_scores(seed_domain_data):
+    client = APIClient()
+
+    gw = client.get('/api/v1/groundwater/measurements/')
+    assert gw.status_code == 200
+    for item in gw.json()['comparisons']:
+        assert item['risk_score'] is None
+        assert item['risk_level'] is None
+        assert item['observation_only'] is True
+
+    sc = client.get('/api/v1/scarcity/assessments/')
+    assert sc.status_code == 200
+    for item in sc.json()['zone_breakdown']:
+        assert item['risk_score'] is None
+        assert item['risk_level'] is None
+        assert item['observation_only'] is True
+
+    fl = client.get('/api/v1/flooding/factors/')
+    assert fl.status_code == 200
+    for item in fl.json()['factors']:
+        assert item['susceptibility_score'] is None
+        assert item['risk_level'] is None
+        assert item['observation_only'] is True
+
+    wq = client.get('/api/v1/contamination/measurements/')
+    assert wq.status_code == 200
+    for s in wq.json()['samples']:
+        assert s['risk_score'] is None
+        assert s['risk_level'] is None
+        assert s['observation_only'] is True
+        assert s['potability_status'] in ('undetermined_insufficient_lab_evidence', 'lab_record_available')
+
+    dash = client.get('/api/v1/analytics/dashboard/')
+    assert dash.status_code == 200
+    for mod in dash.json()['summary']['module_statuses'].values():
+        assert mod['risk_score'] is None
+        assert mod['risk_level'] is None
+        assert mod['observation_only'] is True
+
+
+def test_risk_map_ward_queries_bounded_and_source_geometry_preserved(seed_domain_data):
+    from django.contrib.gis.geos import MultiPolygon, Polygon
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    real_src = DatasetSource.objects.create(
+        name='GCC 2022 Boundary Test',
+        module='geography',
+        source_organization='GCC',
+        dataset_date=datetime.date(2022, 1, 1),
+        spatial_resolution='ward',
+        licence='Open Data',
+        is_mock=False,
+    )
+    now = datetime.datetime(2026, 12, 1, 0, 0, tzinfo=datetime.timezone.utc)
+
+    # Create a complex polygon with many tiny collinear vertices to exercise read-only simplification
+    ring = [(80.20 + i * 0.0001, 13.00) for i in range(10)]
+    ring += [(80.201, 13.00 + i * 0.0001) for i in range(1, 10)]
+    ring += [(80.20, 13.001), (80.20, 13.00)]
+    poly = MultiPolygon(Polygon(ring, srid=4326), srid=4326)
+    original_num_coords = poly.num_coords
+
+    wards = []
+    for idx in range(25):
+        ward = Location.objects.create(
+            name=f'Test Ward {idx}',
+            code=f'GCC-W-{idx:03d}',
+            location_type='ward',
+            city='Chennai',
+            boundary=poly,
+            elevation_m=Decimal('4.00'),
+            supported_modules=['flooding'],
+            dataset_source=real_src,
+            is_mock=False,
+        )
+        wards.append(ward)
+        EnvironmentalData.objects.create(
+            location=ward,
+            dataset_source=real_src,
+            recorded_at=now,
+            spatial_resolution='ward',
+            drainage_capacity_index=Decimal('0.500'),
+            is_mock=False,
+        )
+
+    client = APIClient()
+    with CaptureQueriesContext(connection) as ctx:
+        res = client.get('/api/v1/analytics/risk-map/?module=flooding&location_type=ward')
+    assert res.status_code == 200
+    body = res.json()
+    assert len(body['features']) == 25
+    assert body['simplified_topology'] is True
+    assert len(ctx.captured_queries) <= 6, f'Expected <= 6 SQL queries, ran {len(ctx.captured_queries)}'
+    for feat in body['features']:
+        assert feat['properties']['risk_score'] is None
+        assert feat['properties']['observation_only'] is True
+
+    # Ensure PostGIS source geometry in DB was never mutated by simplify=true
+    refreshed = Location.objects.get(pk=wards[0].pk)
+    assert refreshed.boundary.num_coords == original_num_coords
+    assert refreshed.boundary.valid
+
+    full_res = client.get('/api/v1/locations/geojson/?type=ward&simplify=false')
+    assert full_res.status_code == 200
+    assert full_res.json()['simplified_topology'] is False
+    assert full_res.json()['features'][0]['geometry']['coordinates'][0][0]
+

@@ -56,6 +56,7 @@ class Alert(models.Model):
         ordering = ['-created_at']
         indexes = [
             models.Index(fields=['status', 'severity', '-created_at'], name='idx_alert_stat_sev'),
+            models.Index(fields=['is_mock', 'status', '-created_at'], name='idx_alert_mock_stat'),
         ]
 
     def __str__(self):

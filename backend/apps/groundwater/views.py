@@ -1,6 +1,6 @@
 from collections import OrderedDict
-from datetime import datetime
 from django.conf import settings
+from django.db.models import Avg, Count, Max, Min, Q
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -11,7 +11,11 @@ from apps.ml_engine.interfaces import execute_and_persist_prediction
 from apps.ml_engine.serializers import PredictionSerializer
 from jalnetra_backend.exceptions import api_error_response
 from jalnetra_backend.permissions import AnalystOrDemoWritePermission
-from jalnetra_backend.risk_bands import classify_risk_score
+from jalnetra_backend.validators import (
+    validate_bool_param,
+    validate_date_range,
+    validate_uuid_param,
+)
 from .models import GroundwaterData
 from .serializers import GroundwaterPredictRequestSerializer
 
@@ -20,24 +24,15 @@ class GroundwaterMeasurementsView(APIView):
     """Retrieve historical groundwater observations (m bgl) keeping real & mock records strictly isolated."""
 
     def get(self, request):
-        location_id = request.query_params.get('location_id')
-        date_from = request.query_params.get('from')
-        date_to = request.query_params.get('to')
+        location_id = validate_uuid_param(request.query_params.get('location_id'), 'location_id')
+        dt_from, dt_to = validate_date_range(
+            request.query_params.get('from'),
+            request.query_params.get('to'),
+        )
         city = request.query_params.get('city', settings.JALNETRA_CONFIG['DEFAULT_STUDY_CITY'])
-        include_mock = request.query_params.get('include_mock', '').lower() == 'true'
-
-        if date_from and date_to:
-            try:
-                dt_from = datetime.fromisoformat(date_from)
-                dt_to = datetime.fromisoformat(date_to)
-                if dt_from > dt_to:
-                    raise ValueError('from date must be <= to date.')
-            except ValueError as exc:
-                return api_error_response(
-                    'validation_error',
-                    'Invalid date range.',
-                    {'date_range': [str(exc)]},
-                )
+        include_mock = validate_bool_param(
+            request.query_params.get('include_mock'), 'include_mock', default=False
+        )
 
         base_qs = GroundwaterData.objects.select_related('location', 'dataset_source').filter(
             location__city__iexact=city
@@ -52,32 +47,33 @@ class GroundwaterMeasurementsView(APIView):
             if loc_qs.exists():
                 qs = loc_qs
             else:
-                # If user selected a zone/city or non-station location, show latest station rather than mixing mock
                 latest_station = base_qs.order_by('-recorded_at').first()
                 if latest_station:
                     qs = base_qs.filter(location_id=latest_station.location_id)
                     target_loc_id = str(latest_station.location_id)
 
-        if date_from:
-            qs = qs.filter(recorded_at__date__gte=date_from)
-        if date_to:
-            qs = qs.filter(recorded_at__date__lte=date_to)
+        if dt_from:
+            qs = qs.filter(recorded_at__date__gte=dt_from)
+        if dt_to:
+            qs = qs.filter(recorded_at__date__lte=dt_to)
 
         records = list(qs.order_by('recorded_at'))
-        # Keep most recent 24 readings cleanly formatted for chart visualization without interpolation
         recent_records = records[-24:]
         env_map = {}
-        env_qs = EnvironmentalData.objects.filter(location__city__iexact=city, rainfall_mm__isnull=False)
+        env_qs = EnvironmentalData.objects.filter(
+            location__city__iexact=city,
+            rainfall_mm__isnull=False,
+        )
         if not include_mock and env_qs.filter(is_mock=False).exists():
             env_qs = env_qs.filter(is_mock=False)
-        for env in env_qs:
+        for env in env_qs.order_by('-recorded_at')[:500]:
             env_map[(str(env.location_id), env.recorded_at.strftime('%Y-%m'))] = float(env.rainfall_mm)
 
         trend = []
         for rec in recent_records:
             depth = float(rec.water_table_depth_m)
             ym = rec.recorded_at.strftime('%Y-%m')
-            label = rec.recorded_at.strftime('%b %y') if rec.is_mock is False else rec.recorded_at.strftime('%b')
+            label = rec.recorded_at.strftime('%b %y') if not rec.is_mock else rec.recorded_at.strftime('%b')
             trend.append(
                 {
                     'month': label,
@@ -92,34 +88,53 @@ class GroundwaterMeasurementsView(APIView):
         latest_depth = trend[-1]['depth_m_bgl'] if trend else 0.0
         delta = round(trend[-1]['depth_m_bgl'] - trend[0]['depth_m_bgl'], 2) if len(trend) >= 2 else 0.0
 
+        # Compute per-station descriptive statistics in 2 aggregated queries (zero N+1 loops)
+        latest_by_loc = {
+            str(r.location_id): r
+            for r in base_qs.order_by('location_id', '-recorded_at').distinct('location_id')
+        }
+        station_stats = base_qs.values('location_id').annotate(
+            record_count=Count('id'),
+            min_depth_m=Min('water_table_depth_m'),
+            max_depth_m=Max('water_table_depth_m'),
+            mean_depth_m=Avg('water_table_depth_m'),
+            pre_monsoon_m=Avg('water_table_depth_m', filter=Q(recorded_at__month__in=[1, 2, 3, 4, 5])),
+            post_monsoon_m=Avg('water_table_depth_m', filter=Q(recorded_at__month__in=[10, 11, 12])),
+        )
+
         comparisons = []
-        seen_locs = set()
-        for rec in base_qs.order_by('-recorded_at'):
-            if rec.location_id in seen_locs:
+        for row in station_stats:
+            loc_key = str(row['location_id'])
+            latest_rec = latest_by_loc.get(loc_key)
+            if not latest_rec:
                 continue
-            seen_locs.add(rec.location_id)
-            d = float(rec.water_table_depth_m)
-            score = round(min(1.0, max(0.05, d / 18.0)), 2)
-            # Compute genuine pre-monsoon (Jan-May) vs post-monsoon (Oct-Dec) averages for this station if recorded
-            st_recs = list(base_qs.filter(location_id=rec.location_id).order_by('-recorded_at')[:12])
-            pre_vals = [float(r.water_table_depth_m) for r in st_recs if r.recorded_at.month in (1, 2, 3, 4, 5)]
-            post_vals = [float(r.water_table_depth_m) for r in st_recs if r.recorded_at.month in (10, 11, 12)]
+            pre_m = round(float(row['pre_monsoon_m']), 2) if row['pre_monsoon_m'] is not None else None
+            post_m = round(float(row['post_monsoon_m']), 2) if row['post_monsoon_m'] is not None else None
+            seasonal_delta = round(post_m - pre_m, 2) if (pre_m is not None and post_m is not None) else None
             comparisons.append(
                 {
-                    'location_id': str(rec.location_id),
-                    'location_name': rec.location.name,
-                    'resolution': rec.spatial_resolution,
-                    'latest_depth_m': round(d, 2),
-                    'pre_monsoon_m': round(sum(pre_vals) / len(pre_vals), 2) if pre_vals else None,
-                    'post_monsoon_m': round(sum(post_vals) / len(post_vals), 2) if post_vals else None,
-                    'recorded_at': rec.recorded_at.date().isoformat(),
-                    'risk_score': score,
-                    'risk_level': classify_risk_score(score),
+                    'location_id': loc_key,
+                    'location_name': latest_rec.location.name,
+                    'resolution': latest_rec.spatial_resolution,
+                    'latest_depth_m': round(float(latest_rec.water_table_depth_m), 2),
+                    'min_depth_m': round(float(row['min_depth_m']), 2),
+                    'max_depth_m': round(float(row['max_depth_m']), 2),
+                    'mean_depth_m': round(float(row['mean_depth_m']), 2),
+                    'record_count': row['record_count'],
+                    'pre_monsoon_m': pre_m,
+                    'post_monsoon_m': post_m,
+                    'seasonal_delta_m': seasonal_delta,
+                    'recorded_at': latest_rec.recorded_at.date().isoformat(),
+                    'risk_score': None,
+                    'risk_level': None,
+                    'observation_only': True,
                 }
             )
+        comparisons.sort(key=lambda item: item['latest_depth_m'], reverse=True)
 
         any_mock = any(r.is_mock for r in records)
         source_obj = records[0].dataset_source if records else None
+        depths_all = [float(r.water_table_depth_m) for r in records]
         return Response(
             {
                 'location_id': target_loc_id or (str(records[0].location_id) if records else None),
@@ -127,6 +142,13 @@ class GroundwaterMeasurementsView(APIView):
                 'unit': 'm_bgl',
                 'latest_depth_m': latest_depth,
                 'seasonal_change_m': delta,
+                'descriptive_stats': {
+                    'station_count': len(comparisons),
+                    'observation_count': len(records),
+                    'min_depth_m': round(min(depths_all), 2) if depths_all else None,
+                    'max_depth_m': round(max(depths_all), 2) if depths_all else None,
+                    'mean_depth_m': round(sum(depths_all) / len(depths_all), 2) if depths_all else None,
+                },
                 'trend': trend,
                 'comparisons': comparisons,
                 'is_mock': any_mock,

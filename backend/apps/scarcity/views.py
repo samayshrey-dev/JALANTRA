@@ -12,7 +12,7 @@ from apps.ml_engine.interfaces import execute_and_persist_prediction
 from apps.ml_engine.serializers import PredictionSerializer
 from jalnetra_backend.exceptions import api_error_response
 from jalnetra_backend.permissions import AnalystOrDemoWritePermission
-from jalnetra_backend.risk_bands import classify_risk_score
+from jalnetra_backend.validators import validate_bool_param, validate_uuid_param
 from .serializers import ScarcityPredictRequestSerializer
 
 
@@ -20,9 +20,11 @@ class ScarcityAssessmentsView(APIView):
     """City/six-reservoir macro water supply-vs-demand balance (MLD) — zero fabricated ward demand."""
 
     def get(self, request):
-        location_id = request.query_params.get('location_id')
+        location_id = validate_uuid_param(request.query_params.get('location_id'), 'location_id')
         city = request.query_params.get('city', settings.JALNETRA_CONFIG['DEFAULT_STUDY_CITY'])
-        include_mock = request.query_params.get('include_mock', '').lower() == 'true'
+        include_mock = validate_bool_param(
+            request.query_params.get('include_mock'), 'include_mock', default=False
+        )
 
         base_qs = EnvironmentalData.objects.select_related('location', 'dataset_source').filter(
             location__city__iexact=city,
@@ -61,8 +63,7 @@ class ScarcityAssessmentsView(APIView):
             supply = float(rec.water_supply_mld)
             demand = float(rec.water_demand_mld)
             gap = round(max(0.0, demand - supply), 2)
-            ratio = (gap / demand) if demand > 0 else 0.0
-            score = round(min(1.0, max(0.05, ratio * 2.2)), 2)
+            coverage_pct = round((supply / demand) * 100.0, 1) if demand > 0 else None
             zone_breakdown.append(
                 {
                     'location_id': str(rec.location_id),
@@ -71,8 +72,10 @@ class ScarcityAssessmentsView(APIView):
                     'supply_mld': round(supply, 2),
                     'demand_mld': round(demand, 2),
                     'gap_mld': gap,
-                    'risk_score': score,
-                    'risk_level': classify_risk_score(score),
+                    'supply_coverage_pct': coverage_pct,
+                    'risk_score': None,
+                    'risk_level': None,
+                    'observation_only': True,
                 }
             )
 

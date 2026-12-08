@@ -95,6 +95,8 @@ class Location(models.Model):
         ]
         indexes = [
             models.Index(fields=['city', 'location_type', 'code'], name='idx_loc_city_type_code'),
+            models.Index(fields=['city', 'is_mock', 'location_type'], name='idx_loc_city_mock_type'),
+            models.Index(fields=['is_mock'], name='idx_loc_is_mock'),
         ]
 
     def __str__(self):

@@ -67,4 +67,7 @@ class LocationSerializer(serializers.ModelSerializer):
         return None
 
     def get_has_geometry(self, obj):
+        annotated = getattr(obj, '_has_geom', None)
+        if annotated is not None:
+            return bool(annotated)
         return bool(obj.boundary or obj.centroid)

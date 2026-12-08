@@ -70,6 +70,8 @@ class EnvironmentalData(models.Model):
         ordering = ['-recorded_at']
         indexes = [
             models.Index(fields=['location', '-recorded_at'], name='idx_env_loc_recorded'),
+            models.Index(fields=['is_mock', '-recorded_at'], name='idx_env_mock_recorded'),
+            models.Index(fields=['location', 'is_mock', '-recorded_at'], name='idx_env_loc_mock_rec'),
         ]
 
     def __str__(self):

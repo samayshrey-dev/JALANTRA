@@ -9,7 +9,7 @@ from apps.ml_engine.interfaces import execute_and_persist_prediction
 from apps.ml_engine.serializers import PredictionSerializer
 from jalnetra_backend.exceptions import api_error_response
 from jalnetra_backend.permissions import AnalystOrDemoWritePermission
-from jalnetra_backend.risk_bands import classify_risk_score
+from jalnetra_backend.validators import validate_bool_param, validate_uuid_param
 from .models import WaterQualityData
 from .serializers import ContaminationAssessRequestSerializer
 
@@ -19,24 +19,42 @@ EVIDENCE_NOTICE = (
 )
 
 
-def _score_sample(sample):
-    tds = float(sample.tds_mg_l or 0)
-    turbidity = float(sample.turbidity_ntu or 0)
-    nitrate = float(sample.nitrate_mg_l or 0)
-    coliform = float(sample.fecal_coliform_cfu or 0)
-    return round(
-        min(1.0, max(0.08, (tds / 2000.0) * 0.35 + (turbidity / 15.0) * 0.25 + (nitrate / 100.0) * 0.25 + min(1.0, coliform / 50.0) * 0.15)),
-        2,
+def _describe_sample(sample):
+    """Compute objective measured parameter counts and BIS/CPCB benchmark flags without risk scores."""
+    measured = sum(
+        val is not None
+        for val in (
+            sample.ph,
+            sample.tds_mg_l,
+            sample.turbidity_ntu,
+            sample.dissolved_oxygen_mg_l,
+            sample.nitrate_mg_l,
+            sample.fecal_coliform_cfu,
+        )
     )
+    exceedances = []
+    if sample.ph is not None and not (6.5 <= float(sample.ph) <= 8.5):
+        exceedances.append('ph_outside_6_5_8_5')
+    if sample.tds_mg_l is not None and float(sample.tds_mg_l) > 500.0:
+        exceedances.append('tds_above_500_mg_l')
+    if sample.turbidity_ntu is not None and float(sample.turbidity_ntu) > 5.0:
+        exceedances.append('turbidity_above_5_ntu')
+    if sample.nitrate_mg_l is not None and float(sample.nitrate_mg_l) > 45.0:
+        exceedances.append('nitrate_above_45_mg_l')
+    if sample.fecal_coliform_cfu is not None and float(sample.fecal_coliform_cfu) > 0.0:
+        exceedances.append('fecal_coliform_present')
+    return measured, exceedances
 
 
 class ContaminationMeasurementsView(APIView):
     """Retrieve station water-quality observations keeping real & mock records strictly isolated."""
 
     def get(self, request):
-        location_id = request.query_params.get('location_id')
+        location_id = validate_uuid_param(request.query_params.get('location_id'), 'location_id')
         city = request.query_params.get('city', settings.JALNETRA_CONFIG['DEFAULT_STUDY_CITY'])
-        include_mock = request.query_params.get('include_mock', '').lower() == 'true'
+        include_mock = validate_bool_param(
+            request.query_params.get('include_mock'), 'include_mock', default=False
+        )
 
         base_qs = WaterQualityData.objects.select_related('location', 'dataset_source').filter(
             location__city__iexact=city
@@ -53,7 +71,7 @@ class ContaminationMeasurementsView(APIView):
         records = list(qs.order_by('-sampled_at')[:80])
         samples = []
         for s in records:
-            score = _score_sample(s)
+            measured_count, exceedances = _describe_sample(s)
             samples.append(
                 {
                     'id': str(s.id),
@@ -71,8 +89,14 @@ class ContaminationMeasurementsView(APIView):
                         float(s.fecal_coliform_cfu) if s.fecal_coliform_cfu is not None else None
                     ),
                     'lab_verified': s.lab_verified,
-                    'risk_score': score,
-                    'risk_level': classify_risk_score(score),
+                    'parameters_measured_count': measured_count,
+                    'bis_reference_exceedances': exceedances,
+                    'potability_status': (
+                        'lab_record_available' if s.lab_verified else 'undetermined_insufficient_lab_evidence'
+                    ),
+                    'risk_score': None,
+                    'risk_level': None,
+                    'observation_only': True,
                     'spatial_resolution': s.spatial_resolution,
                     'is_mock': s.is_mock,
                     'data_source': 'mock' if s.is_mock else s.dataset_source.source_organization,
