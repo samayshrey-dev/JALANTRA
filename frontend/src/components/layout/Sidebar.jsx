@@ -15,11 +15,13 @@ import {
 import BranchedMenu from '../navigation/BranchedMenu';
 import logoUrl from '../../assets/logo.svg';
 import { useAlerts } from '../../context/AlertContext';
+import { useAuth } from '../../context/AuthContext';
 
 export default function Sidebar({ isOpen, onClose }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { activeCount } = useAlerts();
+  const { isAdmin } = useAuth();
 
   const menuItems = useMemo(
     () => [
@@ -65,10 +67,15 @@ export default function Sidebar({ isOpen, onClose }) {
       },
       {
         label: 'SYSTEM',
-        children: [{ value: '/settings', label: 'Settings', icon: Settings02Icon }],
+        children: [
+          { value: '/settings', label: 'Settings', icon: Settings02Icon },
+          ...(isAdmin
+            ? [{ value: '/admin/users', label: 'User Admin', icon: Settings02Icon }]
+            : []),
+        ],
       },
     ],
-    [activeCount]
+    [activeCount, isAdmin]
   );
 
   const handleSelect = (value) => {

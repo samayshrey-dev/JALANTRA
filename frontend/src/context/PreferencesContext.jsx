@@ -7,8 +7,8 @@ const DEFAULT_PREFS = {
   reducedMotion: false,
   notifySeverity: 'all', // 'all' | 'high_critical' | 'critical_only'
   showProvisionalNotice: true,
-  displayName: 'Samay',
-  roleLabel: 'Member 2 · Analyst',
+  displayName: 'Guest Session',
+  roleLabel: 'Read-Only Preview',
 };
 
 const PreferencesContext = createContext(null);

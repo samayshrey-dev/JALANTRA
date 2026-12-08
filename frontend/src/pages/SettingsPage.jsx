@@ -1,17 +1,24 @@
-import { Bell, Cpu, Globe2, RotateCcw, ShieldCheck, Sliders, User } from 'lucide-react';
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Bell, Cpu, Globe2, KeyRound, LogOut, RotateCcw, Shield, ShieldCheck, Sliders, User } from 'lucide-react';
 import PageHeader from '../components/common/PageHeader';
 import DomainDisclaimer from '../components/common/DomainDisclaimer';
 import Button from '../components/ui/Button';
 import Select from '../components/ui/Select';
 import Input from '../components/ui/Input';
 import { USE_MOCK_FALLBACK } from '../services/apiClient';
+import { useAuth } from '../context/AuthContext';
 import { usePreferences } from '../context/PreferencesContext';
 import { useToast } from '../context/ToastContext';
 import { PROVISIONAL_RISK_BANDS, PROVISIONAL_THRESHOLD_NOTICE, RISK_STYLES } from '../utils/riskHelpers';
 
 export default function SettingsPage() {
+  const navigate = useNavigate();
+  const { user, isAuthenticated, isAdmin, logout, updateProfile } = useAuth();
   const { prefs, updatePref, resetPrefs } = usePreferences();
   const { pushToast } = useToast();
+  const [orgInput, setOrgInput] = useState(user?.organization || '');
+  const [savingProfile, setSavingProfile] = useState(false);
   const apiUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1';
   const studyCity = import.meta.env.VITE_DEFAULT_STUDY_CITY || 'Chennai';
 
@@ -47,8 +54,94 @@ export default function SettingsPage() {
       />
 
       <DomainDisclaimer title="Environment & Secret Discipline">
-        API endpoints and runtime flags are loaded from Vite environment variables (`.env`). Display and notification preferences are stored locally in your browser without exposing secrets.
+        API endpoints and runtime flags are loaded from Vite environment variables (`.env`). Authentication uses short-lived JWT access tokens + rotating refresh tokens without storing passwords in browser storage.
       </DomainDisclaimer>
+
+      {/* Authenticated Session & Role Card */}
+      <section className="ocean-panel rounded p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
+          <div className="flex items-center gap-2">
+            <Shield className="h-4 w-4 text-[#28D7FF]" aria-hidden="true" />
+            <h2 className="text-sm font-medium text-[#F4F8FF]">
+              Authentication &amp; Role Status
+            </h2>
+          </div>
+          {isAuthenticated ? (
+            <div className="flex items-center gap-2">
+              {isAdmin && (
+                <Button variant="secondary" size="sm" onClick={() => navigate('/admin/users')}>
+                  Manage Users &amp; Roles
+                </Button>
+              )}
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={async () => {
+                  await logout();
+                  pushToast({ title: 'Signed out cleanly', tone: 'info' });
+                  navigate('/login');
+                }}
+              >
+                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                Sign Out
+              </Button>
+            </div>
+          ) : (
+            <Button variant="primary" size="sm" onClick={() => navigate('/login')}>
+              <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+              Sign In / Register
+            </Button>
+          )}
+        </div>
+
+        {isAuthenticated ? (
+          <div className="mt-4 grid grid-cols-1 gap-4 text-xs md:grid-cols-4">
+            <div>
+              <span className="text-[#7E95B3]">Username</span>
+              <p className="mt-1 font-medium text-[#F4F8FF]">{user.username}</p>
+            </div>
+            <div>
+              <span className="text-[#7E95B3]">Assigned RBAC Role</span>
+              <p className="mt-1 font-mono uppercase text-[#28D7FF]">{user.role}</p>
+            </div>
+            <div className="flex items-end gap-2 md:col-span-2">
+              <div className="flex-1">
+                <Input
+                  label="Organization"
+                  value={orgInput}
+                  onChange={(e) => setOrgInput(e.target.value)}
+                />
+              </div>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={savingProfile}
+                onClick={async () => {
+                  setSavingProfile(true);
+                  try {
+                    await updateProfile({ organization: orgInput });
+                    pushToast({ title: 'Organization updated', tone: 'success' });
+                  } catch (err) {
+                    pushToast({
+                      title: 'Update failed',
+                      description: err?.message,
+                      tone: 'error',
+                    });
+                  } finally {
+                    setSavingProfile(false);
+                  }
+                }}
+              >
+                {savingProfile ? 'Saving...' : 'Save'}
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <p className="mt-3 text-xs text-[#A8BCD6]">
+            Currently viewing in guest session. Sign in with your JALNETRA operator account for role-scoped alert transitions and ML sandbox operations.
+          </p>
+        )}
+      </section>
 
       {/* Account & Display + Notification Preferences */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">

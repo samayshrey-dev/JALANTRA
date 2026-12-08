@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { CloudRain, Play } from 'lucide-react';
 import { useFilters } from '../context/FilterContext';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { usePrediction } from '../hooks/usePrediction';
@@ -33,6 +34,7 @@ const SERIES_COLORS = ['#28D7FF', '#1677FF', '#FBBF24', '#34D399'];
 
 export default function GroundwaterPage() {
   const { selectedLocationId, selectedLocation, dateRange, setDateRange } = useFilters();
+  const { canWriteOperational } = useAuth();
   const { pushToast } = useToast();
   const [activeTab, setActiveTab] = useState('trends');
   const [compareIds, setCompareIds] = useState([]);
@@ -483,12 +485,17 @@ export default function GroundwaterPage() {
           <Button
             type="submit"
             variant="primary"
-            disabled={prediction.submitting || !(selectedLocationId || data?.location_id)}
+            disabled={!canWriteOperational || prediction.submitting || !(selectedLocationId || data?.location_id)}
             className="w-full"
           >
             <Play className="h-3.5 w-3.5" aria-hidden="true" />
             {prediction.submitting ? 'Running Inference...' : 'Run Groundwater Forecast'}
           </Button>
+          {!canWriteOperational && (
+            <p className="mt-2 text-[11px] text-amber-300">
+              Viewer role is read-only. Sign in as Analyst or Admin to execute forecasts.
+            </p>
+          )}
         </form>
 
         <div className="lg:col-span-3">

@@ -792,3 +792,315 @@ def test_pagination_provenance_registry_and_historical_csv_json_export(seed_doma
     assert len(json_exp.json()['historical_observations']) >= 1
 
 
+def test_auth_login_register_refresh_rotation_and_logout_blacklist():
+    User = get_user_model()
+    client = APIClient()
+
+    bad_login = client.post(
+        '/api/v1/auth/login/',
+        {'username': 'nonexistent', 'password': 'wrong-password'},
+        format='json',
+    )
+    assert bad_login.status_code == 401
+
+    reg_res = client.post(
+        '/api/v1/auth/register/',
+        {
+            'username': 'chennai_viewer',
+            'email': 'viewer@jalnetra.example',
+            'password': 'StrongPassword!42',
+            'organization': 'Public Resident Portal',
+            'role': 'admin',
+        },
+        format='json',
+    )
+    assert reg_res.status_code == 201
+    reg_payload = reg_res.json()
+    assert reg_payload['user']['role'] == 'viewer'
+    assert User.objects.get(username='chennai_viewer').role == 'viewer'
+
+    client.credentials(HTTP_AUTHORIZATION=f"Bearer {reg_payload['access']}")
+    me_res = client.get('/api/v1/auth/me/')
+    assert me_res.status_code == 200
+    assert me_res.json()['role'] == 'viewer'
+
+    elev_res = client.patch('/api/v1/auth/me/', {'role': 'admin'}, format='json')
+    assert elev_res.status_code == 403
+    assert elev_res.json()['error']['code'] == 'permission_denied'
+
+    org_res = client.patch(
+        '/api/v1/auth/me/',
+        {'organization': 'Updated Civic Group'},
+        format='json',
+    )
+    assert org_res.status_code == 200
+    assert org_res.json()['organization'] == 'Updated Civic Group'
+
+    refresh_res = client.post(
+        '/api/v1/auth/refresh/',
+        {'refresh': reg_payload['refresh']},
+        format='json',
+    )
+    assert refresh_res.status_code == 200
+    rotated_refresh = refresh_res.json()['refresh']
+    assert rotated_refresh != reg_payload['refresh']
+
+    # Reusing the rotated/blacklisted refresh token is rejected
+    reused_res = client.post(
+        '/api/v1/auth/refresh/',
+        {'refresh': reg_payload['refresh']},
+        format='json',
+    )
+    assert reused_res.status_code == 401
+
+    logout_res = client.post(
+        '/api/v1/auth/logout/',
+        {'refresh': rotated_refresh},
+        format='json',
+    )
+    assert logout_res.status_code == 200
+
+    after_logout = client.post(
+        '/api/v1/auth/refresh/',
+        {'refresh': rotated_refresh},
+        format='json',
+    )
+    assert after_logout.status_code == 401
+
+
+def test_rbac_permission_matrix_and_admin_user_management(seed_domain_data):
+    User = get_user_model()
+    viewer = User.objects.create_user(
+        username='rbac_viewer',
+        email='rbac_viewer@jalnetra.example',
+        password='Password123!',
+        role='viewer',
+    )
+    analyst = User.objects.create_user(
+        username='rbac_analyst',
+        email='rbac_analyst@jalnetra.example',
+        password='Password123!',
+        role='analyst',
+    )
+    admin = User.objects.create_user(
+        username='rbac_admin',
+        email='rbac_admin@jalnetra.example',
+        password='Password123!',
+        role='admin',
+    )
+
+    alert = Alert.objects.first()
+    loc = Location.objects.filter(location_type='zone').first()
+    predict_payload = {
+        'location_id': str(loc.id),
+        'horizon_days': 30,
+        'current_depth_m': 10.5,
+        'rainfall_mm': 120.0,
+        'extraction_rate_mld': 9.8,
+    }
+
+    anon_client = APIClient()
+    viewer_client = APIClient()
+    analyst_client = APIClient()
+    admin_client = APIClient()
+
+    for user_obj, cli in ((viewer, viewer_client), (analyst, analyst_client), (admin, admin_client)):
+        tok = cli.post(
+            '/api/v1/auth/login/',
+            {'username': user_obj.username, 'password': 'Password123!'},
+            format='json',
+        )
+        assert tok.status_code == 200
+        cli.credentials(HTTP_AUTHORIZATION=f"Bearer {tok.json()['access']}")
+
+    # /auth/users/ strict admin boundary
+    assert anon_client.get('/api/v1/auth/users/').status_code == 401
+    assert viewer_client.get('/api/v1/auth/users/').status_code == 403
+    assert analyst_client.get('/api/v1/auth/users/').status_code == 403
+    users_list = admin_client.get('/api/v1/auth/users/')
+    assert users_list.status_code == 200
+    assert users_list.json()['count'] >= 3
+
+    created_user = admin_client.post(
+        '/api/v1/auth/users/',
+        {
+            'username': 'new_hydro_analyst',
+            'email': 'hydro@jalnetra.example',
+            'password': 'StrongPassword!99',
+            'role': 'analyst',
+            'organization': 'WRD Telemetry',
+        },
+        format='json',
+    )
+    assert created_user.status_code == 201
+    created_id = created_user.json()['id']
+    assert created_user.json()['role'] == 'analyst'
+
+    patched_user = admin_client.patch(
+        f'/api/v1/auth/users/{created_id}/',
+        {'role': 'viewer', 'is_active': False},
+        format='json',
+    )
+    assert patched_user.status_code == 200
+    assert patched_user.json()['role'] == 'viewer'
+    assert patched_user.json()['is_active'] is False
+
+    self_demote = admin_client.patch(
+        f'/api/v1/auth/users/{admin.id}/',
+        {'role': 'viewer'},
+        format='json',
+    )
+    assert self_demote.status_code == 400
+
+    # Operational writes with strict production flag vs demo-public-write flag
+    with override_settings(
+        JALNETRA_CONFIG={**settings.JALNETRA_CONFIG, 'ALLOW_DEMO_PUBLIC_WRITES': False}
+    ):
+        assert anon_client.patch(f'/api/v1/alerts/{alert.id}/acknowledge/', {}, format='json').status_code == 401
+        assert viewer_client.patch(f'/api/v1/alerts/{alert.id}/acknowledge/', {}, format='json').status_code == 403
+        assert viewer_client.post('/api/v1/groundwater/predict/', predict_payload, format='json').status_code == 403
+        assert analyst_client.post('/api/v1/groundwater/predict/', predict_payload, format='json').status_code == 201
+
+    with override_settings(
+        JALNETRA_CONFIG={**settings.JALNETRA_CONFIG, 'ALLOW_DEMO_PUBLIC_WRITES': True}
+    ):
+        # Authenticated viewer MUST stay blocked even in public demo mode
+        assert viewer_client.patch(f'/api/v1/alerts/{alert.id}/acknowledge/', {}, format='json').status_code == 403
+        assert anon_client.post('/api/v1/groundwater/predict/', predict_payload, format='json').status_code == 201
+
+    # Observation sync requires Admin
+    assert viewer_client.post('/api/v1/alerts/sync-observations/', {}, format='json').status_code == 403
+    assert analyst_client.post('/api/v1/alerts/sync-observations/', {}, format='json').status_code == 403
+    assert admin_client.post('/api/v1/alerts/sync-observations/', {'city': 'Chennai'}, format='json').status_code == 200
+
+
+def test_alerts_filters_detail_audit_trail_and_bis_observation_sync(seed_domain_data):
+    from apps.alerts.models import AlertAuditLog
+    from apps.alerts.views import sync_verified_observation_alerts
+
+    User = get_user_model()
+    analyst = User.objects.create_user(
+        username='alert_analyst',
+        email='alert_analyst@jalnetra.example',
+        password='Password123!',
+        role='analyst',
+    )
+    admin = User.objects.create_user(
+        username='alert_admin',
+        email='alert_admin@jalnetra.example',
+        password='Password123!',
+        role='admin',
+    )
+
+    real_src = DatasetSource.objects.create(
+        name='CGWB Chennai Water Quality Verified Test',
+        module='contamination',
+        source_organization='CGWB',
+        dataset_date=datetime.date(2024, 1, 15),
+        spatial_resolution='station',
+        licence='Open Government Data',
+        is_mock=False,
+    )
+    exceed_loc = Location.objects.create(
+        name='Verified Exceedance Station',
+        code='CGWB-WQ-EXCEED',
+        location_type='station',
+        city='Chennai',
+        centroid=Point(80.24, 13.06, srid=4326),
+        supported_modules=['contamination'],
+        dataset_source=real_src,
+        is_mock=False,
+    )
+    ok_loc = Location.objects.create(
+        name='Verified Baseline Station',
+        code='CGWB-WQ-OK',
+        location_type='station',
+        city='Chennai',
+        centroid=Point(80.22, 13.02, srid=4326),
+        supported_modules=['contamination'],
+        dataset_source=real_src,
+        is_mock=False,
+    )
+    sample_dt = datetime.datetime(2024, 5, 20, 8, 30, tzinfo=datetime.timezone.utc)
+    WaterQualityData.objects.create(
+        location=exceed_loc,
+        dataset_source=real_src,
+        sampled_at=sample_dt,
+        spatial_resolution='station',
+        ph=Decimal('7.40'),
+        tds_mg_l=Decimal('1120.00'),
+        nitrate_mg_l=Decimal('56.40'),
+        lab_verified=True,
+        is_mock=False,
+    )
+    WaterQualityData.objects.create(
+        location=ok_loc,
+        dataset_source=real_src,
+        sampled_at=sample_dt,
+        spatial_resolution='station',
+        ph=Decimal('7.20'),
+        tds_mg_l=Decimal('490.00'),
+        nitrate_mg_l=Decimal('18.00'),
+        lab_verified=True,
+        is_mock=False,
+    )
+
+    admin_cli = APIClient()
+    admin_tok = admin_cli.post('/api/v1/auth/login/', {'username': 'alert_admin', 'password': 'Password123!'}, format='json').json()
+    admin_cli.credentials(HTTP_AUTHORIZATION=f"Bearer {admin_tok['access']}")
+
+    sync_res = admin_cli.post('/api/v1/alerts/sync-observations/', {'city': 'Chennai'}, format='json')
+    assert sync_res.status_code == 200
+    assert sync_res.json()['created_alerts'] == 1
+    assert sync_verified_observation_alerts(city='Chennai') == 0
+
+    real_list = admin_cli.get(f'/api/v1/alerts/?location_id={exceed_loc.id}&module=contamination')
+    assert real_list.status_code == 200
+    payload = real_list.json()
+    assert payload['is_mock'] is False
+    assert payload['count'] == 1
+    assert payload['status_counts']['active'] == 1
+    alert_row = payload['results'][0]
+    assert alert_row['source_type'] == 'observation_rule'
+    assert alert_row['severity'] == 'high'
+    assert len(alert_row['audit_history']) == 1
+    assert alert_row['audit_history'][0]['action'] == 'created'
+
+    mock_inc = admin_cli.get('/api/v1/alerts/?include_mock=true')
+    assert mock_inc.status_code == 200
+    assert mock_inc.json()['count'] == 2
+
+    analyst_cli = APIClient()
+    analyst_tok = analyst_cli.post('/api/v1/auth/login/', {'username': 'alert_analyst', 'password': 'Password123!'}, format='json').json()
+    analyst_cli.credentials(HTTP_AUTHORIZATION=f"Bearer {analyst_tok['access']}")
+
+    ack_res = analyst_cli.patch(
+        f"/api/v1/alerts/{alert_row['id']}/acknowledge/",
+        {'note': 'Field sampling van dispatched'},
+        format='json',
+    )
+    assert ack_res.status_code == 200
+    assert ack_res.json()['status'] == 'acknowledged'
+    assert ack_res.json()['acknowledged_by_username'] == 'alert_analyst'
+
+    res_res = analyst_cli.patch(
+        f"/api/v1/alerts/{alert_row['id']}/resolve/",
+        {'note': 'Follow-up lab verification logged'},
+        format='json',
+    )
+    assert res_res.status_code == 200
+    assert res_res.json()['status'] == 'resolved'
+
+    detail_res = analyst_cli.get(f"/api/v1/alerts/{alert_row['id']}/")
+    assert detail_res.status_code == 200
+    detail = detail_res.json()
+    assert len(detail['audit_history']) == 3
+    actions = [entry['action'] for entry in detail['audit_history']]
+    assert actions == ['resolved', 'acknowledged', 'created'] or set(actions) == {'created', 'acknowledged', 'resolved'}
+    notes = {entry['action']: entry['note'] for entry in detail['audit_history']}
+    assert notes['acknowledged'] == 'Field sampling van dispatched'
+    assert notes['resolved'] == 'Follow-up lab verification logged'
+    assert AlertAuditLog.objects.filter(alert_id=alert_row['id']).count() == 3
+
+
+

@@ -47,10 +47,19 @@ class DashboardAnalyticsView(APIView):
         if not include_mock and has_real:
             locations_qs = locations_qs.filter(is_mock=False)
 
-        alerts_qs = Alert.objects.select_related('location').filter(location__city__iexact=city)
+        alerts_qs = (
+            Alert.objects.select_related('location', 'acknowledged_by', 'prediction__model_version')
+            .prefetch_related('audit_logs__actor')
+            .filter(location__city__iexact=city)
+        )
+        if not include_mock and alerts_qs.filter(is_mock=False).exists():
+            alerts_qs = alerts_qs.filter(is_mock=False)
+
         preds_qs = Prediction.objects.select_related('location', 'model_version').filter(
             location__city__iexact=city
         )
+        if not include_mock and preds_qs.filter(is_mock=False).exists():
+            preds_qs = preds_qs.filter(is_mock=False)
 
         gw_qs = GroundwaterData.objects.filter(location__city__iexact=city)
         if not include_mock and gw_qs.filter(is_mock=False).exists():

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Play } from 'lucide-react';
 import { useFilters } from '../context/FilterContext';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { usePrediction } from '../hooks/usePrediction';
@@ -23,6 +24,7 @@ import scarcityFloodImg from '../assets/images/module-scarcity-flood.jpg';
 
 export default function ScarcityPage() {
   const { selectedLocationId, selectedLocation } = useFilters();
+  const { canWriteOperational } = useAuth();
   const { pushToast } = useToast();
   const [supplyMld, setSupplyMld] = useState('925');
   const [demandMld, setDemandMld] = useState('965');
@@ -387,12 +389,17 @@ export default function ScarcityPage() {
           <Button
             type="submit"
             variant="primary"
-            disabled={prediction.submitting || !(selectedLocationId || assess.location_id)}
+            disabled={!canWriteOperational || prediction.submitting || !(selectedLocationId || assess.location_id)}
             className="w-full"
           >
             <Play className="h-3.5 w-3.5" aria-hidden="true" />
             {prediction.submitting ? 'Assessing...' : 'Run Scarcity Assessment'}
           </Button>
+          {!canWriteOperational && (
+            <p className="mt-2 text-[11px] text-amber-300">
+              Viewer role is read-only. Sign in as Analyst or Admin to run scarcity assessments.
+            </p>
+          )}
         </form>
 
         <div className="lg:col-span-3">

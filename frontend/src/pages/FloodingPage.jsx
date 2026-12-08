@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Layers, Play } from 'lucide-react';
 import { useFilters } from '../context/FilterContext';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { usePrediction } from '../hooks/usePrediction';
@@ -25,6 +26,7 @@ import RevealOnScroll from '../components/effects/RevealOnScroll';
 
 export default function FloodingPage() {
   const { selectedLocationId, selectedLocation, setSelectedLocationId } = useFilters();
+  const { canWriteOperational } = useAuth();
   const { pushToast } = useToast();
   const [resolution, setResolution] = useState('zone');
   const [filterByLocation, setFilterByLocation] = useState(false);
@@ -83,56 +85,56 @@ export default function FloodingPage() {
 
   const columns = isMock
     ? [
-        { key: 'location_name', label: 'Location', sortable: true },
-        { key: 'elevation_m', label: 'Elevation (m)', sortable: true, render: (r) => <span className="font-mono">{r.elevation_m ?? '—'}</span> },
-        { key: 'slope_deg', label: 'Slope (°)', sortable: true, render: (r) => <span className="font-mono">{r.slope_deg ?? '—'}</span> },
-        { key: 'drainage_capacity_index', label: 'Drainage Index', sortable: true, render: (r) => <span className="font-mono">{r.drainage_capacity_index}</span> },
-        { key: 'rainfall_mm', label: 'Rainfall (mm)', sortable: true, render: (r) => <span className="font-mono">{r.rainfall_mm ?? '—'}</span> },
-        {
-          key: 'susceptibility_score',
-          label: 'Status',
-          render: (r) => <RiskBadge level={r.risk_level} score={r.susceptibility_score} showScore observationOnly={r.observation_only} />,
-        },
-      ]
+      { key: 'location_name', label: 'Location', sortable: true },
+      { key: 'elevation_m', label: 'Elevation (m)', sortable: true, render: (r) => <span className="font-mono">{r.elevation_m ?? '—'}</span> },
+      { key: 'slope_deg', label: 'Slope (°)', sortable: true, render: (r) => <span className="font-mono">{r.slope_deg ?? '—'}</span> },
+      { key: 'drainage_capacity_index', label: 'Drainage Index', sortable: true, render: (r) => <span className="font-mono">{r.drainage_capacity_index}</span> },
+      { key: 'rainfall_mm', label: 'Rainfall (mm)', sortable: true, render: (r) => <span className="font-mono">{r.rainfall_mm ?? '—'}</span> },
+      {
+        key: 'susceptibility_score',
+        label: 'Status',
+        render: (r) => <RiskBadge level={r.risk_level} score={r.susceptibility_score} showScore observationOnly={r.observation_only} />,
+      },
+    ]
     : [
-        { key: 'location_name', label: resolution === 'ward' ? 'GCC Ward' : 'GCC Zone', sortable: true },
-        {
-          key: 'elevation_m',
-          label: 'Elevation (m MSL)',
-          sortable: true,
-          render: (r) => <span className="font-mono text-[#F4F8FF]">{r.elevation_m ?? '—'}</span>,
-        },
-        {
-          key: 'drainage_density_km_per_sq_km',
-          label: 'SWD Density (km/km²)',
-          sortable: true,
-          render: (r) => <span className="font-mono text-[#28D7FF]">{r.drainage_density_km_per_sq_km ?? '—'}</span>,
-        },
-        {
-          key: 'drainage_capacity_index',
-          label: 'Drainage Index (0–1)',
-          sortable: true,
-          render: (r) => <span className="font-mono">{r.drainage_capacity_index}</span>,
-        },
-        {
-          key: 'cflows_hazard_overlap_pct',
-          label: 'CFLOWS Overlap (%)',
-          sortable: true,
-          render: (r) => (
-            <span className={`font-mono ${(r.cflows_hazard_overlap_pct || 0) >= 15 ? 'text-amber-300' : 'text-[#C8D6E8]'}`}>
-              {r.cflows_hazard_overlap_pct !== null && r.cflows_hazard_overlap_pct !== undefined
-                ? `${r.cflows_hazard_overlap_pct}%`
-                : '—'}
-            </span>
-          ),
-        },
-        {
-          key: 'historical_hotspot_count',
-          label: '2015/20 Hotspots',
-          sortable: true,
-          render: (r) => <span className="font-mono text-orange-300">{r.historical_hotspot_count ?? '—'}</span>,
-        },
-      ];
+      { key: 'location_name', label: resolution === 'ward' ? 'GCC Ward' : 'GCC Zone', sortable: true },
+      {
+        key: 'elevation_m',
+        label: 'Elevation (m MSL)',
+        sortable: true,
+        render: (r) => <span className="font-mono text-[#F4F8FF]">{r.elevation_m ?? '—'}</span>,
+      },
+      {
+        key: 'drainage_density_km_per_sq_km',
+        label: 'SWD Density (km/km²)',
+        sortable: true,
+        render: (r) => <span className="font-mono text-[#28D7FF]">{r.drainage_density_km_per_sq_km ?? '—'}</span>,
+      },
+      {
+        key: 'drainage_capacity_index',
+        label: 'Drainage Index (0–1)',
+        sortable: true,
+        render: (r) => <span className="font-mono">{r.drainage_capacity_index}</span>,
+      },
+      {
+        key: 'cflows_hazard_overlap_pct',
+        label: 'CFLOWS Overlap (%)',
+        sortable: true,
+        render: (r) => (
+          <span className={`font-mono ${(r.cflows_hazard_overlap_pct || 0) >= 15 ? 'text-amber-300' : 'text-[#C8D6E8]'}`}>
+            {r.cflows_hazard_overlap_pct !== null && r.cflows_hazard_overlap_pct !== undefined
+              ? `${r.cflows_hazard_overlap_pct}%`
+              : '—'}
+          </span>
+        ),
+      },
+      {
+        key: 'historical_hotspot_count',
+        label: '2015/20 Hotspots',
+        sortable: true,
+        render: (r) => <span className="font-mono text-orange-300">{r.historical_hotspot_count ?? '—'}</span>,
+      },
+    ];
 
   return (
     <div className="space-y-6">
@@ -156,9 +158,8 @@ export default function FloodingPage() {
                     setResolution('zone');
                     setFilterByLocation(false);
                   }}
-                  className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                    resolution === 'zone' ? 'bg-[#1677FF] text-white' : 'text-[#A8BCD6] hover:text-white'
-                  }`}
+                  className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${resolution === 'zone' ? 'bg-[#1677FF] text-white' : 'text-[#A8BCD6] hover:text-white'
+                    }`}
                 >
                   GCC Zones (15)
                 </button>
@@ -168,9 +169,8 @@ export default function FloodingPage() {
                     setResolution('ward');
                     setFilterByLocation(false);
                   }}
-                  className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                    resolution === 'ward' ? 'bg-[#1677FF] text-white' : 'text-[#A8BCD6] hover:text-white'
-                  }`}
+                  className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${resolution === 'ward' ? 'bg-[#1677FF] text-white' : 'text-[#A8BCD6] hover:text-white'
+                    }`}
                 >
                   GCC Wards (200)
                 </button>
@@ -349,12 +349,17 @@ export default function FloodingPage() {
           <Button
             type="submit"
             variant="primary"
-            disabled={prediction.submitting || !selectedLocationId}
+            disabled={!canWriteOperational || prediction.submitting || !selectedLocationId}
             className="w-full"
           >
             <Play className="h-3.5 w-3.5" aria-hidden="true" />
             {prediction.submitting ? 'Evaluating...' : 'Evaluate Susceptibility'}
           </Button>
+          {!canWriteOperational && (
+            <p className="mt-2 text-[11px] text-amber-300">
+              Viewer role is read-only. Sign in as Analyst or Admin to evaluate susceptibility.
+            </p>
+          )}
         </form>
 
         <div className="lg:col-span-3">

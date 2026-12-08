@@ -3,19 +3,47 @@ import axios from 'axios';
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1';
 
-/**
- * Controls ONLY whether network/offline failures may fall back to Phase 2 mock fixtures.
- * Live Django API endpoints are ALWAYS attempted first in browser runtime.
- */
 export const USE_MOCK_FALLBACK =
   String(import.meta.env.VITE_USE_MOCK_FALLBACK ?? 'true').toLowerCase() === 'true';
+
+export const AUTH_STORAGE_KEY = 'jalnetra_auth_session_v1';
+export const AUTH_EXPIRED_EVENT = 'jalnetra:auth-expired';
 
 const isVitestRuntime = () =>
   (Boolean(import.meta.env.VITEST) || import.meta.env.MODE === 'test') &&
   !globalThis.__JALNETRA_TEST_LIVE_API__;
 
+export function getStoredSession() {
+  try {
+    const raw = localStorage.getItem(AUTH_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredSession(session) {
+  try {
+    if (!session) {
+      localStorage.removeItem(AUTH_STORAGE_KEY);
+    } else {
+      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(session));
+    }
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function clearStoredSession() {
+  try {
+    localStorage.removeItem(AUTH_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 let currentDataSourceState = {
-  mode: isVitestRuntime() ? 'mock_api' : 'connecting', // 'connecting' | 'live' | 'mock_api' | 'offline_fallback' | 'error'
+  mode: isVitestRuntime() ? 'mock_api' : 'connecting',
   backendReachable: isVitestRuntime() ? false : null,
   fallbackReason: null,
   isMock: isVitestRuntime(),
@@ -52,17 +80,84 @@ const apiClient = axios.create({
   },
 });
 
+apiClient.interceptors.request.use((config) => {
+  const session = getStoredSession();
+  if (session?.access && !config.headers?.Authorization) {
+    config.headers = config.headers || {};
+    config.headers.Authorization = `Bearer ${session.access}`;
+  }
+  return config;
+});
+
+let refreshPromise = null;
+
+function isAuthLifecycleUrl(url = '') {
+  return (
+    url.includes('/auth/login/') ||
+    url.includes('/auth/refresh/') ||
+    url.includes('/auth/register/')
+  );
+}
+
 apiClient.interceptors.response.use(
   (response) => response,
-  (error) => {
+  async (error) => {
+    const originalRequest = error?.config;
+    const status = error?.response?.status ?? 0;
+
+    if (
+      status === 401 &&
+      originalRequest &&
+      !originalRequest._retry &&
+      !isAuthLifecycleUrl(originalRequest.url || '')
+    ) {
+      const session = getStoredSession();
+      if (session?.refresh) {
+        originalRequest._retry = true;
+        try {
+          if (!refreshPromise) {
+            refreshPromise = axios
+              .post(`${API_BASE_URL}/auth/refresh/`, { refresh: session.refresh })
+              .finally(() => {
+                refreshPromise = null;
+              });
+          }
+          const refreshRes = await refreshPromise;
+          const nextAccess = refreshRes?.data?.access;
+          const nextRefresh = refreshRes?.data?.refresh || session.refresh;
+          if (nextAccess) {
+            setStoredSession({
+              ...session,
+              access: nextAccess,
+              refresh: nextRefresh,
+            });
+            originalRequest.headers = originalRequest.headers || {};
+            originalRequest.headers.Authorization = `Bearer ${nextAccess}`;
+            return apiClient(originalRequest);
+          }
+        } catch {
+          clearStoredSession();
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent(AUTH_EXPIRED_EVENT));
+          }
+        }
+      } else if (session?.access) {
+        clearStoredSession();
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent(AUTH_EXPIRED_EVENT));
+        }
+      }
+    }
+
     const normalized = {
-      status: error?.response?.status ?? 0,
+      status,
       code: error?.response?.data?.error?.code || 'network_error',
       message:
         error?.response?.data?.error?.message ||
+        error?.response?.data?.detail ||
         error?.message ||
         'Network error while contacting JALNETRA API.',
-      details: error?.response?.data?.error?.details || null,
+      details: error?.response?.data?.error?.details || error?.response?.data || null,
     };
     return Promise.reject(normalized);
   }
@@ -75,12 +170,6 @@ function attachMeta(payload, extraMeta) {
   return payload;
 }
 
-/**
- * API-first transport helper:
- * 1. Always attempts live Django REST API first in browser execution.
- * 2. Never substitutes mock data on 4xx client/domain errors (400/401/403/404/422) or when fallback is disabled.
- * 3. Falls back explicitly to mockFn ONLY on network/offline unavailability when USE_MOCK_FALLBACK=true (or in Vitest unit tests).
- */
 export async function requestWithMockFallback(requestFn, mockFn) {
   if (isVitestRuntime()) {
     const mockData = await mockFn();
