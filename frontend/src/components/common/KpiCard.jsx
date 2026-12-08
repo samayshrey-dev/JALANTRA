@@ -28,7 +28,7 @@ export default function KpiCard({
 
       <div className="mt-2.5 flex items-baseline gap-1.5 tabular-nums">
         <span className="text-2xl font-normal tracking-[-0.03em] text-[#F4F8FF] sm:text-[1.75rem]">
-          {value}
+          {value !== null && value !== undefined && value !== '' ? value : '—'}
         </span>
         {unit && <span className="font-mono text-xs text-[#7E96B5]">{unit}</span>}
       </div>

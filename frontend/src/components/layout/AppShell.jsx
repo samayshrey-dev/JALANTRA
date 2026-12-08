@@ -1,18 +1,28 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Sidebar from './Sidebar';
 import TopHeader from './TopHeader';
 import MockDataBanner from '../common/MockDataBanner';
 import { usePreferences } from '../../context/PreferencesContext';
+import { getDataSourceStatus, subscribeDataSourceStatus } from '../../services/apiClient';
 
 export default function AppShell({ children }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [dsStatus, setDsStatus] = useState(getDataSourceStatus);
   const { prefs } = usePreferences();
+
+  useEffect(() => subscribeDataSourceStatus(setDsStatus), []);
+
+  const modeLabel =
+    dsStatus.mode === 'live'
+      ? 'EPSG:4326 · Live PostGIS API'
+      : dsStatus.mode === 'offline_fallback'
+        ? 'EPSG:4326 · Offline Mock Fallback'
+        : 'EPSG:4326 · API-First Client';
 
   return (
     <div
-      className={`flex min-h-screen bg-[#050C1A] text-[#F4F8FF] ${
-        prefs.reducedMotion ? 'reduce-motion' : ''
-      }`}
+      className={`flex min-h-screen bg-[#050C1A] text-[#F4F8FF] ${prefs.reducedMotion ? 'reduce-motion' : ''
+        }`}
     >
       <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
@@ -27,11 +37,9 @@ export default function AppShell({ children }) {
         <footer className="border-t border-white/10 bg-[#050C1A]/90 px-4 py-3.5 text-xs text-[#7E96B5] sm:px-8">
           <div className="mx-auto flex max-w-[1340px] flex-wrap items-center justify-between gap-2">
             <span>
-              JALNETRA® · Chennai, Tamil Nadu (GCC Reference) · Provisional 0.00–1.00 Risk Scale
+              JALNETRA® · Chennai, Tamil Nadu (GCC Reference) · Provisional 0.00–1.00 ML Risk Scale
             </span>
-            <span className="font-mono text-[11px] text-[#7E96B5]">
-              EPSG:4326 · Phase 2 Demo Mode
-            </span>
+            <span className="font-mono text-[11px] text-[#7E96B5]">{modeLabel}</span>
           </div>
         </footer>
       </div>

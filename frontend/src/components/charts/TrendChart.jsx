@@ -22,7 +22,9 @@ function CustomTooltip({ active, payload, label }) {
       {payload.map((entry) => (
         <p key={entry.dataKey} className="flex items-center justify-between gap-4 tabular-nums">
           <span style={{ color: entry.color }}>{entry.name}:</span>
-          <span className="font-mono font-semibold text-[#F4F8FF]">{entry.value}</span>
+          <span className="font-mono font-semibold text-[#F4F8FF]">
+            {entry.value !== null && entry.value !== undefined ? entry.value : '—'}
+          </span>
         </p>
       ))}
     </div>
@@ -36,6 +38,7 @@ export default function TrendChart({
   type = 'line',
   height = 260,
   yUnit = '',
+  connectNulls = true,
 }) {
   const uid = useId().replace(/:/g, '');
 
@@ -110,6 +113,7 @@ export default function TrendChart({
                   stroke={color}
                   strokeWidth={2.2}
                   fill={`url(#grad-${uid}-${idx})`}
+                  connectNulls={connectNulls}
                   dot={{ r: 3, fill: color }}
                   activeDot={{ r: 5 }}
                 />

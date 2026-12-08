@@ -22,6 +22,15 @@ export default function AlertCard({ alert, onAcknowledge, onResolve, compact = f
           <span className={`rounded border px-2 py-0.5 font-mono text-[10px] uppercase ${statusClass}`}>
             {alert.status}
           </span>
+          <span
+            className={`rounded border px-1.5 py-0.5 font-mono text-[10px] ${
+              alert.is_mock
+                ? 'border-amber-400/30 bg-amber-500/10 text-amber-300'
+                : 'border-emerald-400/30 bg-emerald-500/10 text-emerald-300'
+            }`}
+          >
+            {alert.is_mock ? 'Mock' : 'Verified DB'}
+          </span>
         </div>
         <span className="flex items-center gap-1 text-[11px] text-[#7E96B5]">
           <Clock className="h-3 w-3" aria-hidden="true" />

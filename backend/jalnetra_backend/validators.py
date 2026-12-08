@@ -5,7 +5,7 @@ from rest_framework import serializers
 
 ALLOWED_LOCATION_TYPES = {'city', 'district', 'zone', 'ward', 'station'}
 ALLOWED_MODULES = {'groundwater', 'scarcity', 'flooding', 'contamination'}
-ALLOWED_MAP_MODULES = ALLOWED_MODULES | {'hotspots', 'rivers', 'all'}
+ALLOWED_MAP_MODULES = ALLOWED_MODULES | {'hotspots', 'rivers', 'gwr_blocks', 'all'}
 ALLOWED_ALERT_STATUSES = {'active', 'acknowledged', 'resolved'}
 ALLOWED_ALERT_SEVERITIES = {'info', 'warning', 'high', 'critical'}
 ALLOWED_RISK_LEVELS = {'low', 'moderate', 'high', 'critical'}

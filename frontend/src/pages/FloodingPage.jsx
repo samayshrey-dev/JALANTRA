@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Layers, Play } from 'lucide-react';
 import { useFilters } from '../context/FilterContext';
 import { useToast } from '../context/ToastContext';
@@ -6,12 +6,15 @@ import { useAsyncData } from '../hooks/useAsyncData';
 import { usePrediction } from '../hooks/usePrediction';
 import { floodService } from '../services/floodService';
 import PageHeader from '../components/common/PageHeader';
+import LocationSelector from '../components/common/LocationSelector';
 import DomainDisclaimer from '../components/common/DomainDisclaimer';
+import KpiCard from '../components/common/KpiCard';
 import ChartCard from '../components/common/ChartCard';
 import TrendChart from '../components/charts/TrendChart';
 import RiskBadge from '../components/common/RiskBadge';
 import ChennaiRiskMap from '../components/map/ChennaiRiskMap';
 import PredictionCard from '../components/common/PredictionCard';
+import EmptyState from '../components/common/EmptyState';
 import LoadingSkeleton from '../components/common/LoadingSkeleton';
 import ErrorState from '../components/common/ErrorState';
 import DataTable from '../components/ui/DataTable';
@@ -21,15 +24,21 @@ import Button from '../components/ui/Button';
 import RevealOnScroll from '../components/effects/RevealOnScroll';
 
 export default function FloodingPage() {
-  const { selectedLocationId, selectedLocation } = useFilters();
+  const { selectedLocationId, selectedLocation, setSelectedLocationId } = useFilters();
   const { pushToast } = useToast();
+  const [resolution, setResolution] = useState('zone');
+  const [filterByLocation, setFilterByLocation] = useState(false);
   const [rainfallMm, setRainfallMm] = useState('165');
   const [drainageIdx, setDrainageIdx] = useState('0.45');
   const [imperviousPct, setImperviousPct] = useState('74');
 
   const { data, loading, error, refetch } = useAsyncData(
-    () => floodService.getFactors(),
-    []
+    () =>
+      floodService.getFactors({
+        resolution,
+        locationId: filterByLocation ? selectedLocationId : undefined,
+      }),
+    [resolution, filterByLocation, selectedLocationId]
   );
 
   const prediction = usePrediction('flooding', floodService.assessSusceptibility);
@@ -46,106 +55,251 @@ export default function FloodingPage() {
     });
     if (res) {
       pushToast({
-        title: 'Flood susceptibility evaluated (Mock)',
+        title: 'Flood susceptibility evaluated (Mock Stub)',
         description: `Provisional score: ${res.risk_score} (${res.risk_level})`,
       });
     }
   };
 
-  if (loading) return <LoadingSkeleton rows={3} />;
+  const factors = data?.factors || [];
+  const topHazardChartRows = useMemo(
+    () =>
+      [...factors]
+        .sort(
+          (a, b) =>
+            (b.cflows_hazard_overlap_pct ?? b.drainage_density_km_per_sq_km ?? 0) -
+            (a.cflows_hazard_overlap_pct ?? a.drainage_density_km_per_sq_km ?? 0)
+        )
+        .slice(0, 12),
+    [factors]
+  );
+
+  if (loading && !data) return <LoadingSkeleton rows={3} />;
   if (error) return <ErrorState message={error} onRetry={refetch} />;
 
-  const columns = [
-    { key: 'location_name', label: 'Location', sortable: true },
-    {
-      key: 'elevation_m',
-      label: 'Elevation (m)',
-      sortable: true,
-      render: (r) => <span className="font-mono">{r.elevation_m}</span>,
-    },
-    {
-      key: 'slope_deg',
-      label: 'Slope (°)',
-      sortable: true,
-      render: (r) => <span className="font-mono">{r.slope_deg}</span>,
-    },
-    {
-      key: 'drainage_capacity_index',
-      label: 'Drainage Index',
-      sortable: true,
-      render: (r) => <span className="font-mono">{r.drainage_capacity_index}</span>,
-    },
-    {
-      key: 'rainfall_mm',
-      label: 'Rainfall (mm)',
-      sortable: true,
-      render: (r) => <span className="font-mono">{r.rainfall_mm}</span>,
-    },
-    {
-      key: 'susceptibility_score',
-      label: 'Susceptibility',
-      sortable: true,
-      render: (r) => (
-        <RiskBadge level={r.risk_level} score={r.susceptibility_score} showScore />
-      ),
-    },
-  ];
+  const isMock = Boolean(data?.is_mock);
+  const summary = data?.susceptibility_summary || {};
+  const distribution = data?.distribution || [];
+
+  const columns = isMock
+    ? [
+        { key: 'location_name', label: 'Location', sortable: true },
+        { key: 'elevation_m', label: 'Elevation (m)', sortable: true, render: (r) => <span className="font-mono">{r.elevation_m ?? '—'}</span> },
+        { key: 'slope_deg', label: 'Slope (°)', sortable: true, render: (r) => <span className="font-mono">{r.slope_deg ?? '—'}</span> },
+        { key: 'drainage_capacity_index', label: 'Drainage Index', sortable: true, render: (r) => <span className="font-mono">{r.drainage_capacity_index}</span> },
+        { key: 'rainfall_mm', label: 'Rainfall (mm)', sortable: true, render: (r) => <span className="font-mono">{r.rainfall_mm ?? '—'}</span> },
+        {
+          key: 'susceptibility_score',
+          label: 'Status',
+          render: (r) => <RiskBadge level={r.risk_level} score={r.susceptibility_score} showScore observationOnly={r.observation_only} />,
+        },
+      ]
+    : [
+        { key: 'location_name', label: resolution === 'ward' ? 'GCC Ward' : 'GCC Zone', sortable: true },
+        {
+          key: 'elevation_m',
+          label: 'Elevation (m MSL)',
+          sortable: true,
+          render: (r) => <span className="font-mono text-[#F4F8FF]">{r.elevation_m ?? '—'}</span>,
+        },
+        {
+          key: 'drainage_density_km_per_sq_km',
+          label: 'SWD Density (km/km²)',
+          sortable: true,
+          render: (r) => <span className="font-mono text-[#28D7FF]">{r.drainage_density_km_per_sq_km ?? '—'}</span>,
+        },
+        {
+          key: 'drainage_capacity_index',
+          label: 'Drainage Index (0–1)',
+          sortable: true,
+          render: (r) => <span className="font-mono">{r.drainage_capacity_index}</span>,
+        },
+        {
+          key: 'cflows_hazard_overlap_pct',
+          label: 'CFLOWS Overlap (%)',
+          sortable: true,
+          render: (r) => (
+            <span className={`font-mono ${(r.cflows_hazard_overlap_pct || 0) >= 15 ? 'text-amber-300' : 'text-[#C8D6E8]'}`}>
+              {r.cflows_hazard_overlap_pct !== null && r.cflows_hazard_overlap_pct !== undefined
+                ? `${r.cflows_hazard_overlap_pct}%`
+                : '—'}
+            </span>
+          ),
+        },
+        {
+          key: 'historical_hotspot_count',
+          label: '2015/20 Hotspots',
+          sortable: true,
+          render: (r) => <span className="font-mono text-orange-300">{r.historical_hotspot_count ?? '—'}</span>,
+        },
+      ];
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Urban Flood Susceptibility Analytics"
-        subtitle="Terrain, drainage capacity, impervious surface, and rainfall vulnerability indicators."
-        badge="Susceptibility Mapping · res: zone"
+        subtitle="Static terrain elevation (FABDEM), GCC stormwater drain density, CFLOWS hazard overlap, and 2015/2020 inundation hotspot counts."
+        badge={`Static Susceptibility · res: ${data?.resolution || resolution}`}
         breadcrumbs={[
           { label: 'JALNETRA', to: '/' },
           { label: 'Intelligence' },
           { label: 'Flood Intelligence' },
         ]}
+        actions={
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="flex flex-col gap-1">
+              <span className="text-[11px] font-medium text-[#C8D6E8]">Spatial Granularity</span>
+              <div className="inline-flex rounded-lg border border-white/15 bg-[#050C1A] p-0.5" role="group" aria-label="Flood spatial resolution">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setResolution('zone');
+                    setFilterByLocation(false);
+                  }}
+                  className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                    resolution === 'zone' ? 'bg-[#1677FF] text-white' : 'text-[#A8BCD6] hover:text-white'
+                  }`}
+                >
+                  GCC Zones (15)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setResolution('ward');
+                    setFilterByLocation(false);
+                  }}
+                  className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                    resolution === 'ward' ? 'bg-[#1677FF] text-white' : 'text-[#A8BCD6] hover:text-white'
+                  }`}
+                >
+                  GCC Wards (200)
+                </button>
+              </div>
+            </div>
+            <LocationSelector
+              locationTypeFilter={resolution}
+              label={`Focus ${resolution === 'ward' ? 'Ward' : 'Zone'}`}
+              onChange={(id) => {
+                setSelectedLocationId(id);
+                setFilterByLocation(true);
+              }}
+            />
+            {filterByLocation && (
+              <Button variant="ghost" size="sm" onClick={() => setFilterByLocation(false)}>
+                Show All {resolution === 'ward' ? '200 Wards' : '15 Zones'}
+              </Button>
+            )}
+          </div>
+        }
       />
 
-      <DomainDisclaimer title="Methodological Scope — Not Real-Time Forecasting" tone="warning">
+      <DomainDisclaimer title="Methodological Scope — Static Susceptibility Only (Not Real-Time Forecasting)" tone="warning">
         {data.disclaimer}
       </DomainDisclaimer>
 
-      <section className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <ChartCard
-          title="Susceptibility Distribution by Provisional Band (Mock)"
-          subtitle="Number of reference zones per provisional risk band"
-          badge="0.00–1.00"
-        >
-          <TrendChart
-            type="bar"
-            data={data.distribution}
-            xKey="band"
-            series={[{ dataKey: 'zones', name: 'Reference Zones', color: '#1677FF' }]}
+      {!isMock && (
+        <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <KpiCard
+            title="Spatial Units Analyzed"
+            value={summary.unit_count}
+            unit={resolution === 'ward' ? 'wards' : 'zones'}
+            resolution={resolution}
           />
-        </ChartCard>
-
-        <ChartCard
-          title="Rainfall vs. Impervious Surface Factors (Mock)"
-          subtitle="Scenario rainfall (mm) and impervious cover (%)"
-          badge="is_mock: true"
-        >
-          <TrendChart
-            type="bar"
-            data={data.factors}
-            xKey="location_name"
-            series={[
-              { dataKey: 'rainfall_mm', name: 'Rainfall (mm)', color: '#0EA5E9' },
-              { dataKey: 'impervious_surface_pct', name: 'Impervious (%)', color: '#D97706' },
-            ]}
+          <KpiCard
+            title="Median Bare-Earth Elevation"
+            value={summary.median_elevation_m}
+            unit="m MSL"
+            subtitle="FABDEM terrain baseline"
           />
-        </ChartCard>
-      </section>
+          <KpiCard
+            title="Mean SWD Drainage Density"
+            value={summary.mean_drainage_density_km_per_sq_km}
+            unit="km/km²"
+            subtitle="GCC 2023 surveyed drains"
+          />
+          <KpiCard
+            title="CFLOWS Overlap & Hotspots"
+            value={summary.total_historical_hotspots}
+            unit={`pts (${summary.total_cflows_high_hazard_sq_km} km²)`}
+            subtitle="2015/2020 hotspots & high hazard"
+          />
+        </section>
+      )}
 
-      <ChartCard
-        title="Terrain & Drainage Indicators by Zone (Mock)"
-        subtitle="Elevation (m MSL), slope (deg), and normalized drainage capacity (0–1)"
-        badge="is_mock: true"
-      >
-        <DataTable columns={columns} rows={data.factors} rowKey="location_id" />
-      </ChartCard>
+      {factors.length === 0 ? (
+        <EmptyState
+          title="No flood susceptibility units match current filter"
+          description="Clear the single location focus to inspect all GCC zones or wards."
+          action={
+            <Button variant="secondary" size="sm" onClick={() => setFilterByLocation(false)}>
+              Show All Units
+            </Button>
+          }
+        />
+      ) : (
+        <>
+          <section className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+            <ChartCard
+              title={isMock ? 'Susceptibility Distribution by Band (Mock)' : 'Elevation Distribution Across Units'}
+              subtitle="Count of GCC zones/wards grouped by FABDEM mean elevation (m MSL)"
+              badge={isMock ? 'is_mock: true' : 'FABDEM MSL'}
+            >
+              <TrendChart
+                type="bar"
+                data={distribution}
+                xKey="band"
+                series={[{ dataKey: 'zones', name: resolution === 'ward' ? 'Wards' : 'Zones', color: '#1677FF' }]}
+              />
+            </ChartCard>
+
+            {isMock ? (
+              <ChartCard
+                title="Rainfall vs. Impervious Surface Factors (Mock)"
+                subtitle="Scenario rainfall (mm) and impervious cover (%)"
+                badge="is_mock: true"
+              >
+                <TrendChart
+                  type="bar"
+                  data={factors}
+                  xKey="location_name"
+                  series={[
+                    { dataKey: 'rainfall_mm', name: 'Rainfall (mm)', color: '#0EA5E9' },
+                    { dataKey: 'impervious_surface_pct', name: 'Impervious (%)', color: '#D97706' },
+                  ]}
+                />
+              </ChartCard>
+            ) : (
+              <ChartCard
+                title={`Top ${topHazardChartRows.length} by CFLOWS High-Hazard Overlap & SWD Density`}
+                subtitle="Verified CFLOWS high/very-high area share (%) and stormwater drain density (km/km²)"
+                badge={`res: ${resolution}`}
+              >
+                <TrendChart
+                  type="bar"
+                  data={topHazardChartRows}
+                  xKey="location_name"
+                  series={[
+                    { dataKey: 'cflows_hazard_overlap_pct', name: 'CFLOWS Overlap (%)', color: '#F97316' },
+                    { dataKey: 'drainage_density_km_per_sq_km', name: 'SWD Density (km/km²)', color: '#28D7FF' },
+                  ]}
+                />
+              </ChartCard>
+            )}
+          </section>
+
+          <ChartCard
+            title={
+              isMock
+                ? 'Terrain & Drainage Indicators by Zone (Mock)'
+                : `Verified Static Terrain, SWD Drainage & CFLOWS Table (${factors.length} ${resolution}s)`
+            }
+            subtitle="Descriptive structural indicators only — no fabricated ML susceptibility probabilities"
+            badge={isMock ? 'is_mock: true' : 'no ML probability'}
+          >
+            <DataTable columns={columns} rows={factors} rowKey="location_id" pageSize={10} />
+          </ChartCard>
+        </>
+      )}
 
       <section className="grid grid-cols-1 gap-5 lg:grid-cols-5">
         <form
@@ -154,11 +308,10 @@ export default function FloodingPage() {
         >
           <div>
             <h2 className="text-sm font-medium text-[#F4F8FF]">
-              Scenario Susceptibility Evaluator
+              Scenario Susceptibility Evaluator (Mock Stub)
             </h2>
             <p className="mt-0.5 text-xs text-[#A8BCD6]">
-              Test terrain sensitivity under rainfall scenarios (not a live forecast). Higher
-              drainage index means water clears faster; higher impervious % means more concrete runoff.
+              Test terrain sensitivity under hypothetical rainfall scenarios (not a live forecast).
             </p>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -216,12 +369,12 @@ export default function FloodingPage() {
                 {
                   title: 'Why Susceptibility Mapping Is Not Real-Time Flood Forecasting',
                   content:
-                    'Flood susceptibility ranks relative vulnerability from elevation, slope, drainage capacity, impervious surface percentage, and scenario rainfall. Real-time flood forecasting requires live gauge telemetry, hydrodynamic routing, and calibrated warning thresholds.',
+                    'Flood susceptibility ranks structural vulnerability from FABDEM elevation, surveyed SWD drainage density, CFLOWS hazard zones, and 2015/2020 hotspot history. Live forecasting requires real-time tide/gauge telemetry and hydrodynamic routing.',
                 },
                 {
-                  title: 'Chennai GIS Integration Status (Phase 4)',
+                  title: 'Chennai Verified GIS Layers in PostGIS',
                   content:
-                    'Ward-level stormwater drainage and DEM overlays will be ingested into PostGIS in EPSG:4326 only after source verification and provenance registration.',
+                    'All 200 GCC 2022 wards, 15 zones, 10,308 SWD segments, 15,524 CFLOWS hazard polygons, and 380 historical inundation hotspots are processed in EPSG:32644 and exchanged in EPSG:4326.',
                 },
               ]}
             />
@@ -233,9 +386,9 @@ export default function FloodingPage() {
         <section className="space-y-2.5">
           <div className="flex items-center gap-2 text-sm font-medium text-[#F4F8FF]">
             <Layers className="h-4 w-4 text-[#28D7FF]" aria-hidden="true" />
-            <span>Geographical Susceptibility Context (Live Base Map)</span>
+            <span>Geographical Susceptibility Context (Live PostGIS Map)</span>
           </div>
-          <ChennaiRiskMap activeModule="flooding" heightPx={340} />
+          <ChennaiRiskMap activeModule="flooding" locationType={resolution} heightPx={360} />
         </section>
       </RevealOnScroll>
     </div>

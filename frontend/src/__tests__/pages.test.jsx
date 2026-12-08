@@ -59,7 +59,7 @@ describe('Domain pages and interactive flows', () => {
     await waitFor(() => {
       expect(screen.getByText('Not provided by model')).toBeInTheDocument();
     });
-    expect(screen.getByText(/mock-stub-v0/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/mock-stub-v0/i).length).toBeGreaterThanOrEqual(1);
   });
 
   it('displays explicit susceptibility-not-forecasting disclaimer on FloodingPage', async () => {

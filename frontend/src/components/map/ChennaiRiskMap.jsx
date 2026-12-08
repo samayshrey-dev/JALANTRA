@@ -147,6 +147,7 @@ function MapViewportControls() {
 export default function ChennaiRiskMap({
   activeModule = 'groundwater',
   locationType = 'all',
+  parentId = '',
   heightPx = 420,
   heightClass = '',
   selectedLocation,
@@ -172,6 +173,7 @@ export default function ChennaiRiskMap({
     'contamination',
     'hotspots',
     'rivers',
+    'gwr_blocks',
   ].includes(activeModule)
     ? activeModule
     : 'groundwater';
@@ -184,7 +186,7 @@ export default function ChennaiRiskMap({
     }
     setLoadingLayer(true);
     mapService
-      .getRiskMapLayer({ module: normalizedModule, locationType })
+      .getRiskMapLayer({ module: normalizedModule, locationType, parentId })
       .then((res) => {
         if (!cancelled) {
           setLayerResponse(res);
@@ -199,7 +201,7 @@ export default function ChennaiRiskMap({
     return () => {
       cancelled = true;
     };
-  }, [normalizedModule, locationType, forceDemoFallback]);
+  }, [normalizedModule, locationType, parentId, forceDemoFallback]);
 
   const realFeatures = useMemo(
     () => (layerResponse && !layerResponse.is_mock ? layerResponse.features || [] : []),
@@ -259,7 +261,7 @@ export default function ChennaiRiskMap({
           {/* Real Verified GeoJSON Polygons & Rivers from PostGIS */}
           {showingRealData && shapeFeatures.length > 0 && (
             <GeoJSON
-              key={`${normalizedModule}-${locationType}-${shapeFeatures.length}`}
+              key={`${normalizedModule}-${locationType}-${parentId}-${shapeFeatures.length}`}
               data={{ type: 'FeatureCollection', features: shapeFeatures }}
               style={(feature) => {
                 if (normalizedModule === 'rivers') {
@@ -267,6 +269,14 @@ export default function ChennaiRiskMap({
                     color: '#28D7FF',
                     weight: 2.5,
                     opacity: 0.85,
+                  };
+                }
+                if (normalizedModule === 'gwr_blocks') {
+                  return {
+                    color: '#34D399',
+                    weight: 1.8,
+                    fillColor: '#10B981',
+                    fillOpacity: 0.2,
                   };
                 }
                 const props = feature?.properties || {};

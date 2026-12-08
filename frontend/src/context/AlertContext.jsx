@@ -5,6 +5,7 @@ const AlertContext = createContext(null);
 
 export function AlertProvider({ children }) {
   const [alerts, setAlerts] = useState([]);
+  const [alertsIsMock, setAlertsIsMock] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -14,6 +15,7 @@ export function AlertProvider({ children }) {
     try {
       const data = await alertsService.list();
       setAlerts(data?.results || []);
+      setAlertsIsMock(Boolean(data?.is_mock));
     } catch (err) {
       setError(err?.message || 'Unable to load alerts.');
     } finally {
@@ -26,16 +28,16 @@ export function AlertProvider({ children }) {
   }, [refreshAlerts]);
 
   const acknowledgeAlert = useCallback(async (id) => {
-    await alertsService.acknowledge(id);
+    const updated = await alertsService.acknowledge(id);
     setAlerts((prev) =>
-      prev.map((a) => (a.id === id ? { ...a, status: 'acknowledged' } : a))
+      prev.map((a) => (a.id === id ? { ...a, ...updated, status: updated?.status || 'acknowledged' } : a))
     );
   }, []);
 
   const resolveAlert = useCallback(async (id) => {
-    await alertsService.resolve(id);
+    const updated = await alertsService.resolve(id);
     setAlerts((prev) =>
-      prev.map((a) => (a.id === id ? { ...a, status: 'resolved' } : a))
+      prev.map((a) => (a.id === id ? { ...a, ...updated, status: updated?.status || 'resolved' } : a))
     );
   }, []);
 
@@ -45,6 +47,7 @@ export function AlertProvider({ children }) {
     <AlertContext.Provider
       value={{
         alerts,
+        alertsIsMock,
         activeCount,
         loading,
         error,
@@ -65,4 +68,3 @@ export function useAlerts() {
   }
   return ctx;
 }
-

@@ -13,7 +13,7 @@ import Select from '../components/ui/Select';
 import { ConfirmDialog } from '../components/ui/Modal';
 
 export default function AlertsPage() {
-  const { alerts, loading, error, refreshAlerts, acknowledgeAlert, resolveAlert } = useAlerts();
+  const { alerts, alertsIsMock, loading, error, refreshAlerts, acknowledgeAlert, resolveAlert } = useAlerts();
   const { pushToast } = useToast();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -67,7 +67,7 @@ export default function AlertsPage() {
       <PageHeader
         title="Alert & Screening Queue"
         subtitle="Monitor active threshold and model alerts across Chennai reference zones and stations."
-        badge="is_mock: true"
+        badge={alertsIsMock ? 'is_mock: true' : 'Verified Screening Queue'}
         breadcrumbs={[{ label: 'JALNETRA', to: '/' }, { label: 'Operations' }, { label: 'Alerts' }]}
       />
 

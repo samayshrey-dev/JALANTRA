@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Play } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { CloudRain, Play } from 'lucide-react';
 import { useFilters } from '../context/FilterContext';
 import { useToast } from '../context/ToastContext';
 import { useAsyncData } from '../hooks/useAsyncData';
@@ -11,9 +11,10 @@ import KpiCard from '../components/common/KpiCard';
 import ChartCard from '../components/common/ChartCard';
 import TrendChart from '../components/charts/TrendChart';
 import PredictionCard from '../components/common/PredictionCard';
-import RiskBadge from '../components/common/RiskBadge';
+import EmptyState from '../components/common/EmptyState';
 import LoadingSkeleton from '../components/common/LoadingSkeleton';
 import ErrorState from '../components/common/ErrorState';
+import DomainDisclaimer from '../components/common/DomainDisclaimer';
 import Tabs from '../components/ui/Tabs';
 import Input from '../components/ui/Input';
 import Button from '../components/ui/Button';
@@ -21,18 +22,33 @@ import DataTable from '../components/ui/DataTable';
 import RevealOnScroll from '../components/effects/RevealOnScroll';
 import groundwaterImg from '../assets/images/module-groundwater.jpg';
 
+const RANGE_OPTIONS = [
+  { key: '1y', label: '1Y' },
+  { key: '5y', label: '5Y' },
+  { key: '10y', label: '10Y' },
+  { key: 'all', label: 'All' },
+];
+
+const SERIES_COLORS = ['#28D7FF', '#1677FF', '#FBBF24', '#34D399'];
+
 export default function GroundwaterPage() {
-  const { selectedLocationId, selectedLocation } = useFilters();
+  const { selectedLocationId, selectedLocation, dateRange, setDateRange } = useFilters();
   const { pushToast } = useToast();
   const [activeTab, setActiveTab] = useState('trends');
+  const [compareIds, setCompareIds] = useState([]);
   const [horizonDays, setHorizonDays] = useState('30');
   const [currentDepth, setCurrentDepth] = useState('10.6');
   const [rainfallMm, setRainfallMm] = useState('140');
   const [extractionMld, setExtractionMld] = useState('12.5');
 
   const { data, loading, error, refetch } = useAsyncData(
-    () => groundwaterService.getMeasurements(selectedLocationId),
-    [selectedLocationId]
+    () =>
+      groundwaterService.getMeasurements({
+        locationId: selectedLocationId,
+        range: dateRange,
+        locationIds: compareIds,
+      }),
+    [selectedLocationId, dateRange, compareIds]
   );
 
   const prediction = usePrediction('groundwater', groundwaterService.predict);
@@ -40,7 +56,7 @@ export default function GroundwaterPage() {
   const handlePredict = async (e) => {
     e.preventDefault();
     const res = await prediction.submit({
-      location_id: selectedLocationId,
+      location_id: selectedLocationId || data?.location_id,
       horizon_days: Number(horizonDays),
       overrides: {
         current_depth_m: Number(currentDepth),
@@ -50,46 +66,120 @@ export default function GroundwaterPage() {
     });
     if (res) {
       pushToast({
-        title: 'Groundwater forecast completed (Mock)',
+        title: 'Groundwater forecast completed (Mock Stub)',
         description: `Projected depth: ${res.predicted_value} ${res.unit}`,
         tone: 'info',
       });
     }
   };
 
+  // Merge multi-station series cleanly into date-indexed rows without interpolation
+  const multiStationChart = useMemo(() => {
+    const list = data?.station_series || [];
+    if (list.length === 0) return { rows: [], series: [] };
+    const dateMap = new Map();
+    list.forEach((st, idx) => {
+      const key = `st_${idx}`;
+      (st.series || []).forEach((pt) => {
+        if (!dateMap.has(pt.recorded_at)) {
+          dateMap.set(pt.recorded_at, { recorded_at: pt.recorded_at });
+        }
+        dateMap.get(pt.recorded_at)[key] = pt.depth_m_bgl;
+      });
+    });
+    const rows = Array.from(dateMap.values()).sort((a, b) =>
+      a.recorded_at.localeCompare(b.recorded_at)
+    );
+    const series = list.map((st, idx) => ({
+      dataKey: `st_${idx}`,
+      name: `${st.location_name} (m bgl)`,
+      color: SERIES_COLORS[idx % SERIES_COLORS.length],
+    }));
+    return { rows, series };
+  }, [data?.station_series]);
+
+  const toggleCompareStation = (locId) => {
+    setCompareIds((prev) => {
+      if (prev.includes(locId)) return prev.filter((id) => id !== locId);
+      if (prev.length >= 4) {
+        pushToast({
+          title: 'Maximum 4 comparison stations',
+          description: 'Deselect a station before adding another overlay.',
+          tone: 'info',
+        });
+        return prev;
+      }
+      return [...prev, locId];
+    });
+  };
+
   if (loading && !data) return <LoadingSkeleton rows={3} />;
   if (error) return <ErrorState message={error} onRetry={refetch} />;
 
+  const isMock = Boolean(data?.is_mock);
+  const stats = data?.descriptive_stats || {};
+  const rainCorr = data?.rainfall_correlation || {};
+  const comparisons = data?.comparisons || [];
+  const trend = data?.trend || [];
+  const rainOverlapTrend = trend.filter((t) => t.rainfall_mm !== null && t.rainfall_mm !== undefined);
+
   const comparisonColumns = [
-    { key: 'location_name', label: 'Location', sortable: true },
-    {
-      key: 'resolution',
-      label: 'Resolution',
-      render: (r) => <span className="font-mono text-[#28D7FF]">{r.resolution}</span>,
-    },
+    { key: 'location_name', label: 'Station', sortable: true },
     {
       key: 'latest_depth_m',
       label: 'Latest (m bgl)',
       sortable: true,
-      render: (r) => <span className="font-mono">{r.latest_depth_m}</span>,
+      render: (r) => <span className="font-mono text-[#F4F8FF]">{r.latest_depth_m}</span>,
+    },
+    {
+      key: 'min_depth_m',
+      label: 'Min (m)',
+      sortable: true,
+      render: (r) => <span className="font-mono">{r.min_depth_m ?? '—'}</span>,
+    },
+    {
+      key: 'median_depth_m',
+      label: 'Median (m)',
+      sortable: true,
+      render: (r) => <span className="font-mono text-[#28D7FF]">{r.median_depth_m ?? '—'}</span>,
+    },
+    {
+      key: 'max_depth_m',
+      label: 'Max (m)',
+      sortable: true,
+      render: (r) => <span className="font-mono">{r.max_depth_m ?? '—'}</span>,
+    },
+    {
+      key: 'net_observed_change_m',
+      label: 'Net Change',
+      sortable: true,
+      render: (r) => {
+        const val = r.net_observed_change_m;
+        if (val === null || val === undefined) return '—';
+        return (
+          <span className={`font-mono ${val > 0 ? 'text-amber-300' : 'text-emerald-300'}`}>
+            {val > 0 ? `+${val}` : val} m
+          </span>
+        );
+      },
     },
     {
       key: 'pre_monsoon_m',
-      label: 'Pre-Monsoon (m)',
+      label: 'Pre-Monsoon',
       sortable: true,
-      render: (r) => <span className="font-mono">{r.pre_monsoon_m}</span>,
+      render: (r) => <span className="font-mono">{r.pre_monsoon_m ?? '—'}</span>,
     },
     {
       key: 'post_monsoon_m',
-      label: 'Post-Monsoon (m)',
+      label: 'Post-Monsoon',
       sortable: true,
-      render: (r) => <span className="font-mono">{r.post_monsoon_m}</span>,
+      render: (r) => <span className="font-mono">{r.post_monsoon_m ?? '—'}</span>,
     },
     {
-      key: 'risk_score',
-      label: 'Provisional Band',
+      key: 'record_count',
+      label: 'Readings',
       sortable: true,
-      render: (r) => <RiskBadge level={r.risk_level} score={r.risk_score} showScore />,
+      render: (r) => <span className="font-mono text-[#A8BCD6]">{r.record_count ?? '—'}</span>,
     },
   ];
 
@@ -97,14 +187,37 @@ export default function GroundwaterPage() {
     <div className="space-y-6">
       <PageHeader
         title="Groundwater Depletion Analytics"
-        subtitle="Borewell/piezometer depth analysis (m bgl), seasonal comparison, and horizon estimation."
-        badge="Unit: m bgl · res: station"
+        subtitle="Station-level CGWB depth measurements (m bgl), historical statistics, and paired 2021–2025 rainfall correlation (zero extrapolated forecasts)."
+        badge={`Unit: m bgl · res: ${data?.spatial_resolution || 'station'}`}
         breadcrumbs={[
           { label: 'JALNETRA', to: '/' },
           { label: 'Intelligence' },
           { label: 'Groundwater' },
         ]}
-        actions={<LocationSelector filterModule="groundwater" />}
+        actions={
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="flex flex-col gap-1">
+              <span className="text-[11px] font-medium text-[#C8D6E8]">Observation Window</span>
+              <div className="inline-flex rounded-lg border border-white/15 bg-[#050C1A] p-0.5" role="group" aria-label="Groundwater timeframe filter">
+                {RANGE_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => setDateRange(opt.key)}
+                    className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                      dateRange === opt.key
+                        ? 'bg-[#1677FF] text-white'
+                        : 'text-[#A8BCD6] hover:text-white'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <LocationSelector filterModule="groundwater" locationTypeFilter="station" />
+          </div>
+        }
       />
 
       <RevealOnScroll>
@@ -116,37 +229,56 @@ export default function GroundwaterPage() {
           />
           <div className="relative z-10 bg-gradient-to-r from-[#050C1A]/95 via-[#081529]/85 to-[#0B172C]/70 p-4 sm:px-5">
             <p className="text-[11px] font-medium uppercase tracking-wider text-[#28D7FF]">
-              Plain-English Guide · What does m bgl mean?
+              Plain-English Guide · Metres Below Ground Level (m bgl)
             </p>
             <p className="mt-1 text-xs leading-relaxed text-[#C8D6E8]">
-              <strong className="text-[#F4F8FF]">Metres below ground level (m bgl)</strong> measures
-              how far down you must drill to hit water. A <em>higher</em> number means the water
-              table dropped deeper; monsoon recharge brings numbers back down toward the surface.
+              <strong className="text-[#F4F8FF]">Higher m bgl</strong> means water sits deeper underground (more depletion); monsoon recharge brings levels closer to surface.
+              {stats.observation_start_date && stats.observation_end_date && (
+                <span className="ml-1 font-mono text-[#28D7FF]">
+                  Window: {stats.observation_start_date} to {stats.observation_end_date} ({stats.observation_count} readings, {stats.station_count} stations).
+                </span>
+              )}
             </p>
           </div>
         </section>
       </RevealOnScroll>
 
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      {/* Descriptive Statistics KPIs */}
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <KpiCard
           title="Latest Water Table Depth"
           value={data.latest_depth_m}
           unit="m bgl"
-          subtitle={selectedLocation?.name || 'Selected location'}
+          subtitle={selectedLocation?.name || 'Active CGWB Station'}
           resolution={data.spatial_resolution}
         />
         <KpiCard
-          title="6-Month Net Depth Change"
-          value={data.seasonal_change_m > 0 ? `+${data.seasonal_change_m}` : data.seasonal_change_m}
+          title="Median / Range (Min–Max)"
+          value={stats.median_depth_m ?? data.latest_depth_m}
           unit="m bgl"
-          subtitle="Negative indicates water-table recovery"
-          riskLevel={data.seasonal_change_m > 0.5 ? 'high' : 'low'}
+          subtitle={
+            stats.min_depth_m != null && stats.max_depth_m != null
+              ? `Min ${stats.min_depth_m} m · Max ${stats.max_depth_m} m`
+              : 'No range statistics available'
+          }
+          resolution={data.spatial_resolution}
         />
         <KpiCard
-          title="Latest Rainfall Context"
-          value={data.trend[data.trend.length - 1]?.rainfall_mm ?? '—'}
-          unit="mm"
-          subtitle="Paired monthly observation"
+          title="Net Observed Change"
+          value={
+            (stats.net_observed_change_m ?? data.seasonal_change_m) > 0
+              ? `+${stats.net_observed_change_m ?? data.seasonal_change_m}`
+              : (stats.net_observed_change_m ?? data.seasonal_change_m)
+          }
+          unit="m bgl"
+          subtitle="Observed change across selected window"
+          riskLevel={null}
+        />
+        <KpiCard
+          title="Paired Rainfall Corr. (2021–25)"
+          value={rainCorr.pearson_r !== null && rainCorr.pearson_r !== undefined ? rainCorr.pearson_r : '—'}
+          unit={rainCorr.paired_months ? `r (${rainCorr.paired_months} mo)` : ''}
+          subtitle={rainCorr.pearson_r !== null ? 'Co-occurring TN gauge months only' : 'Need >= 6 paired months'}
         />
       </section>
 
@@ -156,58 +288,141 @@ export default function GroundwaterPage() {
           onChange={setActiveTab}
           tabs={[
             { key: 'trends', label: 'Depth & Seasonal Trends' },
-            { key: 'comparisons', label: 'Location Comparison', count: data.comparisons?.length },
+            { key: 'multi', label: 'Multi-Station Overlay', count: compareIds.length || multiStationChart.series.length },
+            { key: 'comparisons', label: 'Station Statistics Table', count: comparisons.length },
           ]}
         />
+        {data.provenance?.source && (
+          <span className="font-mono text-[11px] text-[#7E95B3]">
+            Source: {data.provenance.source} ({data.provenance.date || 'Archived'})
+          </span>
+        )}
       </div>
 
-      {activeTab === 'trends' ? (
-        <section className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-          <ChartCard
-            title="Historical Groundwater Depth Trend"
-            subtitle="Metres below ground level (m bgl) — higher values indicate deeper water table"
-            badge="is_mock: true"
-          >
-            <TrendChart
-              data={data.trend}
-              xKey="month"
-              yUnit="m"
-              series={[{ dataKey: 'depth_m_bgl', name: 'Observed Depth (m bgl)', color: '#1677FF' }]}
-            />
-          </ChartCard>
+      {trend.length === 0 && comparisons.length === 0 ? (
+        <EmptyState
+          title="No groundwater observations in this timeframe"
+          description="Try selecting All or 10Y observation window, or pick a different CGWB well."
+          action={
+            <Button variant="secondary" size="sm" onClick={() => setDateRange('all')}>
+              Reset to All History
+            </Button>
+          }
+        />
+      ) : activeTab === 'trends' ? (
+        <div className="space-y-5">
+          <section className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+            <ChartCard
+              title={isMock ? 'Historical Groundwater Depth Trend (Mock)' : 'Observed Groundwater Depth (m bgl)'}
+              subtitle="Recorded station observations — higher values indicate deeper water table (never extrapolated)"
+              badge={isMock ? 'is_mock: true' : `${dateRange.toUpperCase()} · CGWB`}
+            >
+              <TrendChart
+                data={trend}
+                xKey="month"
+                yUnit="m"
+                series={[{ dataKey: 'depth_m_bgl', name: 'Observed Depth (m bgl)', color: '#1677FF' }]}
+              />
+            </ChartCard>
+
+            <ChartCard
+              title={isMock ? 'Seasonal Comparison (Mock)' : 'Seasonal Depth Readings (Pre- vs Post-Monsoon)'}
+              subtitle="Measured seasonal split (Jan–Jun vs Jul–Dec) in m bgl"
+              badge={isMock ? 'is_mock: true' : 'seasonal'}
+            >
+              <TrendChart
+                type="bar"
+                data={trend}
+                xKey="month"
+                yUnit="m"
+                series={[
+                  { dataKey: 'pre_monsoon', name: 'Pre-Monsoon (m bgl)', color: '#D97706' },
+                  { dataKey: 'post_monsoon', name: 'Post-Monsoon (m bgl)', color: '#0EA5E9' },
+                ]}
+              />
+            </ChartCard>
+          </section>
+
+          {rainOverlapTrend.length > 0 && (
+            <ChartCard
+              title="Co-Occurring Monthly Rainfall Pairing (2021–2025)"
+              subtitle={rainCorr.note || 'TN SW GW telemetry monthly precipitation paired solely across overlapping months.'}
+              badge={`${rainOverlapTrend.length} paired pts`}
+              actions={<CloudRain className="h-4 w-4 text-[#28D7FF]" />}
+            >
+              <TrendChart
+                type="bar"
+                data={rainOverlapTrend}
+                xKey="month"
+                yUnit="mm"
+                series={[
+                  { dataKey: 'rainfall_mm', name: 'Monthly Rainfall (mm)', color: '#28D7FF' },
+                  { dataKey: 'depth_m_bgl', name: 'Water Depth (m bgl)', color: '#FBBF24' },
+                ]}
+              />
+            </ChartCard>
+          )}
+        </div>
+      ) : activeTab === 'multi' ? (
+        <div className="space-y-4">
+          <div className="ocean-panel rounded p-4">
+            <p className="mb-2.5 text-xs font-medium text-[#F4F8FF]">
+              Compare Stations Side-by-Side (Select up to 4):
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {comparisons.slice(0, 16).map((st) => {
+                const active = compareIds.includes(st.location_id);
+                return (
+                  <button
+                    key={st.location_id}
+                    type="button"
+                    onClick={() => toggleCompareStation(st.location_id)}
+                    className={`rounded-full border px-2.5 py-1 text-[11px] transition-colors ${
+                      active
+                        ? 'border-[#28D7FF] bg-[#1677FF]/25 text-[#28D7FF]'
+                        : 'border-white/10 bg-[#050C1A] text-[#A8BCD6] hover:text-white'
+                    }`}
+                  >
+                    {st.location_name} ({st.latest_depth_m}m)
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
           <ChartCard
-            title="Seasonal Comparison (Pre-Monsoon vs. Post-Monsoon)"
-            subtitle="Seasonal baseline comparison in m bgl"
-            badge="is_mock: true"
+            title="Multi-Station Observed Depth Comparison"
+            subtitle="Direct measured m bgl timelines across selected Chennai stations"
+            badge={`${multiStationChart.series.length} station(s)`}
           >
             <TrendChart
-              type="bar"
-              data={data.trend}
-              xKey="month"
+              data={multiStationChart.rows}
+              xKey="recorded_at"
               yUnit="m"
-              series={[
-                { dataKey: 'pre_monsoon', name: 'Pre-Monsoon (m bgl)', color: '#D97706' },
-                { dataKey: 'post_monsoon', name: 'Post-Monsoon (m bgl)', color: '#0EA5E9' },
-              ]}
+              series={multiStationChart.series}
             />
           </ChartCard>
-        </section>
+        </div>
       ) : (
         <ChartCard
-          title="Cross-Location Depth Comparison (Mock)"
-          subtitle="Compare station-level groundwater depth across Chennai reference locations"
+          title={isMock ? 'Cross-Location Depth Comparison (Mock)' : 'CGWB Station Descriptive Statistics'}
+          subtitle="Observed min, median, max, net change, and seasonal averages (no uncalibrated risk scores)"
           badge="res: station"
         >
           <DataTable
             columns={comparisonColumns}
-            rows={data.comparisons || []}
+            rows={comparisons}
             rowKey="location_id"
+            pageSize={10}
           />
         </ChartCard>
       )}
 
-      {/* Prediction Interface */}
+      {/* Explicit Pre-Integration ML Prediction Contract Sandbox */}
+      <DomainDisclaimer title="ML Prediction Sandbox (Pre-Integration Mock Adapter)">
+        Historical observation charts above contain zero extrapolated forecasts. The form below lets you preview Member 1’s future JSON ML contract (`model_version: "mock-stub-v0"`, `confidence_score: null`).
+      </DomainDisclaimer>
+
       <section className="grid grid-cols-1 gap-5 lg:grid-cols-5">
         <form
           onSubmit={handlePredict}
@@ -268,7 +483,7 @@ export default function GroundwaterPage() {
           <Button
             type="submit"
             variant="primary"
-            disabled={prediction.submitting || !selectedLocationId}
+            disabled={prediction.submitting || !(selectedLocationId || data?.location_id)}
             className="w-full"
           >
             <Play className="h-3.5 w-3.5" aria-hidden="true" />

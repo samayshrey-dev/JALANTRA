@@ -28,6 +28,7 @@ from jalnetra_backend.validators import (
     validate_bool_param,
     validate_date_range,
     validate_enum_param,
+    validate_uuid_param,
 )
 from .models import EnvironmentalData
 
@@ -215,6 +216,7 @@ class RiskMapGeoJSONView(APIView):
             field_name='location_type',
             allow_all=True,
         )
+        parent_id = validate_uuid_param(request.query_params.get('parent_id'), 'parent_id')
         include_mock = validate_bool_param(
             request.query_params.get('include_mock'), 'include_mock', default=False
         )
@@ -286,6 +288,38 @@ class RiskMapGeoJSONView(APIView):
                 }
             )
 
+        if module == 'gwr_blocks':
+            path = Path('/gis_data/processed/chennai_gwr_blocks_4326.geojson')
+            if path.exists():
+                doc = json.loads(path.read_text(encoding='utf-8'))
+                for f in doc.get('features', []):
+                    props = f.setdefault('properties', {})
+                    props['is_mock'] = False
+                    props['spatial_resolution'] = 'block'
+                    props['dataset_source'] = 'CGWB / TN SW GW Ground Water Resource Blocks'
+                    props['observation_only'] = True
+                    props['risk_score'] = None
+                return Response(
+                    {
+                        'type': 'FeatureCollection',
+                        'crs': settings.JALNETRA_CONFIG['DEFAULT_GEOJSON_CRS'],
+                        'study_city': city,
+                        'module': 'gwr_blocks',
+                        'is_mock': False,
+                        'features': doc.get('features', []),
+                    }
+                )
+            return Response(
+                {
+                    'type': 'FeatureCollection',
+                    'crs': settings.JALNETRA_CONFIG['DEFAULT_GEOJSON_CRS'],
+                    'study_city': city,
+                    'module': 'gwr_blocks',
+                    'is_mock': False,
+                    'features': [],
+                }
+            )
+
         qs = (
             Location.objects.select_related('dataset_source')
             .filter(city__iexact=city)
@@ -295,7 +329,11 @@ class RiskMapGeoJSONView(APIView):
         if not include_mock and has_real:
             qs = qs.filter(is_mock=False)
 
-        if location_type and location_type != 'all':
+        if parent_id:
+            qs = qs.filter(parent_id=parent_id)
+            if not location_type or location_type == 'all':
+                qs = qs.filter(location_type='ward')
+        elif location_type and location_type != 'all':
             qs = qs.filter(location_type=location_type)
         elif has_real:
             if module == 'groundwater':

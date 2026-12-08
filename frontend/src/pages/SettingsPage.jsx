@@ -153,7 +153,7 @@ export default function SettingsPage() {
             <div className="flex items-center justify-between">
               <dt className="text-[#A8BCD6]">Adapter Mode</dt>
               <dd className="font-mono text-[#28D7FF]">
-                {USE_MOCK_FALLBACK ? 'Mock Adapter (is_mock: true)' : 'Live Django API'}
+                {USE_MOCK_FALLBACK ? 'API-First (Explicit Offline Mock Fallback)' : 'Strict Live Django API'}
               </dd>
             </div>
           </dl>

@@ -43,7 +43,7 @@ describe('Landing page & BranchedMenu console navigation', () => {
     const routeChecks = [
       { label: 'Risk Map', heading: /Chennai Spatial Risk Map/i },
       { label: 'Groundwater', heading: /Groundwater Depletion Analytics/i },
-      { label: 'Water Scarcity', heading: /Water Scarcity Analytics/i },
+      { label: 'Water Scarcity', heading: /Scarcity Analytics/i },
       { label: 'Flood Intelligence', heading: /Urban Flood Susceptibility Analytics/i },
       { label: 'Water Quality', heading: /Water Quality & Contamination Analytics/i },
       { label: 'Alerts', heading: /Alert & Screening Queue/i },

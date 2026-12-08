@@ -2,10 +2,15 @@ import apiClient, { requestWithMockFallback } from './apiClient';
 import { mockDataService } from './mockDataService';
 
 export const floodService = {
-  getFactors(locationId) {
+  getFactors(arg = {}) {
+    const opts = typeof arg === 'string' ? { locationId: arg } : arg || {};
+    const params = {};
+    if (opts.locationId) params.location_id = opts.locationId;
+    if (opts.resolution) params.resolution = opts.resolution;
+
     return requestWithMockFallback(
-      () => apiClient.get('/flooding/factors/', { params: { location_id: locationId } }),
-      () => mockDataService.getFloodSusceptibilityData(locationId)
+      () => apiClient.get('/flooding/factors/', { params }),
+      () => mockDataService.getFloodSusceptibilityData(opts.locationId)
     );
   },
   assessSusceptibility(payload) {
@@ -15,4 +20,3 @@ export const floodService = {
     );
   },
 };
-

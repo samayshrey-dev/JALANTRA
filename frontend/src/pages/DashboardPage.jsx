@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, ArrowUpRight, Compass } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Compass, Cpu } from 'lucide-react';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { dashboardService } from '../services/dashboardService';
 import { usePreferences } from '../context/PreferencesContext';
@@ -28,10 +28,10 @@ const MODULE_ROUTES = {
 };
 
 const MODULE_PLAIN_EXPLANATIONS = {
-  groundwater: 'How far underground borewell water sits (deeper meters = more depletion).',
-  scarcity: 'Gap between daily supplied water and city demand in Million Litres per Day.',
-  flooding: 'Structural low-elevation & drainage susceptibility (not live weather forecasts).',
-  contamination: 'Sample indicator flags—never certified safe/unsafe without validated lab proof.',
+  groundwater: 'CGWB borewell depth in metres below ground level (deeper m bgl = lower water table).',
+  scarcity: 'CMWSSB six-reservoir macro outflow versus Chennai city demand benchmark in MLD.',
+  flooding: 'Static GCC SWD drainage density, FABDEM elevation & CFLOWS susceptibility (not live forecasts).',
+  contamination: 'TN SW GW & CPCB station indicator monitoring — never potability certified without lab proof.',
 };
 
 export default function DashboardPage() {
@@ -49,20 +49,25 @@ export default function DashboardPage() {
   if (error) return <ErrorState message={error} onRetry={refetch} />;
 
   const {
+    is_mock: isMock = false,
+    provenance = {},
     summary,
-    groundwater_trend,
-    supply_demand_trend,
-    risk_distribution,
-    recent_alerts,
-    recent_predictions,
+    groundwater_trend = [],
+    supply_demand_trend = [],
+    risk_distribution = [],
+    recent_alerts = [],
+    recent_predictions = [],
   } = data;
+
+  const hasPredictions = recent_predictions.length > 0;
+  const totalPredDistribution = risk_distribution.reduce((acc, r) => acc + (r.count || 0), 0);
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Chennai Urban Water Overview"
-        subtitle="Clear, human-readable intelligence across Groundwater, Supply Scarcity, Flood Risk, and Water Quality."
-        badge="GCC Reference · Mock Mode"
+        subtitle="Verified descriptive analytics across Groundwater, City Reservoir Supply, Static Flood Susceptibility, and Station Water Quality."
+        badge={isMock ? 'GCC Reference · Mock Mode' : 'GCC Reference · Live PostGIS'}
         breadcrumbs={[{ label: 'JALNETRA', to: '/' }, { label: 'Overview' }, { label: 'Dashboard' }]}
         actions={
           <Button variant="secondary" onClick={() => navigate('/map')}>
@@ -87,13 +92,13 @@ export default function DashboardPage() {
                 <span>Greater Chennai Corporation (GCC) Baseline</span>
               </div>
               <p className="text-sm text-[#F4F8FF]">
-                Explore Chennai’s four interconnected water risks below. Click any metric or pin to
-                inspect station vs. zone readings—always with clear units and mock provenance tags.
+                Explore Chennai’s four interconnected water domains below with transparent spatial resolutions
+                ({summary.locations_monitored} monitored entities · {provenance.source || 'PostGIS Registry'}).
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <Button variant="ghost" size="sm" onClick={() => navigate('/reports')}>
-                View Data Ledger
+                View Provenance &amp; Exports
               </Button>
             </div>
           </div>
@@ -101,8 +106,8 @@ export default function DashboardPage() {
       </RevealOnScroll>
 
       {prefs.showProvisionalNotice && (
-        <DomainDisclaimer title="Provisional Risk Scale Notice">
-          {PROVISIONAL_THRESHOLD_NOTICE} Spatial resolutions differ across datasets (station vs. zone) and are displayed explicitly.
+        <DomainDisclaimer title="Methodological & Resolution Integrity Notice">
+          {PROVISIONAL_THRESHOLD_NOTICE} Historical observation summaries display measured statistics without synthetic prediction scores; ML inference activates when Member 1 registers models.
         </DomainDisclaimer>
       )}
 
@@ -123,7 +128,7 @@ export default function DashboardPage() {
             <p className="mt-2 text-3xl font-normal tracking-[-0.03em] text-[#F4F8FF] tabular-nums">
               {summary.locations_monitored}
             </p>
-            <p className="mt-1.5 text-xs text-[#A8BCD6]">Chennai zones &amp; stations on map</p>
+            <p className="mt-1.5 text-xs text-[#A8BCD6]">GCC zones, wards &amp; stations</p>
           </button>
 
           <button
@@ -146,7 +151,7 @@ export default function DashboardPage() {
             className="p-5 text-left transition-colors hover:bg-white/[0.04]"
           >
             <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#7E95B3]">
-              Groundwater Baseline
+              Latest Groundwater Reading
             </span>
             <p className="mt-2 text-3xl font-normal tracking-[-0.03em] text-[#F4F8FF] tabular-nums">
               {summary.module_statuses.groundwater.metric}
@@ -155,8 +160,11 @@ export default function DashboardPage() {
               <RiskBadge
                 level={summary.module_statuses.groundwater.risk_level}
                 score={summary.module_statuses.groundwater.risk_score}
+                observationOnly={summary.module_statuses.groundwater.observation_only}
               />
-              <span className="font-mono text-[10px] text-[#7E95B3]">res: station</span>
+              <span className="font-mono text-[10px] text-[#7E95B3]">
+                res: {summary.module_statuses.groundwater.spatial_resolution}
+              </span>
             </div>
           </button>
 
@@ -166,7 +174,7 @@ export default function DashboardPage() {
             className="p-5 text-left transition-colors hover:bg-white/[0.04]"
           >
             <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#7E95B3]">
-              Supply–Demand Deficit
+              Macro Reservoir Outflow vs. Ref
             </span>
             <p className="mt-2 text-3xl font-normal tracking-[-0.03em] text-[#F4F8FF] tabular-nums">
               {summary.module_statuses.scarcity.metric}
@@ -175,19 +183,22 @@ export default function DashboardPage() {
               <RiskBadge
                 level={summary.module_statuses.scarcity.risk_level}
                 score={summary.module_statuses.scarcity.risk_score}
+                observationOnly={summary.module_statuses.scarcity.observation_only}
               />
-              <span className="font-mono text-[10px] text-[#7E95B3]">res: zone</span>
+              <span className="font-mono text-[10px] text-[#7E95B3]">
+                res: {summary.module_statuses.scarcity.spatial_resolution}
+              </span>
             </div>
           </button>
         </section>
       </RevealOnScroll>
 
-      {/* Geographical Intelligence + Risk Band Distribution */}
+      {/* Geographical Intelligence + Prediction Band Distribution */}
       <RevealOnScroll delay={80}>
         <section className="grid grid-cols-1 gap-5 lg:grid-cols-12">
           <ChartCard
             title="Live Chennai Geographical Intelligence"
-            subtitle="Interactive Satellite & Street map — click any demo pin to inspect coordinates"
+            subtitle="Verified EPSG:4326 spatial boundaries, stations & flood hotspots"
             badge="EPSG:4326"
             className="lg:col-span-7"
             actions={
@@ -227,18 +238,30 @@ export default function DashboardPage() {
           </ChartCard>
 
           <ChartCard
-            title="Provisional Risk Distribution (Mock)"
-            subtitle="Locations grouped into 0.00–1.00 provisional severity tiers"
-            badge="0.00–1.00"
+            title="Registered ML Prediction Distribution"
+            subtitle="Populated solely from persisted Prediction records (0.00–1.00)"
+            badge={totalPredDistribution > 0 ? 'predictions' : 'awaiting ML'}
             className="lg:col-span-5"
           >
-            <TrendChart
-              type="bar"
-              data={risk_distribution}
-              xKey="band"
-              series={[{ dataKey: 'count', name: 'Locations / Samples', color: '#28D7FF' }]}
-              height={300}
-            />
+            {totalPredDistribution > 0 ? (
+              <TrendChart
+                type="bar"
+                data={risk_distribution}
+                xKey="band"
+                series={[{ dataKey: 'count', name: 'Predictions', color: '#28D7FF' }]}
+                height={300}
+              />
+            ) : (
+              <div className="flex h-[300px] flex-col items-center justify-center rounded border border-dashed border-white/10 bg-[#050C1A]/60 px-6 text-center">
+                <Cpu className="h-7 w-7 text-[#28D7FF]" aria-hidden="true" />
+                <p className="mt-3 text-sm font-medium text-[#F4F8FF]">
+                  ML Inference Pending Member 1 Models
+                </p>
+                <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-[#A8BCD6]">
+                  Zero synthetic risk scores are fabricated for verified historical datasets. Run explicit scenario stubs inside any module to preview ML contracts.
+                </p>
+              </div>
+            )}
           </ChartCard>
         </section>
       </RevealOnScroll>
@@ -249,13 +272,15 @@ export default function DashboardPage() {
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-5 py-3.5">
             <div>
               <h2 className="text-sm font-medium text-[#F4F8FF]">
-                Risk Module Statuses (Plain-English Summary)
+                Risk Module Statuses (Observed Resolution &amp; Latest Metric)
               </h2>
               <p className="mt-0.5 text-xs text-[#7E95B3]">
-                Click any water domain to run scenarios and inspect detailed historical charts.
+                Click any water domain to explore verified historical charts and multi-station comparisons.
               </p>
             </div>
-            <span className="font-mono text-[11px] text-[#28D7FF]">Provisional 0.00–1.00</span>
+            <span className="font-mono text-[11px] text-[#28D7FF]">
+              {isMock ? 'is_mock: true' : 'Verified PostGIS'}
+            </span>
           </div>
           <div className="divide-y divide-white/10">
             {Object.entries(summary.module_statuses).map(([key, mod]) => (
@@ -273,7 +298,12 @@ export default function DashboardPage() {
                 </div>
                 <span className="font-mono text-xs text-[#C8D6E8] sm:col-span-2">{mod.metric}</span>
                 <span className="sm:col-span-3">
-                  <RiskBadge level={mod.risk_level} score={mod.risk_score} showScore />
+                  <RiskBadge
+                    level={mod.risk_level}
+                    score={mod.risk_score}
+                    showScore
+                    observationOnly={mod.observation_only}
+                  />
                 </span>
                 <span className="flex items-center justify-between gap-2 font-mono text-[11px] text-[#7E95B3] sm:col-span-2 sm:justify-end">
                   <span>res: {mod.spatial_resolution}</span>
@@ -289,9 +319,9 @@ export default function DashboardPage() {
       <RevealOnScroll delay={120}>
         <section className="grid grid-cols-1 gap-5 lg:grid-cols-2">
           <ChartCard
-            title="Groundwater Depth Trend (Mock)"
-            subtitle="Monthly borewell depth below ground level (lower numbers = closer to surface)"
-            badge="res: station"
+            title={isMock ? 'Groundwater Depth Trend (Mock)' : 'Recent Groundwater Station Readings'}
+            subtitle="Observed borewell depth below ground level (lower numbers = closer to surface)"
+            badge={`res: ${summary.module_statuses.groundwater.spatial_resolution}`}
           >
             <TrendChart
               data={groundwater_trend}
@@ -302,9 +332,9 @@ export default function DashboardPage() {
           </ChartCard>
 
           <ChartCard
-            title="Urban Water Supply vs. Demand (Mock)"
-            subtitle="Monthly comparison in million litres per day (MLD)"
-            badge="res: zone"
+            title={isMock ? 'Urban Water Supply vs. Demand (Mock)' : 'Macro Reservoir Outflow vs. Demand Reference'}
+            subtitle="Citywide comparison in million litres per day (MLD)"
+            badge={`res: ${summary.module_statuses.scarcity.spatial_resolution}`}
           >
             <TrendChart
               type="bar"
@@ -312,20 +342,20 @@ export default function DashboardPage() {
               xKey="period"
               yUnit="MLD"
               series={[
-                { dataKey: 'supply_mld', name: 'Supply (MLD)', color: '#28D7FF' },
-                { dataKey: 'demand_mld', name: 'Demand (MLD)', color: '#1677FF' },
+                { dataKey: 'supply_mld', name: 'Supply / Outflow (MLD)', color: '#28D7FF' },
+                { dataKey: 'demand_mld', name: 'Demand Ref (MLD)', color: '#1677FF' },
               ]}
             />
           </ChartCard>
         </section>
       </RevealOnScroll>
 
-      {/* Recent Alerts + Recent Prediction Activity */}
+      {/* Recent Alerts + Persisted Predictions */}
       <RevealOnScroll delay={140}>
         <section className="grid grid-cols-1 gap-5 lg:grid-cols-5">
           <ChartCard
-            title="Recent Alerts (Mock)"
-            subtitle="Latest threshold and screening flags"
+            title={isMock ? 'Recent Alerts (Mock)' : 'Recent Screening Alerts'}
+            subtitle="Latest active and resolved screening flags"
             className="lg:col-span-2"
             actions={
               <button
@@ -337,17 +367,23 @@ export default function DashboardPage() {
               </button>
             }
           >
-            <div className="space-y-3">
-              {recent_alerts.map((alert) => (
-                <AlertCard key={alert.id} alert={alert} compact />
-              ))}
-            </div>
+            {recent_alerts.length === 0 ? (
+              <p className="py-6 text-center text-xs text-[#7E95B3]">
+                No alerts recorded in current dataset scope.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {recent_alerts.map((alert) => (
+                  <AlertCard key={alert.id} alert={alert} compact />
+                ))}
+              </div>
+            )}
           </ChartCard>
 
           <div className="space-y-3 lg:col-span-3">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-medium text-[#F4F8FF]">
-                Recent Prediction Activity (Mock Stubs)
+                Recent Prediction Activity
               </h2>
               <button
                 type="button"
@@ -358,11 +394,20 @@ export default function DashboardPage() {
               </button>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              {recent_predictions.map((pred) => (
-                <PredictionCard key={pred.id} prediction={pred} />
-              ))}
-            </div>
+            {hasPredictions ? (
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                {recent_predictions.map((pred) => (
+                  <PredictionCard key={pred.id} prediction={pred} />
+                ))}
+              </div>
+            ) : (
+              <div className="ocean-panel flex min-h-[160px] flex-col items-center justify-center rounded border-dashed p-6 text-center text-xs text-[#A8BCD6]">
+                <p className="font-medium text-[#F4F8FF]">No ML Predictions Stored Yet</p>
+                <p className="mt-1 max-w-md text-[#7E95B3]">
+                  Historical reports and CSV/JSON exports are live under Reports. ML forecasts await Member 1’s trained models.
+                </p>
+              </div>
+            )}
           </div>
         </section>
       </RevealOnScroll>

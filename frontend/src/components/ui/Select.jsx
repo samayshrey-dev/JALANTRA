@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import { Check, ChevronDown } from 'lucide-react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Check, ChevronDown, Search } from 'lucide-react';
 
 export default function Select({
   label,
@@ -9,14 +9,27 @@ export default function Select({
   onChange,
   placeholder = 'Select option...',
   disabled = false,
+  searchable = false,
+  searchPlaceholder = 'Filter options...',
   ariaLabel,
   className = '',
 }) {
   const [open, setOpen] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
   const rootRef = useRef(null);
   const listboxId = useId();
 
   const selected = options.find((opt) => opt.value === value) || null;
+
+  const visibleOptions = useMemo(() => {
+    if (!searchable || !searchTerm.trim()) return options;
+    const q = searchTerm.trim().toLowerCase();
+    return options.filter(
+      (opt) =>
+        String(opt.label || '').toLowerCase().includes(q) ||
+        String(opt.meta || '').toLowerCase().includes(q)
+    );
+  }, [options, searchable, searchTerm]);
 
   useEffect(() => {
     const handleOutside = (e) => {
@@ -58,45 +71,65 @@ export default function Select({
           {selected ? selected.label : <span className="text-[#647A96]">{placeholder}</span>}
         </span>
         <ChevronDown
-          className={`h-3.5 w-3.5 shrink-0 text-[#7E96B5] transition-transform duration-150 ${open ? 'rotate-180 text-[#28D7FF]' : ''
-            }`}
+          className={`h-3.5 w-3.5 shrink-0 text-[#7E96B5] transition-transform duration-150 ${
+            open ? 'rotate-180 text-[#28D7FF]' : ''
+          }`}
           aria-hidden="true"
         />
       </button>
 
       {open && (
-        <ul
-          id={listboxId}
-          role="listbox"
-          className="absolute left-0 top-full z-30 mt-1 max-h-60 w-full min-w-[210px] overflow-y-auto rounded-lg border border-white/15 bg-[#081529] p-1 shadow-2xl"
-        >
-          {options.map((opt) => {
-            const isSelected = opt.value === value;
-            return (
-              <li key={opt.value} role="option" aria-selected={isSelected}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onChange?.(opt.value);
-                    setOpen(false);
-                  }}
-                  className={`flex w-full items-center justify-between gap-2 rounded px-2.5 py-2 text-left text-xs transition-colors ${isSelected
-                      ? 'bg-[#1677FF]/20 font-medium text-[#28D7FF]'
-                      : 'text-[#C8D6E8] hover:bg-white/5 hover:text-white'
-                    }`}
-                >
-                  <span className="truncate">{opt.label}</span>
-                  <span className="flex shrink-0 items-center gap-1.5">
-                    {opt.meta && (
-                      <span className="font-mono text-[10px] text-[#7E96B5]">{opt.meta}</span>
-                    )}
-                    {isSelected && <Check className="h-3.5 w-3.5 text-[#28D7FF]" aria-hidden="true" />}
-                  </span>
-                </button>
+        <div className="absolute left-0 top-full z-30 mt-1 w-full min-w-[230px] rounded-lg border border-white/15 bg-[#081529] p-1 shadow-2xl">
+          {searchable && options.length > 6 && (
+            <div className="relative border-b border-white/10 p-1.5">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#7E96B5]" />
+              <input
+                type="search"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder={searchPlaceholder}
+                aria-label={searchPlaceholder}
+                className="w-full rounded border border-white/10 bg-[#050C1A] py-1 pl-7 pr-2 text-xs text-[#F4F8FF] placeholder:text-[#647A96] focus:border-[#28D7FF] focus:outline-none"
+              />
+            </div>
+          )}
+          <ul id={listboxId} role="listbox" className="max-h-60 overflow-y-auto py-0.5">
+            {visibleOptions.length === 0 ? (
+              <li className="px-3 py-2 text-center text-[11px] text-[#7E96B5]">
+                No matching options.
               </li>
-            );
-          })}
-        </ul>
+            ) : (
+              visibleOptions.map((opt) => {
+                const isSelected = opt.value === value;
+                return (
+                  <li key={opt.value} role="option" aria-selected={isSelected}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onChange?.(opt.value);
+                        setOpen(false);
+                        setSearchTerm('');
+                      }}
+                      className={`flex w-full items-center justify-between gap-2 rounded px-2.5 py-2 text-left text-xs transition-colors ${
+                        isSelected
+                          ? 'bg-[#1677FF]/20 font-medium text-[#28D7FF]'
+                          : 'text-[#C8D6E8] hover:bg-white/5 hover:text-white'
+                      }`}
+                    >
+                      <span className="truncate">{opt.label}</span>
+                      <span className="flex shrink-0 items-center gap-1.5">
+                        {opt.meta && (
+                          <span className="font-mono text-[10px] text-[#7E96B5]">{opt.meta}</span>
+                        )}
+                        {isSelected && <Check className="h-3.5 w-3.5 text-[#28D7FF]" aria-hidden="true" />}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })
+            )}
+          </ul>
+        </div>
       )}
     </div>
   );
