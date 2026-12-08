@@ -8,9 +8,9 @@ import { useToast } from '../../context/ToastContext';
 
 const ROUTE_TITLES = {
   '/dashboard': 'Executive Overview',
-  '/map': 'Spatial Risk Map',
+  '/map': 'Live Spatial Map',
   '/groundwater': 'Groundwater Analytics',
-  '/scarcity': 'Water Scarcity Analytics',
+  '/scarcity': 'Water Scarcity',
   '/flooding': 'Flood Susceptibility',
   '/contamination': 'Water Quality',
   '/alerts': 'Alert Center',
@@ -20,13 +20,13 @@ const ROUTE_TITLES = {
 
 const QUICK_ROUTES = [
   { label: 'Dashboard Overview', to: '/dashboard', tag: 'Overview' },
-  { label: 'Spatial Risk Map', to: '/map', tag: 'GIS' },
-  { label: 'Groundwater Depletion', to: '/groundwater', tag: 'm bgl' },
+  { label: 'Live Chennai Map', to: '/map', tag: 'GIS' },
+  { label: 'Groundwater Depth', to: '/groundwater', tag: 'm below ground' },
   { label: 'Water Scarcity', to: '/scarcity', tag: 'MLD' },
-  { label: 'Flood Intelligence', to: '/flooding', tag: 'Susceptibility' },
+  { label: 'Flood Susceptibility', to: '/flooding', tag: 'Terrain risk' },
   { label: 'Water Quality', to: '/contamination', tag: 'Indicators' },
   { label: 'Alert Center', to: '/alerts', tag: 'Operations' },
-  { label: 'Reports & Export', to: '/reports', tag: 'CSV' },
+  { label: 'Reports & Export', to: '/reports', tag: 'CSV / JSON' },
 ];
 
 export default function TopHeader({ onMenuOpen }) {
@@ -71,13 +71,13 @@ export default function TopHeader({ onMenuOpen }) {
   const query = searchQuery.trim().toLowerCase();
   const matchedLocations = query
     ? locations.filter(
-        (l) => l.name.toLowerCase().includes(query) || l.code.toLowerCase().includes(query)
-      )
+      (l) => l.name.toLowerCase().includes(query) || l.code.toLowerCase().includes(query)
+    )
     : locations.slice(0, 4);
   const matchedRoutes = query
     ? QUICK_ROUTES.filter(
-        (r) => r.label.toLowerCase().includes(query) || r.tag.toLowerCase().includes(query)
-      )
+      (r) => r.label.toLowerCase().includes(query) || r.tag.toLowerCase().includes(query)
+    )
     : QUICK_ROUTES.slice(0, 4);
 
   const activeAlerts = alerts.filter((a) => a.status === 'active');
@@ -85,35 +85,34 @@ export default function TopHeader({ onMenuOpen }) {
   return (
     <header
       ref={headerRef}
-      className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-[#E2E8F0] bg-white/95 px-4 backdrop-blur-md sm:px-8"
+      className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-white/10 bg-[#050C1A]/85 px-4 backdrop-blur-xl sm:px-8"
     >
       <div className="flex items-center gap-3">
         <button
           type="button"
           onClick={onMenuOpen}
           aria-label="Open navigation menu"
-          className="rounded border border-[#E2E8F0] bg-white p-1.5 text-[#475569] hover:border-[#CBD5E1] hover:text-[#0B1F3A] lg:hidden"
+          className="rounded border border-white/10 bg-[#0B172C] p-1.5 text-[#A8BCD6] hover:border-white/25 hover:text-white lg:hidden"
         >
           <Menu className="h-4 w-4" />
         </button>
 
-        <h2 className="text-sm font-medium tracking-[-0.02em] text-[#0B1F3A] sm:text-base">
+        <h2 className="text-sm font-medium tracking-[-0.02em] text-[#F4F8FF] sm:text-base">
           {pageTitle}
         </h2>
 
-        <span className="hidden items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1 text-xs text-[#475569] md:inline-flex">
-          <MapPin className="h-3.5 w-3.5 text-[#1677FF]" aria-hidden="true" />
-          <span>
+        <span className="hidden items-center gap-1.5 rounded-full border border-white/10 bg-[#0B172C] px-3 py-1 text-xs text-[#A8BCD6] md:inline-flex">
+          <MapPin className="h-3.5 w-3.5 text-[#28D7FF]" aria-hidden="true" />
+          <span className="text-[#E2ECFA]">
             {studyCity}, {studyRegion}
           </span>
         </span>
       </div>
 
       <div className="flex items-center gap-2.5">
-        {/* Interactive Command Search */}
         <div className="relative hidden sm:block">
           <Search
-            className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#64748B]"
+            className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#7E96B5]"
             aria-hidden="true"
           />
           <input
@@ -129,17 +128,17 @@ export default function TopHeader({ onMenuOpen }) {
               setSearchQuery(e.target.value);
               setSearchOpen(true);
             }}
-            placeholder="Jump to location or module..."
-            className="w-48 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] py-1.5 pl-8 pr-3 text-xs text-[#0B1F3A] placeholder:text-[#94A3B8] transition-all focus:w-64 focus:border-[#1677FF] focus:bg-white focus:outline-none"
+            placeholder="Jump to location or page..."
+            className="w-48 rounded-full border border-white/10 bg-[#0B172C] py-1.5 pl-8 pr-3 text-xs text-[#F4F8FF] placeholder:text-[#6B84A3] transition-all focus:w-64 focus:border-[#28D7FF]/60 focus:outline-none"
           />
 
           {searchOpen && (
-            <div className="absolute right-0 top-full z-40 mt-2 w-80 rounded border border-[#E2E8F0] bg-white p-2 shadow-xl">
-              <p className="px-2 py-1 text-[10px] font-medium uppercase tracking-wider text-[#64748B]">
-                Reference Locations
+            <div className="absolute right-0 top-full z-40 mt-2 w-80 rounded-lg border border-white/15 bg-[#081529] p-2 shadow-2xl">
+              <p className="px-2 py-1 text-[10px] font-medium uppercase tracking-wider text-[#7E96B5]">
+                Chennai Reference Locations
               </p>
               {matchedLocations.length === 0 ? (
-                <p className="px-2 py-1.5 text-xs text-[#94A3B8]">No matching locations.</p>
+                <p className="px-2 py-1.5 text-xs text-[#6B84A3]">No matching locations.</p>
               ) : (
                 <ul className="space-y-0.5">
                   {matchedLocations.map((loc) => (
@@ -154,10 +153,10 @@ export default function TopHeader({ onMenuOpen }) {
                             description: `${loc.name} selected.`,
                           });
                         }}
-                        className="flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-xs text-[#334155] hover:bg-[#F1F5F9] hover:text-[#1677FF]"
+                        className="flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-xs text-[#C8D6E8] hover:bg-white/5 hover:text-[#28D7FF]"
                       >
                         <span className="truncate">{loc.name}</span>
-                        <span className="ml-2 font-mono text-[10px] text-[#64748B]">
+                        <span className="ml-2 font-mono text-[10px] text-[#7E96B5]">
                           {loc.location_type}
                         </span>
                       </button>
@@ -166,8 +165,8 @@ export default function TopHeader({ onMenuOpen }) {
                 </ul>
               )}
 
-              <p className="mt-2 border-t border-[#E2E8F0] px-2 pt-2 pb-1 text-[10px] font-medium uppercase tracking-wider text-[#64748B]">
-                Modules
+              <p className="mt-2 border-t border-white/10 px-2 pt-2 pb-1 text-[10px] font-medium uppercase tracking-wider text-[#7E96B5]">
+                Pages
               </p>
               <ul className="space-y-0.5">
                 {matchedRoutes.map((route) => (
@@ -178,10 +177,10 @@ export default function TopHeader({ onMenuOpen }) {
                         navigate(route.to);
                         setSearchOpen(false);
                       }}
-                      className="flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-xs text-[#334155] hover:bg-[#F1F5F9] hover:text-[#1677FF]"
+                      className="flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-xs text-[#C8D6E8] hover:bg-white/5 hover:text-[#28D7FF]"
                     >
                       <span>{route.label}</span>
-                      <span className="font-mono text-[10px] text-[#64748B]">{route.tag}</span>
+                      <span className="font-mono text-[10px] text-[#7E96B5]">{route.tag}</span>
                     </button>
                   </li>
                 ))}
@@ -190,7 +189,6 @@ export default function TopHeader({ onMenuOpen }) {
           )}
         </div>
 
-        {/* Interactive Notifications Popover */}
         <div className="relative">
           <button
             type="button"
@@ -201,7 +199,7 @@ export default function TopHeader({ onMenuOpen }) {
               setProfileOpen(false);
               setSearchOpen(false);
             }}
-            className="relative rounded-full border border-[#E2E8F0] bg-[#F8FAFC] p-2 text-[#475569] hover:border-[#CBD5E1] hover:text-[#0B1F3A]"
+            className="relative rounded-full border border-white/10 bg-[#0B172C] p-2 text-[#A8BCD6] hover:border-white/25 hover:text-white"
           >
             <Bell className="h-4 w-4" />
             {activeCount > 0 && (
@@ -212,21 +210,21 @@ export default function TopHeader({ onMenuOpen }) {
           </button>
 
           {notifOpen && (
-            <div className="absolute right-0 top-full z-40 mt-2 w-80 rounded border border-[#E2E8F0] bg-white p-3 shadow-xl">
-              <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-2">
-                <span className="text-xs font-medium text-[#0B1F3A]">
+            <div className="absolute right-0 top-full z-40 mt-2 w-80 rounded-lg border border-white/15 bg-[#081529] p-3 shadow-2xl">
+              <div className="flex items-center justify-between border-b border-white/10 pb-2">
+                <span className="text-xs font-medium text-[#F4F8FF]">
                   Active Notifications ({activeCount})
                 </span>
                 <Link
                   to="/alerts"
                   onClick={() => setNotifOpen(false)}
-                  className="text-xs font-medium text-[#1677FF] hover:underline"
+                  className="text-xs font-medium text-[#28D7FF] hover:underline"
                 >
                   Open Queue
                 </Link>
               </div>
               {activeAlerts.length === 0 ? (
-                <p className="py-4 text-center text-xs text-[#64748B]">
+                <p className="py-4 text-center text-xs text-[#7E96B5]">
                   No active alerts remaining.
                 </p>
               ) : (
@@ -234,11 +232,11 @@ export default function TopHeader({ onMenuOpen }) {
                   {activeAlerts.slice(0, 3).map((alert) => (
                     <li
                       key={alert.id}
-                      className="rounded border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 text-xs"
+                      className="rounded border border-white/10 bg-[#050C1A] p-2.5 text-xs"
                     >
-                      <p className="font-medium text-[#0B1F3A]">{alert.title}</p>
+                      <p className="font-medium text-[#F4F8FF]">{alert.title}</p>
                       <div className="mt-1.5 flex items-center justify-between">
-                        <span className="font-mono text-[10px] uppercase text-[#64748B]">
+                        <span className="font-mono text-[10px] uppercase text-[#7E96B5]">
                           {alert.module} · {alert.severity}
                         </span>
                         <button
@@ -251,7 +249,7 @@ export default function TopHeader({ onMenuOpen }) {
                               tone: 'success',
                             });
                           }}
-                          className="text-xs font-medium text-[#1677FF] hover:underline"
+                          className="text-xs font-medium text-[#28D7FF] hover:underline"
                         >
                           Acknowledge
                         </button>
@@ -264,7 +262,6 @@ export default function TopHeader({ onMenuOpen }) {
           )}
         </div>
 
-        {/* Interactive User Profile Dropdown */}
         <div className="relative">
           <button
             type="button"
@@ -275,26 +272,26 @@ export default function TopHeader({ onMenuOpen }) {
               setNotifOpen(false);
               setSearchOpen(false);
             }}
-            className="flex items-center gap-2 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5 hover:border-[#CBD5E1]"
+            className="flex items-center gap-2 rounded-full border border-white/10 bg-[#0B172C] px-3 py-1.5 hover:border-white/25"
           >
-            <User className="h-3.5 w-3.5 text-[#1677FF]" aria-hidden="true" />
+            <User className="h-3.5 w-3.5 text-[#28D7FF]" aria-hidden="true" />
             <div className="hidden text-left leading-tight md:block">
-              <span className="block text-xs font-medium text-[#0B1F3A]">{prefs.displayName}</span>
+              <span className="block text-xs font-medium text-[#F4F8FF]">{prefs.displayName}</span>
             </div>
-            <ChevronDown className="hidden h-3 w-3 text-[#64748B] md:block" aria-hidden="true" />
+            <ChevronDown className="hidden h-3 w-3 text-[#7E96B5] md:block" aria-hidden="true" />
           </button>
 
           {profileOpen && (
-            <div className="absolute right-0 top-full z-40 mt-2 w-60 rounded border border-[#E2E8F0] bg-white p-2 shadow-xl">
-              <div className="border-b border-[#E2E8F0] px-2.5 py-2">
-                <p className="text-xs font-medium text-[#0B1F3A]">{prefs.displayName}</p>
-                <p className="text-[11px] text-[#64748B]">{prefs.roleLabel}</p>
+            <div className="absolute right-0 top-full z-40 mt-2 w-60 rounded-lg border border-white/15 bg-[#081529] p-2 shadow-2xl">
+              <div className="border-b border-white/10 px-2.5 py-2">
+                <p className="text-xs font-medium text-[#F4F8FF]">{prefs.displayName}</p>
+                <p className="text-[11px] text-[#7E96B5]">{prefs.roleLabel}</p>
               </div>
               <div className="mt-1 space-y-0.5 text-xs">
                 <Link
                   to="/settings"
                   onClick={() => setProfileOpen(false)}
-                  className="flex items-center gap-2 rounded px-2.5 py-1.5 text-[#334155] hover:bg-[#F1F5F9] hover:text-[#1677FF]"
+                  className="flex items-center gap-2 rounded px-2.5 py-1.5 text-[#C8D6E8] hover:bg-white/5 hover:text-[#28D7FF]"
                 >
                   <Settings className="h-3.5 w-3.5" aria-hidden="true" />
                   Preferences &amp; Config
@@ -302,7 +299,7 @@ export default function TopHeader({ onMenuOpen }) {
                 <Link
                   to="/"
                   onClick={() => setProfileOpen(false)}
-                  className="flex items-center gap-2 rounded px-2.5 py-1.5 text-[#334155] hover:bg-[#F1F5F9] hover:text-[#1677FF]"
+                  className="flex items-center gap-2 rounded px-2.5 py-1.5 text-[#C8D6E8] hover:bg-white/5 hover:text-[#28D7FF]"
                 >
                   <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                   Public Mission Page

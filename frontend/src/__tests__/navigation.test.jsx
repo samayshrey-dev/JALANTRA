@@ -14,7 +14,11 @@ vi.mock('recharts', async () => {
 vi.mock('react-leaflet', () => ({
   MapContainer: ({ children }) => <div data-testid="leaflet-map">{children}</div>,
   TileLayer: () => <div data-testid="leaflet-tiles" />,
+  CircleMarker: ({ children }) => <div>{children}</div>,
+  Popup: ({ children }) => <div>{children}</div>,
+  Tooltip: ({ children }) => <div>{children}</div>,
   useMap: () => ({ zoomIn: vi.fn(), zoomOut: vi.fn(), setView: vi.fn(), invalidateSize: vi.fn() }),
+  useMapEvents: () => null,
 }));
 
 describe('Landing page & BranchedMenu console navigation', () => {

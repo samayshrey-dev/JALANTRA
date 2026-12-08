@@ -17,6 +17,8 @@ import ErrorState from '../components/common/ErrorState';
 import Input from '../components/ui/Input';
 import Button from '../components/ui/Button';
 import DataTable from '../components/ui/DataTable';
+import RevealOnScroll from '../components/effects/RevealOnScroll';
+import scarcityFloodImg from '../assets/images/module-scarcity-flood.jpg';
 
 export default function ScarcityPage() {
   const { selectedLocationId, selectedLocation } = useFilters();
@@ -71,7 +73,7 @@ export default function ScarcityPage() {
       key: 'gap_mld',
       label: 'Deficit Gap (MLD)',
       sortable: true,
-      render: (r) => <span className="font-mono text-amber-700">{r.gap_mld}</span>,
+      render: (r) => <span className="font-mono text-amber-300">{r.gap_mld}</span>,
     },
     {
       key: 'risk_score',
@@ -94,6 +96,26 @@ export default function ScarcityPage() {
         ]}
         actions={<LocationSelector filterModule="scarcity" />}
       />
+
+      <RevealOnScroll>
+        <section className="ocean-panel relative overflow-hidden rounded">
+          <img
+            src={scarcityFloodImg}
+            alt="Chennai municipal reservoir and water supply balance infrastructure"
+            className="absolute inset-0 h-full w-full object-cover opacity-20"
+          />
+          <div className="relative z-10 bg-gradient-to-r from-[#050C1A]/95 via-[#081529]/85 to-[#0B172C]/70 p-4 sm:px-5">
+            <p className="text-[11px] font-medium uppercase tracking-wider text-[#28D7FF]">
+              Plain-English Guide · What does MLD mean?
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-[#C8D6E8]">
+              <strong className="text-[#F4F8FF]">Million Litres per Day (MLD)</strong> shows how much
+              treated water enters city pipes compared with what homes and businesses need daily.
+              When demand passes supply, the gap triggers tanker demand and scarcity stress.
+            </p>
+          </div>
+        </section>
+      </RevealOnScroll>
 
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <KpiCard
@@ -129,8 +151,8 @@ export default function ScarcityPage() {
             xKey="period"
             yUnit="MLD"
             series={[
-              { dataKey: 'supply_mld', name: 'Supply (MLD)', color: '#0EA5E9' },
-              { dataKey: 'demand_mld', name: 'Demand (MLD)', color: '#0B1F3A' },
+              { dataKey: 'supply_mld', name: 'Supply (MLD)', color: '#28D7FF' },
+              { dataKey: 'demand_mld', name: 'Demand (MLD)', color: '#1677FF' },
             ]}
           />
         </ChartCard>
@@ -160,13 +182,13 @@ export default function ScarcityPage() {
       <section className="grid grid-cols-1 gap-5 lg:grid-cols-5">
         <form
           onSubmit={handleAssess}
-          className="space-y-4 rounded border border-[#E2E8F0] bg-white p-5 lg:col-span-2"
+          className="ocean-panel space-y-4 rounded p-5 lg:col-span-2"
         >
           <div>
-            <h2 className="text-sm font-medium text-[#0B1F3A]">
+            <h2 className="text-sm font-medium text-[#F4F8FF]">
               Scarcity Assessment Input
             </h2>
-            <p className="mt-0.5 text-xs text-[#64748B]">
+            <p className="mt-0.5 text-xs text-[#A8BCD6]">
               Estimate shortage gap for the selected Chennai zone.
             </p>
           </div>
@@ -220,7 +242,7 @@ export default function ScarcityPage() {
               title={`Scarcity Output — ${selectedLocation?.name || 'Zone'}`}
             />
           ) : (
-            <div className="flex h-full min-h-[175px] items-center justify-center rounded border border-dashed border-[#CBD5E1] bg-white p-6 text-center text-xs text-[#64748B]">
+            <div className="ocean-panel flex h-full min-h-[175px] items-center justify-center rounded border-dashed p-6 text-center text-xs text-[#A8BCD6]">
               Run an assessment to inspect projected shortage gap and provisional scarcity band.
             </div>
           )}

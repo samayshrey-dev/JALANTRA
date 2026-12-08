@@ -52,10 +52,10 @@ export default function SettingsPage() {
 
       {/* Account & Display + Notification Preferences */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <section className="space-y-4 rounded border border-[#E2E8F0] bg-white p-5">
-          <div className="flex items-center gap-2 border-b border-[#F1F5F9] pb-2.5">
-            <User className="h-4 w-4 text-[#1677FF]" aria-hidden="true" />
-            <h2 className="text-sm font-medium text-[#0B1F3A]">
+        <section className="ocean-panel space-y-4 rounded p-5">
+          <div className="flex items-center gap-2 border-b border-white/10 pb-2.5">
+            <User className="h-4 w-4 text-[#28D7FF]" aria-hidden="true" />
+            <h2 className="text-sm font-medium text-[#F4F8FF]">
               Analyst Profile &amp; Display
             </h2>
           </div>
@@ -81,10 +81,10 @@ export default function SettingsPage() {
           </div>
 
           <div className="space-y-2.5 pt-1 text-xs">
-            <label className="flex cursor-pointer items-center justify-between rounded border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5">
+            <label className="flex cursor-pointer items-center justify-between rounded border border-white/10 bg-[#050C1A] px-3.5 py-2.5">
               <span>
-                <span className="block font-medium text-[#0B1F3A]">Reduce Interface Motion</span>
-                <span className="text-[11px] text-[#64748B]">
+                <span className="block font-medium text-[#F4F8FF]">Reduce Interface Motion</span>
+                <span className="text-[11px] text-[#7E95B3]">
                   Minimizes transitions and animated effects across pages
                 </span>
               </span>
@@ -92,14 +92,14 @@ export default function SettingsPage() {
                 type="checkbox"
                 checked={prefs.reducedMotion}
                 onChange={() => handleToggle('reducedMotion', 'Reduced motion')}
-                className="h-4 w-4 accent-[#1677FF]"
+                className="h-4 w-4 accent-[#28D7FF]"
               />
             </label>
 
-            <label className="flex cursor-pointer items-center justify-between rounded border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5">
+            <label className="flex cursor-pointer items-center justify-between rounded border border-white/10 bg-[#050C1A] px-3.5 py-2.5">
               <span>
-                <span className="block font-medium text-[#0B1F3A]">Show Provisional Scale Banner</span>
-                <span className="text-[11px] text-[#64748B]">
+                <span className="block font-medium text-[#F4F8FF]">Show Provisional Scale Banner</span>
+                <span className="text-[11px] text-[#7E95B3]">
                   Displays threshold calibration notice on Overview Dashboard
                 </span>
               </span>
@@ -107,16 +107,16 @@ export default function SettingsPage() {
                 type="checkbox"
                 checked={prefs.showProvisionalNotice}
                 onChange={() => handleToggle('showProvisionalNotice', 'Provisional notice')}
-                className="h-4 w-4 accent-[#1677FF]"
+                className="h-4 w-4 accent-[#28D7FF]"
               />
             </label>
           </div>
         </section>
 
-        <section className="space-y-4 rounded border border-[#E2E8F0] bg-white p-5">
-          <div className="flex items-center gap-2 border-b border-[#F1F5F9] pb-2.5">
-            <Bell className="h-4 w-4 text-[#1677FF]" aria-hidden="true" />
-            <h2 className="text-sm font-medium text-[#0B1F3A]">
+        <section className="ocean-panel space-y-4 rounded p-5">
+          <div className="flex items-center gap-2 border-b border-white/10 pb-2.5">
+            <Bell className="h-4 w-4 text-[#28D7FF]" aria-hidden="true" />
+            <h2 className="text-sm font-medium text-[#F4F8FF]">
               Notification &amp; Adapter Settings
             </h2>
           </div>
@@ -136,23 +136,23 @@ export default function SettingsPage() {
           />
 
           <dl className="space-y-2.5 pt-1 text-xs">
-            <div className="flex items-center justify-between border-b border-[#F1F5F9] pb-2">
-              <dt className="flex items-center gap-1.5 text-[#64748B]">
-                <Globe2 className="h-3.5 w-3.5 text-[#1677FF]" aria-hidden="true" />
+            <div className="flex items-center justify-between border-b border-white/10 pb-2">
+              <dt className="flex items-center gap-1.5 text-[#A8BCD6]">
+                <Globe2 className="h-3.5 w-3.5 text-[#28D7FF]" aria-hidden="true" />
                 Default Study Area
               </dt>
-              <dd className="font-mono text-[#0B1F3A]">{studyCity}, Tamil Nadu (GCC)</dd>
+              <dd className="font-mono text-[#F4F8FF]">{studyCity}, Tamil Nadu (GCC)</dd>
             </div>
-            <div className="flex items-center justify-between border-b border-[#F1F5F9] pb-2">
-              <dt className="flex items-center gap-1.5 text-[#64748B]">
-                <Cpu className="h-3.5 w-3.5 text-[#1677FF]" aria-hidden="true" />
+            <div className="flex items-center justify-between border-b border-white/10 pb-2">
+              <dt className="flex items-center gap-1.5 text-[#A8BCD6]">
+                <Cpu className="h-3.5 w-3.5 text-[#28D7FF]" aria-hidden="true" />
                 API Endpoint
               </dt>
-              <dd className="font-mono text-[#0B1F3A]">{apiUrl}</dd>
+              <dd className="font-mono text-[#F4F8FF]">{apiUrl}</dd>
             </div>
             <div className="flex items-center justify-between">
-              <dt className="text-[#64748B]">Adapter Mode</dt>
-              <dd className="font-mono text-[#1677FF]">
+              <dt className="text-[#A8BCD6]">Adapter Mode</dt>
+              <dd className="font-mono text-[#28D7FF]">
                 {USE_MOCK_FALLBACK ? 'Mock Adapter (is_mock: true)' : 'Live Django API'}
               </dd>
             </div>
@@ -161,21 +161,21 @@ export default function SettingsPage() {
       </div>
 
       {/* Provisional Risk Bands */}
-      <section className="rounded border border-[#E2E8F0] bg-white p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F1F5F9] pb-2.5">
+      <section className="ocean-panel rounded p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
           <div className="flex items-center gap-2">
-            <Sliders className="h-4 w-4 text-[#1677FF]" aria-hidden="true" />
-            <h2 className="text-sm font-medium text-[#0B1F3A]">
+            <Sliders className="h-4 w-4 text-[#28D7FF]" aria-hidden="true" />
+            <h2 className="text-sm font-medium text-[#F4F8FF]">
               Provisional Risk Classification Bands (0.00–1.00)
             </h2>
           </div>
-          <span className="inline-flex items-center gap-1 rounded bg-[#EFF6FF] px-2.5 py-0.5 font-mono text-[10px] text-[#1677FF]">
+          <span className="inline-flex items-center gap-1 rounded border border-[#28D7FF]/30 bg-[#1677FF]/20 px-2.5 py-0.5 font-mono text-[10px] text-[#28D7FF]">
             <ShieldCheck className="h-3 w-3" aria-hidden="true" />
             Configurable · Uncalibrated UI Grouping
           </span>
         </div>
 
-        <p className="mt-2.5 text-xs text-[#64748B]">{PROVISIONAL_THRESHOLD_NOTICE}</p>
+        <p className="mt-2.5 text-xs text-[#A8BCD6]">{PROVISIONAL_THRESHOLD_NOTICE}</p>
 
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {PROVISIONAL_RISK_BANDS.map((band) => {
@@ -183,17 +183,17 @@ export default function SettingsPage() {
             return (
               <div
                 key={band.key}
-                className="rounded border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 text-xs"
+                className="rounded border border-white/10 bg-[#050C1A] p-3.5 text-xs"
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-medium text-[#0B1F3A]">{band.label}</span>
+                  <span className="font-medium text-[#F4F8FF]">{band.label}</span>
                   <span
                     className="h-2.5 w-2.5 rounded-sm"
                     style={{ backgroundColor: style.hex }}
                     aria-hidden="true"
                   />
                 </div>
-                <p className="mt-1.5 font-mono text-sm text-[#1677FF] tabular-nums">
+                <p className="mt-1.5 font-mono text-sm text-[#28D7FF] tabular-nums">
                   {band.min.toFixed(2)} – {band.max.toFixed(2)}
                 </p>
               </div>

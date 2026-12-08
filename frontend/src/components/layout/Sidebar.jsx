@@ -87,10 +87,10 @@ export default function Sidebar({ isOpen, onClose }) {
       )}
       <aside
         aria-label="Primary navigation"
-        className={`fixed inset-y-0 left-0 z-40 flex w-[264px] flex-col border-r border-[#183052] bg-[#050B16] transition-transform duration-200 lg:static lg:translate-x-0 ${isOpen ? 'translate-x-0' : '-translate-x-full'
+        className={`fixed inset-y-0 left-0 z-40 flex w-[264px] flex-col border-r border-white/10 bg-[#050C1A] transition-transform duration-200 lg:static lg:translate-x-0 ${isOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
       >
-        <div className="flex h-14 items-center justify-between border-b border-[#172B47] px-4">
+        <div className="flex h-14 items-center justify-between border-b border-white/10 px-4">
           <Link to="/" onClick={onClose} className="flex items-center gap-2.5">
             <img src={logoUrl} alt="JALNETRA logo" className="h-7 w-7" />
             <div>
@@ -134,10 +134,10 @@ export default function Sidebar({ isOpen, onClose }) {
           />
         </div>
 
-        <div className="border-t border-[#183052] p-3 text-[11px] text-[#91A4BC]">
-          <div className="rounded border border-[#183052] bg-[#091426] p-2.5">
+        <div className="border-t border-white/10 p-3 text-[11px] text-[#7E95B3]">
+          <div className="rounded border border-white/10 bg-[#0B172C] p-2.5">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-[10px] uppercase tracking-wider text-[#91A4BC]">
+              <span className="font-mono text-[10px] uppercase tracking-wider text-[#7E95B3]">
                 Study Area
               </span>
               <Link
@@ -147,8 +147,8 @@ export default function Sidebar({ isOpen, onClose }) {
                 Landing ↗
               </Link>
             </div>
-            <p className="mt-1 font-medium text-[#F5F8FF]">Chennai, Tamil Nadu</p>
-            <p className="text-[10px] text-[#91A4BC]">GCC Reference · EPSG:4326</p>
+            <p className="mt-1 font-medium text-[#F4F8FF]">Chennai, Tamil Nadu</p>
+            <p className="text-[10px] text-[#7E95B3]">GCC Reference · EPSG:4326</p>
           </div>
         </div>
       </aside>

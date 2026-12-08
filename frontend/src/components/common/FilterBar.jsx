@@ -8,7 +8,7 @@ export default function FilterBar({
   children,
 }) {
   return (
-    <div className="tech-panel flex flex-wrap items-end justify-between gap-3 rounded p-3.5">
+    <div className="ocean-panel flex flex-wrap items-end justify-between gap-3 rounded-lg p-3.5">
       {onSearchChange && (
         <div className="min-w-[220px] flex-1">
           <Input

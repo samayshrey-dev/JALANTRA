@@ -41,35 +41,35 @@ export function ToastProvider({ children }) {
               : Info;
           const borderTone =
             t.tone === 'success'
-              ? 'border-emerald-200'
+              ? 'border-emerald-400/35'
               : t.tone === 'warning'
-              ? 'border-amber-200'
-              : 'border-[#CBD5E1]';
+              ? 'border-amber-400/35'
+              : 'border-[#28D7FF]/35';
           const iconTone =
             t.tone === 'success'
-              ? 'text-emerald-600'
+              ? 'text-emerald-400'
               : t.tone === 'warning'
-              ? 'text-amber-600'
-              : 'text-[#1677FF]';
+              ? 'text-amber-400'
+              : 'text-[#28D7FF]';
 
           return (
             <div
               key={t.id}
               role="status"
-              className={`pointer-events-auto flex items-start gap-2.5 rounded border ${borderTone} bg-white p-3 shadow-xl`}
+              className={`pointer-events-auto flex items-start gap-2.5 rounded-lg border ${borderTone} bg-[#081529]/95 p-3 shadow-2xl backdrop-blur-md`}
             >
               <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${iconTone}`} aria-hidden="true" />
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-medium text-[#0B1F3A]">{t.title}</p>
+                <p className="text-xs font-medium text-[#F4F8FF]">{t.title}</p>
                 {t.description && (
-                  <p className="mt-0.5 text-[11px] text-[#64748B]">{t.description}</p>
+                  <p className="mt-0.5 text-[11px] text-[#A8BCD6]">{t.description}</p>
                 )}
               </div>
               <button
                 type="button"
                 onClick={() => dismissToast(t.id)}
                 aria-label="Dismiss notification"
-                className="rounded p-0.5 text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0B1F3A]"
+                className="rounded p-0.5 text-[#7E96B5] hover:bg-white/5 hover:text-white"
               >
                 <X className="h-3.5 w-3.5" />
               </button>

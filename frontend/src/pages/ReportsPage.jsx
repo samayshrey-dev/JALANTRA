@@ -125,7 +125,7 @@ export default function ReportsPage() {
       label: 'Module',
       sortable: true,
       render: (r) => (
-        <span className="inline-flex items-center gap-1.5 font-mono uppercase text-[#1677FF]">
+        <span className="inline-flex items-center gap-1.5 font-mono uppercase text-[#28D7FF]">
           <FileBarChart2 className="h-3.5 w-3.5" aria-hidden="true" />
           {r.module}
         </span>
@@ -147,7 +147,7 @@ export default function ReportsPage() {
       label: 'Predicted Output',
       sortable: true,
       render: (r) => (
-        <span className="font-mono font-medium text-[#0B1F3A]">
+        <span className="font-mono font-medium text-[#F4F8FF]">
           {formatUnitValue(r.predicted_value, r.unit)}
         </span>
       ),
@@ -167,7 +167,7 @@ export default function ReportsPage() {
       key: 'created_at',
       label: 'Generated',
       sortable: true,
-      render: (r) => <span className="text-[#64748B]">{formatDateTime(r.created_at)}</span>,
+      render: (r) => <span className="text-[#A8BCD6]">{formatDateTime(r.created_at)}</span>,
     },
   ];
 
@@ -265,21 +265,21 @@ export default function ReportsPage() {
           badge="audit"
         >
           <dl className="grid grid-cols-1 gap-4 text-xs sm:grid-cols-2">
-            <div className="rounded border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
-              <dt className="font-mono text-[10px] uppercase text-[#64748B]">Source</dt>
-              <dd className="mt-1 font-medium text-[#0B1F3A]">{data.provenance.source}</dd>
+            <div className="rounded border border-white/10 bg-[#050C1A] p-3.5">
+              <dt className="font-mono text-[10px] uppercase text-[#7E95B3]">Source</dt>
+              <dd className="mt-1 font-medium text-[#F4F8FF]">{data.provenance.source}</dd>
             </div>
-            <div className="rounded border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
-              <dt className="font-mono text-[10px] uppercase text-[#64748B]">Date</dt>
-              <dd className="mt-1 font-mono text-[#0B1F3A]">{data.provenance.date}</dd>
+            <div className="rounded border border-white/10 bg-[#050C1A] p-3.5">
+              <dt className="font-mono text-[10px] uppercase text-[#7E95B3]">Date</dt>
+              <dd className="mt-1 font-mono text-[#F4F8FF]">{data.provenance.date}</dd>
             </div>
-            <div className="rounded border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
-              <dt className="font-mono text-[10px] uppercase text-[#64748B]">Licence</dt>
-              <dd className="mt-1 text-[#0B1F3A]">{data.provenance.licence}</dd>
+            <div className="rounded border border-white/10 bg-[#050C1A] p-3.5">
+              <dt className="font-mono text-[10px] uppercase text-[#7E95B3]">Licence</dt>
+              <dd className="mt-1 text-[#F4F8FF]">{data.provenance.licence}</dd>
             </div>
-            <div className="rounded border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
-              <dt className="font-mono text-[10px] uppercase text-[#64748B]">Mock Tag Status</dt>
-              <dd className="mt-1 font-mono text-[#1677FF]">is_mock: true (Phase 2)</dd>
+            <div className="rounded border border-white/10 bg-[#050C1A] p-3.5">
+              <dt className="font-mono text-[10px] uppercase text-[#7E95B3]">Mock Tag Status</dt>
+              <dd className="mt-1 font-mono text-[#28D7FF]">is_mock: true (Phase 2)</dd>
             </div>
           </dl>
         </ChartCard>

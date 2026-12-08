@@ -13,6 +13,8 @@ import LoadingSkeleton from '../components/common/LoadingSkeleton';
 import ErrorState from '../components/common/ErrorState';
 import DataTable from '../components/ui/DataTable';
 import Tooltip from '../components/ui/Tooltip';
+import RevealOnScroll from '../components/effects/RevealOnScroll';
+import waterQualityImg from '../assets/images/module-water-quality.jpg';
 import { formatDateTime } from '../utils/formatters';
 
 export default function ContaminationPage() {
@@ -34,7 +36,7 @@ export default function ContaminationPage() {
       key: 'sampled_at',
       label: 'Sampled At',
       sortable: true,
-      render: (s) => <span className="text-[#64748B]">{formatDateTime(s.sampled_at)}</span>,
+      render: (s) => <span className="text-[#A8BCD6]">{formatDateTime(s.sampled_at)}</span>,
     },
     { key: 'ph', label: 'pH', sortable: true, render: (s) => <span className="font-mono">{s.ph}</span> },
     {
@@ -68,8 +70,8 @@ export default function ContaminationPage() {
         <span
           className={`rounded border px-1.5 py-0.5 font-mono text-[10px] ${
             s.lab_verified
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-              : 'border-amber-200 bg-amber-50 text-amber-800'
+              ? 'border-emerald-400/30 bg-emerald-500/15 text-emerald-300'
+              : 'border-amber-400/30 bg-amber-500/15 text-amber-300'
           }`}
         >
           {s.lab_verified ? 'Lab Verified' : 'Unverified Mock'}
@@ -101,6 +103,27 @@ export default function ContaminationPage() {
       <DomainDisclaimer title="Evidence Integrity Guardrail" tone="warning">
         {data.evidence_notice}
       </DomainDisclaimer>
+
+      <RevealOnScroll>
+        <section className="ocean-panel relative overflow-hidden rounded">
+          <img
+            src={waterQualityImg}
+            alt="Water quality clarity screening and physicochemical parameter testing"
+            className="absolute inset-0 h-full w-full object-cover opacity-20"
+          />
+          <div className="relative z-10 bg-gradient-to-r from-[#050C1A]/95 via-[#081529]/85 to-[#0B172C]/70 p-4 sm:px-5">
+            <p className="text-[11px] font-medium uppercase tracking-wider text-[#28D7FF]">
+              Plain-English Guide · Reading Water Quality Indicators
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-[#C8D6E8]">
+              <strong className="text-[#F4F8FF]">TDS</strong> measures dissolved minerals/salts;{' '}
+              <strong className="text-[#F4F8FF]">Turbidity (NTU)</strong> measures cloudiness;{' '}
+              <strong className="text-[#F4F8FF]">pH</strong> checks acidity (ideal ~6.5–8.5). Only
+              certified laboratory tests (`lab_verified`) can confirm potability.
+            </p>
+          </div>
+        </section>
+      </RevealOnScroll>
 
       {/* Latest Parameter Indicators */}
       <section className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
@@ -163,7 +186,7 @@ export default function ContaminationPage() {
             data={data.trends}
             xKey="month"
             series={[
-              { dataKey: 'ph', name: 'pH', color: '#0B1F3A' },
+              { dataKey: 'ph', name: 'pH', color: '#28D7FF' },
               { dataKey: 'turbidity_ntu', name: 'Turbidity (NTU)', color: '#F97316' },
               { dataKey: 'dissolved_oxygen_mg_l', name: 'DO (mg/L)', color: '#10B981' },
             ]}
@@ -180,7 +203,7 @@ export default function ContaminationPage() {
             <button
               type="button"
               aria-label="Evidence verification info"
-              className="text-[#64748B] hover:text-[#1677FF]"
+              className="text-[#7E95B3] hover:text-[#28D7FF]"
             >
               <Info className="h-4 w-4" />
             </button>

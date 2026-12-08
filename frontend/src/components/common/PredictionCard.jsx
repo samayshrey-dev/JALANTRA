@@ -6,13 +6,13 @@ export default function PredictionCard({ prediction, title }) {
   if (!prediction) return null;
 
   return (
-    <div className="rounded border border-[#E2E8F0] bg-white p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F1F5F9] pb-3">
+    <div className="ocean-panel rounded-lg p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
         <div>
-          <span className="font-mono text-[10px] uppercase tracking-wider text-[#1677FF]">
+          <span className="font-mono text-[10px] uppercase tracking-wider text-[#28D7FF]">
             {prediction.module} output
           </span>
-          <h3 className="text-sm font-medium text-[#0B1F3A]">
+          <h3 className="text-sm font-medium text-[#F4F8FF]">
             {title || prediction.location_name || 'Model Inference Result'}
           </h3>
         </div>
@@ -21,34 +21,34 @@ export default function PredictionCard({ prediction, title }) {
 
       <dl className="mt-3 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
         <div>
-          <dt className="text-[#64748B]">Predicted Output</dt>
-          <dd className="mt-0.5 font-mono text-sm font-medium text-[#0B1F3A] tabular-nums">
+          <dt className="text-[#7E96B5]">Predicted Output</dt>
+          <dd className="mt-0.5 font-mono text-sm font-medium text-[#F4F8FF] tabular-nums">
             {formatUnitValue(prediction.predicted_value, prediction.unit)}
           </dd>
         </div>
         <div>
-          <dt className="text-[#64748B]">Confidence</dt>
-          <dd className="mt-0.5 text-[#334155]">{formatConfidence(prediction.confidence_score)}</dd>
+          <dt className="text-[#7E96B5]">Confidence</dt>
+          <dd className="mt-0.5 text-[#D4E2F4]">{formatConfidence(prediction.confidence_score)}</dd>
         </div>
         <div>
-          <dt className="text-[#64748B]">Analysis Resolution</dt>
-          <dd className="mt-0.5 font-mono text-[#334155]">{prediction.analysis_resolution}</dd>
+          <dt className="text-[#7E96B5]">Analysis Resolution</dt>
+          <dd className="mt-0.5 font-mono text-[#D4E2F4]">{prediction.analysis_resolution}</dd>
         </div>
         <div>
-          <dt className="text-[#64748B]">Model Version</dt>
-          <dd className="mt-0.5 font-mono text-[#1677FF]">{prediction.model_version}</dd>
+          <dt className="text-[#7E96B5]">Model Version</dt>
+          <dd className="mt-0.5 font-mono text-[#28D7FF]">{prediction.model_version}</dd>
         </div>
       </dl>
 
       {prediction.warnings?.length > 0 && (
-        <ul className="mt-3 space-y-1 border-t border-[#F1F5F9] pt-2.5 text-[11px] text-amber-700">
+        <ul className="mt-3 space-y-1 border-t border-white/10 pt-2.5 text-[11px] text-amber-300">
           {prediction.warnings.map((w, idx) => (
             <li key={idx}>• {w}</li>
           ))}
         </ul>
       )}
 
-      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#64748B]">
+      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#7E96B5]">
         <span>{PROVISIONAL_THRESHOLD_NOTICE}</span>
         <span>{formatDateTime(prediction.created_at)}</span>
       </div>

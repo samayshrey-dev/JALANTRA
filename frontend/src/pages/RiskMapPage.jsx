@@ -14,6 +14,7 @@ import Input from '../components/ui/Input';
 import Select from '../components/ui/Select';
 import Button from '../components/ui/Button';
 import Tooltip from '../components/ui/Tooltip';
+import RevealOnScroll from '../components/effects/RevealOnScroll';
 import { PROVISIONAL_RISK_BANDS, PROVISIONAL_THRESHOLD_NOTICE, RISK_STYLES } from '../utils/riskHelpers';
 
 const MODULE_OPTIONS = [
@@ -52,58 +53,60 @@ export default function RiskMapPage() {
     <div className="space-y-6">
       <PageHeader
         title="Chennai Spatial Risk Map"
-        subtitle="Interactive React Leaflet base map with layer switching, viewport controls, and location inspection."
-        badge="EPSG:4326 · Base Map"
+        subtitle="Live interactive satellite & street map with Chennai demo stations, cursor coordinates, and layer switching."
+        badge="EPSG:4326 · Live Map"
         breadcrumbs={[{ label: 'JALNETRA', to: '/' }, { label: 'Intelligence' }, { label: 'Risk Map' }]}
       />
 
       {/* Layer Selector + Type Filter + Search */}
-      <div className="flex flex-col gap-3 rounded border border-[#E2E8F0] bg-white p-4 xl:flex-row xl:items-center xl:justify-between">
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Risk map layer selector">
-          <span className="flex items-center gap-1.5 text-xs font-medium text-[#64748B]">
-            <Layers className="h-3.5 w-3.5 text-[#1677FF]" aria-hidden="true" />
-            Layer:
-          </span>
-          {MODULE_OPTIONS.map((opt) => (
-            <button
-              key={opt.key}
-              type="button"
-              onClick={() => setActiveModule(opt.key)}
-              className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
-                activeModule === opt.key
-                  ? 'border-[#0B1F3A] bg-[#0B1F3A] text-white'
-                  : 'border-[#CBD5E1] bg-white text-[#475569] hover:border-[#1677FF] hover:text-[#0B1F3A]'
-              }`}
-            >
-              {opt.label}{' '}
-              <span className="font-mono text-[10px] opacity-75">({opt.resolution})</span>
-            </button>
-          ))}
-        </div>
+      <RevealOnScroll>
+        <div className="ocean-panel flex flex-col gap-3 rounded p-4 xl:flex-row xl:items-center xl:justify-between">
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Risk map layer selector">
+            <span className="flex items-center gap-1.5 text-xs font-medium text-[#A8BCD6]">
+              <Layers className="h-3.5 w-3.5 text-[#28D7FF]" aria-hidden="true" />
+              Layer:
+            </span>
+            {MODULE_OPTIONS.map((opt) => (
+              <button
+                key={opt.key}
+                type="button"
+                onClick={() => setActiveModule(opt.key)}
+                className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+                  activeModule === opt.key
+                    ? 'border-[#28D7FF] bg-[#1677FF] text-white'
+                    : 'border-white/15 bg-[#050C1A] text-[#C8D6E8] hover:border-[#28D7FF]/60 hover:text-white'
+                }`}
+              >
+                {opt.label}{' '}
+                <span className="font-mono text-[10px] opacity-80">({opt.resolution})</span>
+              </button>
+            ))}
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Select
-            ariaLabel="Filter by location granularity"
-            value={typeFilter}
-            onChange={setTypeFilter}
-            options={[
-              { value: 'all', label: 'All Granularities' },
-              { value: 'zone', label: 'GCC Zones (Mock)' },
-              { value: 'station', label: 'Stations (Mock)' },
-            ]}
-          />
-          <div className="w-full sm:w-56">
-            <Input
-              type="search"
-              icon={Search}
-              value={mapSearch}
-              onChange={(e) => setMapSearch(e.target.value)}
-              placeholder="Find zone or station..."
-              aria-label="Search map locations"
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Select
+              ariaLabel="Filter by location granularity"
+              value={typeFilter}
+              onChange={setTypeFilter}
+              options={[
+                { value: 'all', label: 'All Granularities' },
+                { value: 'zone', label: 'GCC Zones (Mock)' },
+                { value: 'station', label: 'Stations (Mock)' },
+              ]}
             />
+            <div className="w-full sm:w-56">
+              <Input
+                type="search"
+                icon={Search}
+                value={mapSearch}
+                onChange={(e) => setMapSearch(e.target.value)}
+                placeholder="Find zone or station..."
+                aria-label="Search map locations"
+              />
+            </div>
           </div>
         </div>
-      </div>
+      </RevealOnScroll>
 
       {/* Map + Selected Location Inspector */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
@@ -111,42 +114,43 @@ export default function RiskMapPage() {
           <ChennaiRiskMap
             activeModule={activeModule}
             selectedLocation={selectedLocation}
-            heightPx={450}
+            onSelectLocationId={setSelectedLocationId}
+            heightPx={470}
           />
 
           {/* Provisional Legend */}
-          <div className="rounded border border-[#E2E8F0] bg-white p-4">
+          <div className="ocean-panel rounded p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
-                <span className="text-xs font-medium text-[#0B1F3A]">
+                <span className="text-xs font-medium text-[#F4F8FF]">
                   Provisional Risk Legend (0.00–1.00)
                 </span>
                 <Tooltip content={PROVISIONAL_THRESHOLD_NOTICE}>
                   <button
                     type="button"
                     aria-label="About provisional risk legend"
-                    className="text-[#64748B] hover:text-[#1677FF]"
+                    className="text-[#7E95B3] hover:text-[#28D7FF]"
                   >
                     <Info className="h-3.5 w-3.5" />
                   </button>
                 </Tooltip>
               </div>
-              <span className="text-[11px] text-[#64748B]">
-                No fabricated ward boundaries
+              <span className="text-[11px] text-[#7E95B3]">
+                No fabricated ward boundaries · Verified PostGIS polygons load in Phase 4
               </span>
             </div>
             <div className="mt-2.5 flex flex-wrap gap-4">
               {PROVISIONAL_RISK_BANDS.map((band) => {
                 const style = RISK_STYLES[band.key];
                 return (
-                  <div key={band.key} className="flex items-center gap-1.5 text-xs text-[#334155]">
+                  <div key={band.key} className="flex items-center gap-1.5 text-xs text-[#C8D6E8]">
                     <span
                       className="h-2.5 w-2.5 rounded-sm"
                       style={{ backgroundColor: style.hex }}
                       aria-hidden="true"
                     />
                     <span className="font-medium">{band.label}</span>
-                    <span className="font-mono text-[11px] text-[#64748B]">
+                    <span className="font-mono text-[11px] text-[#7E95B3]">
                       ({band.min.toFixed(2)}–{band.max.toFixed(2)})
                     </span>
                   </div>
@@ -158,34 +162,34 @@ export default function RiskMapPage() {
 
         {/* Selected Location Inspector + Location List */}
         <aside className="space-y-4">
-          <div className="rounded border border-[#E2E8F0] bg-white p-4">
-            <div className="flex items-center justify-between border-b border-[#F1F5F9] pb-2">
-              <span className="text-[11px] font-medium uppercase tracking-wider text-[#1677FF]">
+          <div className="ocean-panel rounded p-4">
+            <div className="flex items-center justify-between border-b border-white/10 pb-2">
+              <span className="text-[11px] font-medium uppercase tracking-wider text-[#28D7FF]">
                 Selected Location
               </span>
-              <span className="font-mono text-[10px] text-[#64748B]">MOCK</span>
+              <span className="font-mono text-[10px] text-amber-300">MOCK</span>
             </div>
 
             {selectedLocation ? (
               <div className="mt-3 space-y-3">
-                <h3 className="text-sm font-medium text-[#0B1F3A]">
+                <h3 className="text-sm font-medium text-[#F4F8FF]">
                   {selectedLocation.name}
                 </h3>
                 <dl className="grid grid-cols-2 gap-2.5 text-xs">
                   <div>
-                    <dt className="text-[#64748B]">Code</dt>
-                    <dd className="font-mono text-[#0B1F3A]">{selectedLocation.code}</dd>
+                    <dt className="text-[#7E95B3]">Code</dt>
+                    <dd className="font-mono text-[#F4F8FF]">{selectedLocation.code}</dd>
                   </div>
                   <div>
-                    <dt className="text-[#64748B]">Granularity</dt>
-                    <dd className="font-mono text-[#0B1F3A]">{selectedLocation.location_type}</dd>
+                    <dt className="text-[#7E95B3]">Granularity</dt>
+                    <dd className="font-mono text-[#F4F8FF]">{selectedLocation.location_type}</dd>
                   </div>
                   <div>
-                    <dt className="text-[#64748B]">Elevation</dt>
-                    <dd className="font-mono text-[#0B1F3A]">{selectedLocation.elevation_m} m MSL</dd>
+                    <dt className="text-[#7E95B3]">Elevation</dt>
+                    <dd className="font-mono text-[#F4F8FF]">{selectedLocation.elevation_m} m MSL</dd>
                   </div>
                   <div>
-                    <dt className="text-[#64748B]">Active Layer</dt>
+                    <dt className="text-[#7E95B3]">Active Layer</dt>
                     <dd className="mt-0.5">
                       <RiskBadge
                         level={activeModuleInfo.risk_level}
@@ -206,20 +210,20 @@ export default function RiskMapPage() {
                 </Button>
               </div>
             ) : (
-              <p className="mt-2 text-xs text-[#64748B]">Select a location below to inspect.</p>
+              <p className="mt-2 text-xs text-[#7E95B3]">Select a pin or list item below to inspect.</p>
             )}
           </div>
 
-          <div className="rounded border border-[#E2E8F0] bg-white p-4">
-            <h3 className="mb-2.5 text-xs font-medium uppercase tracking-wider text-[#64748B]">
+          <div className="ocean-panel rounded p-4">
+            <h3 className="mb-2.5 text-xs font-medium uppercase tracking-wider text-[#7E95B3]">
               Reference Locations ({matchingLocations.length})
             </h3>
             {matchingLocations.length === 0 ? (
-              <p className="py-4 text-center text-xs text-[#64748B]">
+              <p className="py-4 text-center text-xs text-[#7E95B3]">
                 No locations match the current filter.
               </p>
             ) : (
-              <ul className="max-h-[250px] space-y-1.5 overflow-y-auto pr-1">
+              <ul className="max-h-[260px] space-y-1.5 overflow-y-auto pr-1">
                 {matchingLocations.map((loc) => (
                   <li key={loc.id}>
                     <button
@@ -227,15 +231,15 @@ export default function RiskMapPage() {
                       onClick={() => setSelectedLocationId(loc.id)}
                       className={`flex w-full items-center justify-between rounded border px-2.5 py-2 text-left text-xs transition-colors ${
                         loc.id === selectedLocationId
-                          ? 'border-[#1677FF] bg-[#EFF6FF] text-[#1677FF]'
-                          : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#334155] hover:border-[#CBD5E1]'
+                          ? 'border-[#28D7FF] bg-[#1677FF]/20 text-[#28D7FF]'
+                          : 'border-white/10 bg-[#050C1A] text-[#C8D6E8] hover:border-[#28D7FF]/40 hover:text-white'
                       }`}
                     >
                       <span className="flex items-center gap-2 truncate">
-                        <MapPin className="h-3.5 w-3.5 shrink-0 text-[#1677FF]" aria-hidden="true" />
+                        <MapPin className="h-3.5 w-3.5 shrink-0 text-[#28D7FF]" aria-hidden="true" />
                         <span className="truncate">{loc.name}</span>
                       </span>
-                      <span className="ml-2 shrink-0 font-mono text-[10px] text-[#64748B]">
+                      <span className="ml-2 shrink-0 font-mono text-[10px] text-[#7E95B3]">
                         {loc.location_type}
                       </span>
                     </button>
@@ -248,19 +252,21 @@ export default function RiskMapPage() {
       </div>
 
       {/* Risk Summary Cards */}
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {Object.entries(data.summary.module_statuses).map(([key, mod]) => (
-          <KpiCard
-            key={key}
-            title={mod.title}
-            value={mod.metric}
-            riskLevel={mod.risk_level}
-            riskScore={mod.risk_score}
-            resolution={mod.spatial_resolution}
-            onClick={() => setActiveModule(key)}
-          />
-        ))}
-      </section>
+      <RevealOnScroll delay={60}>
+        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {Object.entries(data.summary.module_statuses).map(([key, mod]) => (
+            <KpiCard
+              key={key}
+              title={mod.title}
+              value={mod.metric}
+              riskLevel={mod.risk_level}
+              riskScore={mod.risk_score}
+              resolution={mod.spatial_resolution}
+              onClick={() => setActiveModule(key)}
+            />
+          ))}
+        </section>
+      </RevealOnScroll>
     </div>
   );
 }

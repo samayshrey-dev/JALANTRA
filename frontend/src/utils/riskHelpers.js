@@ -11,36 +11,36 @@ export const PROVISIONAL_RISK_BANDS = [
 ];
 
 export const PROVISIONAL_THRESHOLD_NOTICE =
-  'Provisional display bands (0.00–1.00) for UI grouping only; not scientifically calibrated thresholds.';
+  'Provisional display bands (0.00–1.00) for easy visual grouping; not scientifically calibrated thresholds.';
 
 export const RISK_STYLES = {
   low: {
     label: 'Low',
-    badgeClass: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-    dotClass: 'bg-emerald-500',
-    hex: '#10B981',
+    badgeClass: 'bg-emerald-500/12 text-emerald-300 border-emerald-400/30',
+    dotClass: 'bg-emerald-400',
+    hex: '#34D399',
   },
   moderate: {
     label: 'Moderate',
-    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
-    dotClass: 'bg-amber-500',
-    hex: '#F59E0B',
+    badgeClass: 'bg-amber-500/12 text-amber-300 border-amber-400/30',
+    dotClass: 'bg-amber-400',
+    hex: '#FBBF24',
   },
   high: {
     label: 'High',
-    badgeClass: 'bg-orange-50 text-orange-800 border-orange-200',
-    dotClass: 'bg-orange-500',
-    hex: '#F97316',
+    badgeClass: 'bg-orange-500/12 text-orange-300 border-orange-400/30',
+    dotClass: 'bg-orange-400',
+    hex: '#FB923C',
   },
   critical: {
     label: 'Critical',
-    badgeClass: 'bg-rose-50 text-rose-800 border-rose-200',
-    dotClass: 'bg-rose-600',
-    hex: '#E11D48',
+    badgeClass: 'bg-rose-500/12 text-rose-300 border-rose-400/30',
+    dotClass: 'bg-rose-500',
+    hex: '#FB7185',
   },
   unknown: {
     label: 'Unknown',
-    badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
+    badgeClass: 'bg-slate-800 text-slate-300 border-slate-700',
     dotClass: 'bg-slate-400',
     hex: '#94A3B8',
   },

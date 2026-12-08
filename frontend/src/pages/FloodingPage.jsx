@@ -18,6 +18,7 @@ import DataTable from '../components/ui/DataTable';
 import Accordion from '../components/ui/Accordion';
 import Input from '../components/ui/Input';
 import Button from '../components/ui/Button';
+import RevealOnScroll from '../components/effects/RevealOnScroll';
 
 export default function FloodingPage() {
   const { selectedLocationId, selectedLocation } = useFilters();
@@ -149,14 +150,15 @@ export default function FloodingPage() {
       <section className="grid grid-cols-1 gap-5 lg:grid-cols-5">
         <form
           onSubmit={handleAssess}
-          className="space-y-4 rounded border border-[#E2E8F0] bg-white p-5 lg:col-span-2"
+          className="ocean-panel space-y-4 rounded p-5 lg:col-span-2"
         >
           <div>
-            <h2 className="text-sm font-medium text-[#0B1F3A]">
+            <h2 className="text-sm font-medium text-[#F4F8FF]">
               Scenario Susceptibility Evaluator
             </h2>
-            <p className="mt-0.5 text-xs text-[#64748B]">
-              Test terrain sensitivity under rainfall scenarios (not a live forecast).
+            <p className="mt-0.5 text-xs text-[#A8BCD6]">
+              Test terrain sensitivity under rainfall scenarios (not a live forecast). Higher
+              drainage index means water clears faster; higher impervious % means more concrete runoff.
             </p>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -227,13 +229,15 @@ export default function FloodingPage() {
         </div>
       </section>
 
-      <section className="space-y-2.5">
-        <div className="flex items-center gap-2 text-sm font-medium text-[#0B1F3A]">
-          <Layers className="h-4 w-4 text-[#1677FF]" aria-hidden="true" />
-          <span>Geographical Susceptibility Context (Base Map)</span>
-        </div>
-        <ChennaiRiskMap activeModule="flooding" heightPx={320} />
-      </section>
+      <RevealOnScroll>
+        <section className="space-y-2.5">
+          <div className="flex items-center gap-2 text-sm font-medium text-[#F4F8FF]">
+            <Layers className="h-4 w-4 text-[#28D7FF]" aria-hidden="true" />
+            <span>Geographical Susceptibility Context (Live Base Map)</span>
+          </div>
+          <ChennaiRiskMap activeModule="flooding" heightPx={340} />
+        </section>
+      </RevealOnScroll>
     </div>
   );
 }
