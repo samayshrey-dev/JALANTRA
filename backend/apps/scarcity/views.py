@@ -7,13 +7,103 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.analytics.models import EnvironmentalData
-from apps.locations.models import Location
+from apps.locations.models import DatasetSource, Location
 from apps.ml_engine.interfaces import execute_and_persist_prediction
 from apps.ml_engine.serializers import PredictionSerializer
 from jalnetra_backend.exceptions import api_error_response
 from jalnetra_backend.permissions import AnalystOrDemoWritePermission
 from jalnetra_backend.validators import validate_bool_param, validate_uuid_param
 from .serializers import ScarcityPredictRequestSerializer
+
+CITY_SCARCITY_LIMITATION = (
+    'Macro city / six-reservoir supply resolution only (Poondi, Cholavaram, Puzhal/Red Hills, '
+    'Kannankottai Thervoy Kandigai, Chembarambakkam, Veeranam). Ward- or zone-level piped '
+    'consumption, leakage, and tanker logs are unavailable publicly and are never fabricated.'
+)
+
+
+def _load_reservoir_payload():
+    """Load verified CMWSSB 6-reservoir snapshot & compute macro supply-capacity indicators."""
+    path = Path('/gis_data/processed/chennai_supply_reservoirs.json')
+    if not path.exists():
+        return [], {}
+    try:
+        doc = json.loads(path.read_text(encoding='utf-8'))
+    except Exception:
+        return [], {}
+
+    raw_reservoirs = doc.get('reservoirs', [])
+    total_storage = float(doc.get('total_storage_mcft') or 0.0)
+    total_capacity = float(doc.get('total_capacity_mcft') or 0.0)
+    outflow_mld = float(doc.get('reservoir_outflow_mld') or 0.0)
+    wtp_cap_mld = float(doc.get('wtp_total_installed_capacity_mld') or 0.0)
+    demand_ref_mld = float(doc.get('adb_2027_demand_projection_mld') or 0.0)
+
+    reservoirs = []
+    total_inflow_cusecs = 0.0
+    total_outflow_cusecs = 0.0
+    for r in raw_reservoirs:
+        st_mcft = float(r.get('storage_mcft') or 0.0)
+        inflow_c = float(r.get('inflow_cusecs') or 0.0)
+        outflow_c = float(r.get('outflow_cusecs') or 0.0)
+        total_inflow_cusecs += inflow_c
+        total_outflow_cusecs += outflow_c
+        item = dict(r)
+        item['storage_share_pct'] = (
+            round((st_mcft / total_storage) * 100.0, 1) if total_storage > 0 else None
+        )
+        reservoirs.append(item)
+
+    # 1 mcft = 28.3168466 million litres
+    days_storage = (
+        round((total_storage * 28.3168466) / outflow_mld, 1)
+        if (total_storage > 0 and outflow_mld > 0)
+        else None
+    )
+    summary = {
+        'observation_date': doc.get('observation_date'),
+        'spatial_resolution': doc.get('spatial_resolution', 'city'),
+        'reservoir_count': len(reservoirs),
+        'total_storage_mcft': round(total_storage, 2),
+        'total_capacity_mcft': round(total_capacity, 2),
+        'storage_pct': round(doc.get('storage_pct') or 0.0, 2),
+        'total_inflow_cusecs': round(total_inflow_cusecs, 2),
+        'total_outflow_cusecs': round(total_outflow_cusecs, 2),
+        'reservoir_outflow_mld': round(outflow_mld, 2),
+        'wtp_total_installed_capacity_mld': round(wtp_cap_mld, 2),
+        'wtp_utilization_pct': (
+            round((outflow_mld / wtp_cap_mld) * 100.0, 1) if wtp_cap_mld > 0 else None
+        ),
+        'city_demand_reference_mld': round(demand_ref_mld, 2),
+        'net_supply_balance_mld': round(outflow_mld - demand_ref_mld, 2),
+        'estimated_days_of_storage_at_current_outflow': days_storage,
+        'days_of_storage_basis': 'total_storage_mcft * 28.3168466 ML/mcft / reservoir_outflow_mld (static snapshot, excludes evaporation/future inflow)',
+    }
+    return reservoirs, summary
+
+
+class ScarcityReservoirsView(APIView):
+    """Dedicated city/six-reservoir macro water storage and WTP capacity endpoint."""
+
+    def get(self, request):
+        city = request.query_params.get('city', settings.JALNETRA_CONFIG['DEFAULT_STUDY_CITY'])
+        reservoirs, summary = _load_reservoir_payload()
+        source_obj = DatasetSource.objects.filter(module='scarcity', is_mock=False).first()
+        return Response(
+            {
+                'study_city': city,
+                'spatial_resolution': 'city',
+                'is_mock': False,
+                'resolution_limitation': CITY_SCARCITY_LIMITATION,
+                'summary': summary,
+                'reservoirs': reservoirs,
+                'provenance': {
+                    'source': source_obj.source_organization if source_obj else 'CMWSSB Lake Level',
+                    'date': str(source_obj.dataset_date) if source_obj else summary.get('observation_date', ''),
+                    'licence': source_obj.licence if source_obj else 'Public Portal Data',
+                },
+            }
+        )
 
 
 class ScarcityAssessmentsView(APIView):
@@ -53,42 +143,36 @@ class ScarcityAssessmentsView(APIView):
 
         trend = list(month_buckets.values())
         latest = trend[-1] if trend else {'supply_mld': 0.0, 'demand_mld': 0.0, 'gap_mld': 0.0}
-
-        zone_breakdown = []
-        seen = set()
-        for rec in base_qs.order_by('-recorded_at'):
-            if rec.location_id in seen:
-                continue
-            seen.add(rec.location_id)
-            supply = float(rec.water_supply_mld)
-            demand = float(rec.water_demand_mld)
-            gap = round(max(0.0, demand - supply), 2)
-            coverage_pct = round((supply / demand) * 100.0, 1) if demand > 0 else None
-            zone_breakdown.append(
-                {
-                    'location_id': str(rec.location_id),
-                    'location_name': rec.location.name,
-                    'resolution': rec.spatial_resolution,
-                    'supply_mld': round(supply, 2),
-                    'demand_mld': round(demand, 2),
-                    'gap_mld': gap,
-                    'supply_coverage_pct': coverage_pct,
-                    'risk_score': None,
-                    'risk_level': None,
-                    'observation_only': True,
-                }
-            )
-
-        reservoirs = []
-        supply_summary_path = Path('/gis_data/processed/chennai_supply_reservoirs.json')
-        if not any(r.is_mock for r in records) and supply_summary_path.exists():
-            try:
-                supply_doc = json.loads(supply_summary_path.read_text(encoding='utf-8'))
-                reservoirs = supply_doc.get('reservoirs', [])
-            except Exception:
-                reservoirs = []
-
         any_mock = any(r.is_mock for r in records)
+
+        # Keep real scarcity strictly at city/reservoir resolution (zero fabricated zone demand)
+        zone_breakdown = []
+        if any_mock:
+            seen = set()
+            for rec in base_qs.order_by('-recorded_at'):
+                if rec.location_id in seen:
+                    continue
+                seen.add(rec.location_id)
+                supply = float(rec.water_supply_mld)
+                demand = float(rec.water_demand_mld)
+                gap = round(max(0.0, demand - supply), 2)
+                coverage_pct = round((supply / demand) * 100.0, 1) if demand > 0 else None
+                zone_breakdown.append(
+                    {
+                        'location_id': str(rec.location_id),
+                        'location_name': rec.location.name,
+                        'resolution': rec.spatial_resolution,
+                        'supply_mld': round(supply, 2),
+                        'demand_mld': round(demand, 2),
+                        'gap_mld': gap,
+                        'supply_coverage_pct': coverage_pct,
+                        'risk_score': None,
+                        'risk_level': None,
+                        'observation_only': True,
+                    }
+                )
+
+        reservoirs, reservoir_summary = ([], {}) if any_mock else _load_reservoir_payload()
         source_obj = records[0].dataset_source if records else None
         return Response(
             {
@@ -101,10 +185,9 @@ class ScarcityAssessmentsView(APIView):
                 'trend': trend,
                 'zone_breakdown': zone_breakdown,
                 'reservoirs': reservoirs,
-                'resolution_notice': (
-                    'Macro city/six-reservoir supply resolution only. Ward-level piped demand and '
-                    'consumption logs are unavailable publicly and are not fabricated.'
-                ) if not any_mock else None,
+                'reservoir_summary': reservoir_summary,
+                'resolution_notice': CITY_SCARCITY_LIMITATION if not any_mock else None,
+                'resolution_limitation': CITY_SCARCITY_LIMITATION,
                 'is_mock': any_mock,
                 'data_source': 'mock' if any_mock else (source_obj.source_organization if source_obj else 'database'),
                 'provenance': {

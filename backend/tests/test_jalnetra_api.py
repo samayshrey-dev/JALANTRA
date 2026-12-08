@@ -501,3 +501,294 @@ def test_risk_map_ward_queries_bounded_and_source_geometry_preserved(seed_domain
     assert full_res.json()['simplified_topology'] is False
     assert full_res.json()['features'][0]['geometry']['coordinates'][0][0]
 
+
+def test_scarcity_reservoirs_city_resolution_and_limitation(seed_domain_data):
+    real_src = DatasetSource.objects.create(
+        name='CMWSSB Six-Reservoir Test Source',
+        module='scarcity',
+        source_organization='CMWSSB',
+        dataset_date=datetime.date(2026, 12, 7),
+        spatial_resolution='city',
+        licence='Public Portal Data',
+        is_mock=False,
+    )
+    city_loc = Location.objects.create(
+        name='Greater Chennai Corporation',
+        code='GCC-CITY',
+        location_type='city',
+        city='Chennai',
+        dataset_source=real_src,
+        is_mock=False,
+    )
+    EnvironmentalData.objects.create(
+        location=city_loc,
+        dataset_source=real_src,
+        recorded_at=datetime.datetime(2026, 12, 7, 0, 0, tzinfo=datetime.timezone.utc),
+        spatial_resolution='city',
+        water_supply_mld=Decimal('1653.880'),
+        water_demand_mld=Decimal('1230.000'),
+        is_mock=False,
+    )
+
+    client = APIClient()
+    res = client.get('/api/v1/scarcity/reservoirs/')
+    assert res.status_code == 200
+    body = res.json()
+    assert body['spatial_resolution'] == 'city'
+    assert body['is_mock'] is False
+    assert 'unavailable publicly' in body['resolution_limitation']
+    assert len(body['reservoirs']) == 6
+    assert body['summary']['reservoir_count'] == 6
+    assert body['summary']['wtp_total_installed_capacity_mld'] == 1687.0
+
+    assess = client.get('/api/v1/scarcity/assessments/')
+    assert assess.status_code == 200
+    assert assess.json()['spatial_resolution'] == 'city'
+    # Never fabricate zone breakdown when real macro city data is returned
+    assert assess.json()['zone_breakdown'] == []
+    assert len(assess.json()['reservoirs']) == 6
+
+
+def test_groundwater_range_filters_multistation_and_rainfall_correlation(seed_domain_data):
+    gw_src = DatasetSource.objects.create(
+        name='CGWB Historical Test',
+        module='groundwater',
+        source_organization='CGWB',
+        dataset_date=datetime.date(2025, 1, 30),
+        spatial_resolution='station',
+        licence='Open',
+        is_mock=False,
+    )
+    st1 = Location.objects.create(
+        name='Station One', code='STN-1', location_type='station', city='Chennai', dataset_source=gw_src, is_mock=False
+    )
+    st2 = Location.objects.create(
+        name='Station Two', code='STN-2', location_type='station', city='Chennai', dataset_source=gw_src, is_mock=False
+    )
+    rain_st = Location.objects.create(
+        name='Chennai Rain Gauge', code='RAIN-1', location_type='station', city='Chennai', dataset_source=gw_src, is_mock=False
+    )
+
+    # 8 quarterly points spanning 2016..2025 + co-occurring rainfall for 7 months in 2023-2025
+    dates_depths = [
+        (datetime.datetime(2016, 1, 15, tzinfo=datetime.timezone.utc), Decimal('14.000')),
+        (datetime.datetime(2021, 5, 15, tzinfo=datetime.timezone.utc), Decimal('12.000')),
+        (datetime.datetime(2023, 2, 15, tzinfo=datetime.timezone.utc), Decimal('10.000')),
+        (datetime.datetime(2023, 8, 15, tzinfo=datetime.timezone.utc), Decimal('9.000')),
+        (datetime.datetime(2023, 11, 15, tzinfo=datetime.timezone.utc), Decimal('7.500')),
+        (datetime.datetime(2024, 5, 15, tzinfo=datetime.timezone.utc), Decimal('8.500')),
+        (datetime.datetime(2024, 11, 15, tzinfo=datetime.timezone.utc), Decimal('6.000')),
+        (datetime.datetime(2025, 1, 15, tzinfo=datetime.timezone.utc), Decimal('5.500')),
+    ]
+    for dt, d in dates_depths:
+        GroundwaterData.objects.create(
+            location=st1, dataset_source=gw_src, recorded_at=dt, spatial_resolution='station', water_table_depth_m=d, is_mock=False
+        )
+        GroundwaterData.objects.create(
+            location=st2, dataset_source=gw_src, recorded_at=dt, spatial_resolution='station', water_table_depth_m=d + Decimal('1.000'), is_mock=False
+        )
+        if dt.year >= 2023:
+            EnvironmentalData.objects.create(
+                location=rain_st,
+                dataset_source=gw_src,
+                recorded_at=dt,
+                spatial_resolution='station',
+                rainfall_mm=Decimal(str(round(250.0 - float(d) * 15.0, 2))),
+                is_mock=False,
+            )
+
+    client = APIClient()
+    bad_range = client.get('/api/v1/groundwater/measurements/?range=2y')
+    assert bad_range.status_code == 400
+
+    res_1y = client.get(f'/api/v1/groundwater/measurements/?location_id={st1.id}&range=1y')
+    assert res_1y.status_code == 200
+    assert res_1y.json()['descriptive_stats']['observation_count'] == 3
+
+    res_all = client.get(
+        f'/api/v1/groundwater/measurements/?location_id={st1.id}&location_ids={st1.id},{st2.id}&range=all'
+    )
+    assert res_all.status_code == 200
+    body = res_all.json()
+    assert body['is_extrapolated'] is False
+    assert body['descriptive_stats']['min_depth_m'] == 5.5
+    assert body['descriptive_stats']['max_depth_m'] == 14.0
+    assert body['descriptive_stats']['median_depth_m'] == 8.75
+    assert body['descriptive_stats']['net_observed_change_m'] == -8.5
+    assert len(body['station_series']) == 2
+    assert body['rainfall_correlation']['paired_months'] == 6
+    assert body['rainfall_correlation']['pearson_r'] is not None
+
+
+def test_flood_factors_parses_swd_cflows_hotspots_for_ward_and_zone(seed_domain_data):
+    fl_src = DatasetSource.objects.create(
+        name='GCC SWD + CFLOWS Test',
+        module='flooding',
+        source_organization='GCC + NCCR',
+        dataset_date=datetime.date(2023, 6, 1),
+        spatial_resolution='ward',
+        licence='Open + CC-BY-NC-SA',
+        is_mock=False,
+    )
+    ward = Location.objects.create(
+        name='Ward 100',
+        code='W100',
+        location_type='ward',
+        city='Chennai',
+        area_sq_km=Decimal('2.0000'),
+        elevation_m=Decimal('4.20'),
+        dataset_source=fl_src,
+        is_mock=False,
+    )
+    EnvironmentalData.objects.create(
+        location=ward,
+        dataset_source=fl_src,
+        recorded_at=datetime.datetime(2023, 6, 1, tzinfo=datetime.timezone.utc),
+        spatial_resolution='ward',
+        drainage_capacity_index=Decimal('0.610'),
+        source_reference='SWD:12segs/2400m|HS:3|CFLOWS_HI_KM2:0.450',
+        is_mock=False,
+    )
+
+    client = APIClient()
+    res = client.get('/api/v1/flooding/factors/?resolution=ward')
+    assert res.status_code == 200
+    body = res.json()
+    assert body['is_real_time_forecast'] is False
+    item = body['factors'][0]
+    assert item['drain_segments_count'] == 12
+    assert item['drain_length_km'] == 2.4
+    assert item['drainage_density_km_per_sq_km'] == 1.2
+    assert item['historical_hotspot_count'] == 3
+    assert item['cflows_high_hazard_sq_km'] == 0.45
+    assert item['cflows_hazard_overlap_pct'] == 22.5
+    assert item['susceptibility_score'] is None
+    assert body['susceptibility_summary']['total_historical_hotspots'] == 3
+
+
+def test_contamination_source_separation_completeness_stats_and_pagination(seed_domain_data):
+    tn_src = DatasetSource.objects.create(
+        name='TN SW GW Ground Water Quality Manual Half-Yearly (Chennai)',
+        module='contamination',
+        source_organization='TN SW GW',
+        dataset_date=datetime.date(2025, 1, 1),
+        spatial_resolution='station',
+        licence='Open',
+        is_mock=False,
+    )
+    cpcb_src = DatasetSource.objects.create(
+        name='CPCB NWMP Surface Water Quality Manual (Chennai, 2021-2025)',
+        module='contamination',
+        source_organization='CPCB',
+        dataset_date=datetime.date(2025, 1, 1),
+        spatial_resolution='station',
+        licence='Open',
+        is_mock=False,
+    )
+    gw_well = Location.objects.create(
+        name='Well WQ 1', code='WQ-GW-1', location_type='station', city='Chennai', dataset_source=tn_src, is_mock=False
+    )
+    river_stn = Location.objects.create(
+        name='Adyar River', code='WQ-CPCB-1', location_type='station', city='Chennai', dataset_source=cpcb_src, is_mock=False
+    )
+    WaterQualityData.objects.create(
+        location=gw_well,
+        dataset_source=tn_src,
+        sampled_at=datetime.datetime(2024, 1, 10, tzinfo=datetime.timezone.utc),
+        spatial_resolution='station',
+        ph=Decimal('7.40'),
+        tds_mg_l=Decimal('920.00'),
+        nitrate_mg_l=Decimal('52.00'),
+        lab_verified=False,
+        is_mock=False,
+    )
+    WaterQualityData.objects.create(
+        location=river_stn,
+        dataset_source=cpcb_src,
+        sampled_at=datetime.datetime(2024, 6, 10, tzinfo=datetime.timezone.utc),
+        spatial_resolution='station',
+        ph=Decimal('7.10'),
+        dissolved_oxygen_mg_l=Decimal('4.80'),
+        fecal_coliform_cfu=Decimal('120.00'),
+        lab_verified=False,
+        is_mock=False,
+    )
+
+    client = APIClient()
+    bad_src = client.get('/api/v1/contamination/measurements/?source_type=unknown')
+    assert bad_src.status_code == 400
+
+    res_tn = client.get('/api/v1/contamination/measurements/?source_type=groundwater_tn&page=1&page_size=10')
+    assert res_tn.status_code == 200
+    tn_body = res_tn.json()
+    assert tn_body['count'] == 1
+    assert tn_body['potability_assessment_supported'] is False
+    assert tn_body['completeness']['dissolved_oxygen_mg_l']['completeness_pct'] == 0.0
+    assert tn_body['completeness']['tds_mg_l']['completeness_pct'] == 100.0
+    assert 'tds_above_500_mg_l' in tn_body['results'][0]['bis_reference_exceedances']
+    assert 'nitrate_above_45_mg_l' in tn_body['results'][0]['bis_reference_exceedances']
+
+    res_cpcb = client.get('/api/v1/contamination/measurements/?source_type=surface_cpcb')
+    assert res_cpcb.status_code == 200
+    assert res_cpcb.json()['count'] == 1
+    assert res_cpcb.json()['completeness']['dissolved_oxygen_mg_l']['completeness_pct'] == 100.0
+    assert res_cpcb.json()['station_stats'][0]['location_name'] == 'Adyar River'
+
+
+def test_pagination_provenance_registry_and_historical_csv_json_export(seed_domain_data):
+    client = APIClient()
+
+    # Create extra locations to verify pagination page=1 & page=2
+    for idx in range(3):
+        Location.objects.create(
+            name=f'Extra Zone {idx}',
+            code=f'GCC-EX-{idx}',
+            location_type='zone',
+            city='Chennai',
+            dataset_source=seed_domain_data['src'],
+            is_mock=False,
+        )
+
+    loc_p1 = client.get('/api/v1/locations/?page=1&page_size=2')
+    assert loc_p1.status_code == 200
+    assert loc_p1.json()['count'] == 3
+    assert len(loc_p1.json()['results']) == 2
+    assert loc_p1.json()['total_pages'] == 2
+    assert loc_p1.json()['next'] is not None
+
+    alerts_p1 = client.get('/api/v1/alerts/?page=1&page_size=5')
+    assert alerts_p1.status_code == 200
+    assert 'results' in alerts_p1.json()
+    assert 'count' in alerts_p1.json()
+
+    preds_p1 = client.get('/api/v1/predictions/?page=1&page_size=5')
+    assert preds_p1.status_code == 200
+    assert 'results' in preds_p1.json()
+
+    ds_res = client.get('/api/v1/locations/datasets/?include_mock=true')
+    assert ds_res.status_code == 200
+    assert ds_res.json()['count'] >= 1
+    assert 'record_counts' in ds_res.json()['results'][0]
+
+    prov_res = client.get('/api/v1/analytics/provenance/?include_mock=true')
+    assert prov_res.status_code == 200
+    assert prov_res.json()['count'] == ds_res.json()['count']
+
+    trends_hist = client.get('/api/v1/analytics/trends/?report_type=historical&include_mock=true')
+    assert trends_hist.status_code == 200
+    assert len(trends_hist.json()['historical_observations']) >= 1
+    assert trends_hist.json()['historical_vs_predicted'] == []
+
+    csv_exp = client.get('/api/v1/analytics/reports/export/?format=csv&report_type=historical&include_mock=true')
+    assert csv_exp.status_code == 200
+    csv_text = csv_exp.content.decode('utf-8')
+    assert 'historical_observation' in csv_text
+    assert 'Provenance Source' in csv_text
+    assert 'ml_prediction' not in csv_text
+
+    json_exp = client.get('/api/v1/analytics/reports/export/?format=json&report_type=historical&include_mock=true')
+    assert json_exp.status_code == 200
+    assert json_exp.json()['predictions'] == []
+    assert len(json_exp.json()['historical_observations']) >= 1
+
+

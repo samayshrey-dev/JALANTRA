@@ -1,3 +1,5 @@
+import re
+import statistics
 from django.conf import settings
 from rest_framework import status
 from rest_framework.response import Response
@@ -17,8 +19,8 @@ from jalnetra_backend.validators import (
 from .serializers import FloodSusceptibilityRequestSerializer
 
 FLOOD_DISCLAIMER = (
-    'Flood susceptibility mapping only; not a real-time flood forecast. '
-    'Identifies terrain, drainage capacity, and impervious runoff vulnerability.'
+    'Static flood susceptibility mapping only; not a real-time flood forecast. '
+    'Identifies terrain elevation, SWD drainage density, CFLOWS hazard overlap, and 2015/2020 hotspot history.'
 )
 
 
@@ -32,8 +34,38 @@ def _elevation_tier(elev_m):
     return 'Higher Terrain (> 10m MSL)'
 
 
+def _parse_flood_source_ref(ref_str, area_sq_km):
+    """Parse SWD length/segments, hotspot count, and CFLOWS high-hazard overlap cleanly."""
+    if not ref_str:
+        return {}
+    segs_m = re.search(r'SWD:(\d+)segs/([\d.]+)m', ref_str)
+    zone_m = re.search(r'ZONE-SWD:([\d.]+)m', ref_str)
+    hs_m = re.search(r'HS:(\d+)', ref_str)
+    cflows_m = re.search(r'CFLOWS_HI_KM2:([\d.]+)', ref_str)
+
+    drain_m = float(segs_m.group(2)) if segs_m else (float(zone_m.group(1)) if zone_m else None)
+    drain_km = round(drain_m / 1000.0, 2) if drain_m is not None else None
+    area = float(area_sq_km) if area_sq_km is not None and float(area_sq_km) > 0 else None
+    density = round(drain_km / area, 2) if (drain_km is not None and area) else None
+
+    cflows_km2 = float(cflows_m.group(1)) if cflows_m else None
+    cflows_pct = (
+        round(min(100.0, (cflows_km2 / area) * 100.0), 1)
+        if (cflows_km2 is not None and area)
+        else None
+    )
+    return {
+        'drain_segments_count': int(segs_m.group(1)) if segs_m else None,
+        'drain_length_km': drain_km,
+        'drainage_density_km_per_sq_km': density,
+        'historical_hotspot_count': int(hs_m.group(1)) if hs_m else None,
+        'cflows_high_hazard_sq_km': round(cflows_km2, 3) if cflows_km2 is not None else None,
+        'cflows_hazard_overlap_pct': cflows_pct,
+    }
+
+
 class FloodFactorsView(APIView):
-    """Static terrain, drainage capacity, and vulnerability factors keeping real & mock separate."""
+    """Static terrain, drainage density, CFLOWS overlap & 2015/2020 hotspot factors (zone or ward)."""
 
     def get(self, request):
         city = request.query_params.get('city', settings.JALNETRA_CONFIG['DEFAULT_STUDY_CITY'])
@@ -73,24 +105,48 @@ class FloodFactorsView(APIView):
             'Higher Terrain (> 10m MSL)': 0,
             'Unknown Elevation': 0,
         }
+        elev_list = []
+        density_list = []
+        total_hotspots = 0
+        total_cflows_km2 = 0.0
+
         records = list(qs.order_by('location_id', '-recorded_at').distinct('location_id'))
         for rec in records:
             elev = float(rec.location.elevation_m) if rec.location.elevation_m is not None else None
+            area_km2 = float(rec.location.area_sq_km) if rec.location.area_sq_km is not None else None
             drainage = float(rec.drainage_capacity_index)
             rain = float(rec.rainfall_mm) if rec.rainfall_mm is not None else None
             slope = float(rec.slope_deg) if rec.slope_deg is not None else None
             impervious = float(rec.impervious_surface_pct) if rec.impervious_surface_pct is not None else None
+            parsed = _parse_flood_source_ref(rec.source_reference, area_km2)
             tier = _elevation_tier(elev)
             tier_counts[tier] += 1
+
+            if elev is not None:
+                elev_list.append(elev)
+            if parsed.get('drainage_density_km_per_sq_km') is not None:
+                density_list.append(parsed['drainage_density_km_per_sq_km'])
+            if parsed.get('historical_hotspot_count') is not None:
+                total_hotspots += parsed['historical_hotspot_count']
+            if parsed.get('cflows_high_hazard_sq_km') is not None:
+                total_cflows_km2 += parsed['cflows_high_hazard_sq_km']
 
             factors.append(
                 {
                     'location_id': str(rec.location_id),
+                    'code': rec.location.code,
                     'location_name': rec.location.name,
+                    'area_sq_km': round(area_km2, 3) if area_km2 is not None else None,
                     'elevation_m': elev,
                     'elevation_tier': tier,
                     'slope_deg': slope,
                     'drainage_capacity_index': drainage,
+                    'drain_segments_count': parsed.get('drain_segments_count'),
+                    'drain_length_km': parsed.get('drain_length_km'),
+                    'drainage_density_km_per_sq_km': parsed.get('drainage_density_km_per_sq_km'),
+                    'cflows_high_hazard_sq_km': parsed.get('cflows_high_hazard_sq_km'),
+                    'cflows_hazard_overlap_pct': parsed.get('cflows_hazard_overlap_pct'),
+                    'historical_hotspot_count': parsed.get('historical_hotspot_count'),
                     'impervious_surface_pct': impervious,
                     'rainfall_mm': rain,
                     'susceptibility_score': None,
@@ -106,7 +162,18 @@ class FloodFactorsView(APIView):
         return Response(
             {
                 'study_city': city,
+                'resolution': res_type if has_real else 'zone',
+                'is_real_time_forecast': False,
                 'disclaimer': FLOOD_DISCLAIMER,
+                'susceptibility_summary': {
+                    'unit_count': len(factors),
+                    'total_historical_hotspots': total_hotspots,
+                    'total_cflows_high_hazard_sq_km': round(total_cflows_km2, 2),
+                    'median_elevation_m': round(statistics.median(elev_list), 2) if elev_list else None,
+                    'mean_drainage_density_km_per_sq_km': (
+                        round(sum(density_list) / len(density_list), 2) if density_list else None
+                    ),
+                },
                 'factors': factors,
                 'distribution': [
                     {'band': band_name, 'zones': count}

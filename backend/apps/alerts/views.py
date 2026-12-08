@@ -5,11 +5,13 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from jalnetra_backend.exceptions import api_error_response
+from jalnetra_backend.pagination import JalnetraPagination
 from jalnetra_backend.permissions import AnalystOrDemoWritePermission
 from jalnetra_backend.validators import (
     ALLOWED_ALERT_SEVERITIES,
     ALLOWED_ALERT_STATUSES,
     ALLOWED_MODULES,
+    validate_bool_param,
     validate_enum_param,
 )
 from .models import Alert
@@ -17,7 +19,9 @@ from .serializers import AlertSerializer
 
 
 class AlertListView(APIView):
-    """List filterable alerts with provenance flags."""
+    """List paginated, filterable alerts isolating real records from mock alerts."""
+
+    pagination_class = JalnetraPagination
 
     def get(self, request):
         city = request.query_params.get('city', settings.JALNETRA_CONFIG['DEFAULT_STUDY_CITY'])
@@ -39,8 +43,13 @@ class AlertListView(APIView):
             'module',
             allow_all=True,
         )
+        include_mock = validate_bool_param(
+            request.query_params.get('include_mock'), 'include_mock', default=False
+        )
 
         qs = Alert.objects.select_related('location').filter(location__city__iexact=city)
+        if not include_mock and qs.filter(is_mock=False).exists():
+            qs = qs.filter(is_mock=False)
         if status_filter and status_filter != 'all':
             qs = qs.filter(status=status_filter)
         if severity and severity != 'all':
@@ -48,15 +57,15 @@ class AlertListView(APIView):
         if module and module != 'all':
             qs = qs.filter(module=module)
 
-        items = list(qs)
-        any_mock = any(a.is_mock for a in items)
-        return Response(
-            {
-                'count': len(items),
-                'results': AlertSerializer(items, many=True).data,
+        paginator = self.pagination_class()
+        page_items = paginator.paginate_queryset(qs, request, view=self)
+        any_mock = any(a.is_mock for a in page_items)
+        return paginator.get_paginated_envelope(
+            AlertSerializer(page_items, many=True).data,
+            extra_metadata={
                 'is_mock': any_mock,
                 'data_source': 'mock' if any_mock else 'database',
-            }
+            },
         )
 
 

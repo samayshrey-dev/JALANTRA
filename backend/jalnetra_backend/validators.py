@@ -9,6 +9,9 @@ ALLOWED_MAP_MODULES = ALLOWED_MODULES | {'hotspots', 'rivers', 'all'}
 ALLOWED_ALERT_STATUSES = {'active', 'acknowledged', 'resolved'}
 ALLOWED_ALERT_SEVERITIES = {'info', 'warning', 'high', 'critical'}
 ALLOWED_RISK_LEVELS = {'low', 'moderate', 'high', 'critical'}
+ALLOWED_GW_RANGES = {'1y', '5y', '10y', 'all'}
+ALLOWED_WQ_SOURCES = {'groundwater_tn', 'surface_cpcb'}
+ALLOWED_REPORT_TYPES = {'historical', 'predictions', 'all'}
 
 
 def validate_uuid_param(raw_value, field_name='location_id'):
@@ -19,6 +22,21 @@ def validate_uuid_param(raw_value, field_name='location_id'):
         return str(uuid.UUID(str(raw_value).strip()))
     except ValueError as exc:
         raise serializers.ValidationError({field_name: [f'"{raw_value}" is not a valid UUID.']}) from exc
+
+
+def validate_uuid_list_param(raw_value, field_name='location_ids', max_items=10):
+    """Validate optional comma-separated UUID list query parameter."""
+    if raw_value in (None, ''):
+        return []
+    parts = [p.strip() for p in str(raw_value).split(',') if p.strip()]
+    if len(parts) > max_items:
+        raise serializers.ValidationError(
+            {field_name: [f'Maximum of {max_items} UUIDs may be requested at once.']}
+        )
+    out = []
+    for item in parts:
+        out.append(validate_uuid_param(item, field_name=field_name))
+    return out
 
 
 def validate_bool_param(raw_value, field_name='include_mock', default=False):

@@ -16,6 +16,7 @@ from apps.contamination.models import WaterQualityData
 from apps.groundwater.models import GroundwaterData
 from apps.locations.geo_utils import annotate_readonly_geojson
 from apps.locations.models import DatasetSource, Location
+from apps.locations.views import DatasetSourceListView
 from apps.ml_engine.models import Prediction
 from apps.ml_engine.serializers import PredictionSerializer
 from jalnetra_backend.risk_bands import get_risk_band_scale_metadata
@@ -23,6 +24,7 @@ from jalnetra_backend.validators import (
     ALLOWED_LOCATION_TYPES,
     ALLOWED_MAP_MODULES,
     ALLOWED_MODULES,
+    ALLOWED_REPORT_TYPES,
     validate_bool_param,
     validate_date_range,
     validate_enum_param,
@@ -473,41 +475,211 @@ def _baseline_for_prediction(pred):
     return f'{float(wq.tds_mg_l):.0f} mg/L TDS' if (wq and wq.tds_mg_l is not None) else 'N/A'
 
 
+class AnalyticsProvenanceView(DatasetSourceListView):
+    """Complete DatasetSource provenance registry endpoint under /api/v1/analytics/provenance/."""
+
+
+def _collect_historical_report_rows(city, module, dt_from, dt_to, include_mock=False, per_module_limit=100):
+    """Collect real (or mock-filtered) historical observation rows separate from ML predictions."""
+    rows = []
+
+    def _apply_filters(qs, date_field):
+        has_real = qs.filter(is_mock=False).exists()
+        if not include_mock and has_real:
+            qs = qs.filter(is_mock=False)
+        if dt_from:
+            qs = qs.filter(**{f'{date_field}__date__gte': dt_from})
+        if dt_to:
+            qs = qs.filter(**{f'{date_field}__date__lte': dt_to})
+        return qs
+
+    if module in (None, 'all', 'groundwater'):
+        gw_qs = _apply_filters(
+            GroundwaterData.objects.select_related('location', 'dataset_source').filter(
+                location__city__iexact=city
+            ),
+            'recorded_at',
+        )
+        for r in gw_qs.order_by('-recorded_at')[:per_module_limit]:
+            rows.append(
+                {
+                    'id': str(r.id),
+                    'record_type': 'historical_observation',
+                    'city': r.location.city,
+                    'module': 'groundwater',
+                    'location_id': str(r.location_id),
+                    'location_name': r.location.name,
+                    'spatial_resolution': r.spatial_resolution,
+                    'observation_date': r.recorded_at.date().isoformat(),
+                    'metric_summary': f'{float(r.water_table_depth_m):.2f} m bgl',
+                    'dataset_source': r.dataset_source.source_organization,
+                    'dataset_name': r.dataset_source.name,
+                    'dataset_date': r.dataset_source.dataset_date.isoformat(),
+                    'licence': r.dataset_source.licence,
+                    'is_mock': r.is_mock,
+                    'risk_score': None,
+                    'confidence_score': None,
+                }
+            )
+
+    if module in (None, 'all', 'scarcity'):
+        sc_qs = _apply_filters(
+            EnvironmentalData.objects.select_related('location', 'dataset_source').filter(
+                location__city__iexact=city,
+                water_supply_mld__isnull=False,
+                water_demand_mld__isnull=False,
+            ),
+            'recorded_at',
+        )
+        for r in sc_qs.order_by('-recorded_at')[:per_module_limit]:
+            rows.append(
+                {
+                    'id': str(r.id),
+                    'record_type': 'historical_observation',
+                    'city': r.location.city,
+                    'module': 'scarcity',
+                    'location_id': str(r.location_id),
+                    'location_name': r.location.name,
+                    'spatial_resolution': r.spatial_resolution,
+                    'observation_date': r.recorded_at.date().isoformat(),
+                    'metric_summary': f'{float(r.water_supply_mld):g} vs {float(r.water_demand_mld):g} MLD',
+                    'dataset_source': r.dataset_source.source_organization,
+                    'dataset_name': r.dataset_source.name,
+                    'dataset_date': r.dataset_source.dataset_date.isoformat(),
+                    'licence': r.dataset_source.licence,
+                    'is_mock': r.is_mock,
+                    'risk_score': None,
+                    'confidence_score': None,
+                }
+            )
+
+    if module in (None, 'all', 'flooding'):
+        fl_qs = _apply_filters(
+            EnvironmentalData.objects.select_related('location', 'dataset_source').filter(
+                location__city__iexact=city,
+                drainage_capacity_index__isnull=False,
+            ),
+            'recorded_at',
+        )
+        for r in fl_qs.order_by('-recorded_at')[:per_module_limit]:
+            elev = f'{float(r.location.elevation_m):.1f}m' if r.location.elevation_m is not None else 'N/A'
+            rows.append(
+                {
+                    'id': str(r.id),
+                    'record_type': 'historical_observation',
+                    'city': r.location.city,
+                    'module': 'flooding',
+                    'location_id': str(r.location_id),
+                    'location_name': r.location.name,
+                    'spatial_resolution': r.spatial_resolution,
+                    'observation_date': r.recorded_at.date().isoformat(),
+                    'metric_summary': f'Elev {elev} · Drain idx {float(r.drainage_capacity_index):.2f}',
+                    'dataset_source': r.dataset_source.source_organization,
+                    'dataset_name': r.dataset_source.name,
+                    'dataset_date': r.dataset_source.dataset_date.isoformat(),
+                    'licence': r.dataset_source.licence,
+                    'is_mock': r.is_mock,
+                    'risk_score': None,
+                    'confidence_score': None,
+                }
+            )
+
+    if module in (None, 'all', 'contamination'):
+        wq_qs = _apply_filters(
+            WaterQualityData.objects.select_related('location', 'dataset_source').filter(
+                location__city__iexact=city
+            ),
+            'sampled_at',
+        )
+        for r in wq_qs.order_by('-sampled_at')[:per_module_limit]:
+            parts = []
+            if r.ph is not None:
+                parts.append(f'pH {float(r.ph):.1f}')
+            if r.tds_mg_l is not None:
+                parts.append(f'TDS {float(r.tds_mg_l):.0f} mg/L')
+            if r.nitrate_mg_l is not None:
+                parts.append(f'NO3 {float(r.nitrate_mg_l):.1f} mg/L')
+            rows.append(
+                {
+                    'id': str(r.id),
+                    'record_type': 'historical_observation',
+                    'city': r.location.city,
+                    'module': 'contamination',
+                    'location_id': str(r.location_id),
+                    'location_name': r.location.name,
+                    'spatial_resolution': r.spatial_resolution,
+                    'observation_date': r.sampled_at.date().isoformat(),
+                    'metric_summary': ' · '.join(parts) if parts else 'Sample recorded',
+                    'dataset_source': r.dataset_source.source_organization,
+                    'dataset_name': r.dataset_source.name,
+                    'dataset_date': r.dataset_source.dataset_date.isoformat(),
+                    'licence': r.dataset_source.licence,
+                    'is_mock': r.is_mock,
+                    'risk_score': None,
+                    'confidence_score': None,
+                }
+            )
+
+    rows.sort(key=lambda item: item['observation_date'], reverse=True)
+    return rows
+
+
 class AnalyticsTrendsView(APIView):
-    """Historical baseline vs. predicted ledger for Recharts & ReportsPage."""
+    """Historical observations & separate prediction ledger for Recharts & ReportsPage."""
 
     def get(self, request):
         city = request.query_params.get('city', settings.JALNETRA_CONFIG['DEFAULT_STUDY_CITY'])
         module = validate_enum_param(
             request.query_params.get('module'), ALLOWED_MODULES, 'module', allow_all=True
         )
+        report_type = (
+            validate_enum_param(
+                request.query_params.get('report_type'),
+                ALLOWED_REPORT_TYPES,
+                'report_type',
+            )
+            or 'all'
+        )
+        include_mock = validate_bool_param(
+            request.query_params.get('include_mock'), 'include_mock', default=False
+        )
         dt_from, dt_to = validate_date_range(
             request.query_params.get('from'),
             request.query_params.get('to'),
         )
 
-        preds_qs = Prediction.objects.select_related('location', 'model_version').filter(
-            location__city__iexact=city
-        )
-        if module and module != 'all':
-            preds_qs = preds_qs.filter(module=module)
-        if dt_from:
-            preds_qs = preds_qs.filter(created_at__date__gte=dt_from)
-        if dt_to:
-            preds_qs = preds_qs.filter(created_at__date__lte=dt_to)
+        hist_rows = []
+        if report_type in ('historical', 'all'):
+            hist_rows = _collect_historical_report_rows(
+                city, module, dt_from, dt_to, include_mock=include_mock, per_module_limit=60
+            )
 
-        preds = list(preds_qs[:50])
-        rows = []
-        for p in preds:
-            item = PredictionSerializer(p).data
-            item['historical_baseline'] = _baseline_for_prediction(p)
-            rows.append(item)
+        pred_rows = []
+        if report_type in ('predictions', 'all'):
+            preds_qs = Prediction.objects.select_related('location', 'model_version').filter(
+                location__city__iexact=city
+            )
+            if module and module != 'all':
+                preds_qs = preds_qs.filter(module=module)
+            if dt_from:
+                preds_qs = preds_qs.filter(created_at__date__gte=dt_from)
+            if dt_to:
+                preds_qs = preds_qs.filter(created_at__date__lte=dt_to)
+            for p in preds_qs[:50]:
+                item = PredictionSerializer(p).data
+                item['historical_baseline'] = _baseline_for_prediction(p)
+                item['record_type'] = 'ml_prediction'
+                pred_rows.append(item)
 
-        source = DatasetSource.objects.filter(is_mock=False).first() or DatasetSource.objects.first()
-        any_mock = any(r['is_mock'] for r in rows)
+        datasets_qs = DatasetSource.objects.all()
+        if not include_mock and datasets_qs.filter(is_mock=False).exists():
+            datasets_qs = datasets_qs.filter(is_mock=False)
+        source = datasets_qs.first()
+        any_mock = any(r['is_mock'] for r in (hist_rows + pred_rows))
         return Response(
             {
                 'study_city': city,
+                'report_type': report_type,
                 'generated_at': timezone.now().isoformat(),
                 'is_mock': any_mock,
                 'data_source': 'mock' if any_mock else 'database',
@@ -515,14 +687,17 @@ class AnalyticsTrendsView(APIView):
                     'source': source.source_organization if source else 'JALNETRA PostGIS',
                     'date': str(source.dataset_date) if source else '',
                     'licence': source.licence if source else '',
+                    'spatial_resolution': source.spatial_resolution if source else 'multi-scale',
                 },
-                'historical_vs_predicted': rows,
+                'dataset_count': datasets_qs.count(),
+                'historical_observations': hist_rows,
+                'historical_vs_predicted': pred_rows,
             }
         )
 
 
 class ReportsExportView(APIView):
-    """Export provenance-tagged historical vs. prediction ledger in CSV or JSON."""
+    """Export provenance-tagged historical observations & separate predictions in CSV or JSON."""
 
     def get(self, request):
         fmt = (
@@ -533,28 +708,58 @@ class ReportsExportView(APIView):
             )
             or 'json'
         )
+        report_type = (
+            validate_enum_param(
+                request.query_params.get('report_type'),
+                ALLOWED_REPORT_TYPES,
+                'report_type',
+            )
+            or 'all'
+        )
         city = request.query_params.get('city', settings.JALNETRA_CONFIG['DEFAULT_STUDY_CITY'])
         module = validate_enum_param(
             request.query_params.get('module'), ALLOWED_MODULES, 'module', allow_all=True
         )
-
-        preds_qs = Prediction.objects.select_related('location', 'model_version').filter(
-            location__city__iexact=city
+        include_mock = validate_bool_param(
+            request.query_params.get('include_mock'), 'include_mock', default=False
         )
-        if module and module != 'all':
-            preds_qs = preds_qs.filter(module=module)
+        dt_from, dt_to = validate_date_range(
+            request.query_params.get('from'),
+            request.query_params.get('to'),
+        )
 
-        rows = []
-        for p in preds_qs[:200]:
-            item = PredictionSerializer(p).data
-            item['historical_baseline'] = _baseline_for_prediction(p)
-            rows.append(item)
+        hist_rows = []
+        if report_type in ('historical', 'all'):
+            hist_rows = _collect_historical_report_rows(
+                city, module, dt_from, dt_to, include_mock=include_mock, per_module_limit=200
+            )
 
-        source = DatasetSource.objects.filter(is_mock=False).first() or DatasetSource.objects.first()
+        pred_rows = []
+        if report_type in ('predictions', 'all'):
+            preds_qs = Prediction.objects.select_related('location', 'model_version').filter(
+                location__city__iexact=city
+            )
+            if module and module != 'all':
+                preds_qs = preds_qs.filter(module=module)
+            if dt_from:
+                preds_qs = preds_qs.filter(created_at__date__gte=dt_from)
+            if dt_to:
+                preds_qs = preds_qs.filter(created_at__date__lte=dt_to)
+            for p in preds_qs[:200]:
+                item = PredictionSerializer(p).data
+                item['historical_baseline'] = _baseline_for_prediction(p)
+                item['record_type'] = 'ml_prediction'
+                pred_rows.append(item)
+
+        datasets_qs = DatasetSource.objects.all()
+        if not include_mock and datasets_qs.filter(is_mock=False).exists():
+            datasets_qs = datasets_qs.filter(is_mock=False)
+        source = datasets_qs.first()
         provenance = {
             'source': source.source_organization if source else 'JALNETRA PostGIS',
             'date': str(source.dataset_date) if source else '',
             'licence': source.licence if source else '',
+            'spatial_resolution': source.spatial_resolution if source else 'multi-scale',
         }
 
         if fmt == 'csv':
@@ -562,12 +767,14 @@ class ReportsExportView(APIView):
             writer = csv.writer(buffer)
             writer.writerow(
                 [
+                    'Record Type',
                     'ID',
                     'City',
                     'Module',
                     'Location',
-                    'Resolution',
-                    'Historical Baseline',
+                    'Spatial Resolution',
+                    'Observation Date',
+                    'Metric / Baseline Summary',
                     'Predicted Value',
                     'Unit',
                     'Risk Score',
@@ -576,17 +783,43 @@ class ReportsExportView(APIView):
                     'Model Version',
                     'Is Mock',
                     'Provenance Source',
-                    'Created At',
+                    'Source Date',
+                    'Licence',
                 ]
             )
-            for r in rows:
+            for r in hist_rows:
                 writer.writerow(
                     [
+                        'historical_observation',
+                        r['id'],
+                        r['city'],
+                        r['module'],
+                        r['location_name'],
+                        r['spatial_resolution'],
+                        r['observation_date'],
+                        r['metric_summary'],
+                        '',
+                        '',
+                        '',
+                        '',
+                        '',
+                        '',
+                        r['is_mock'],
+                        r['dataset_source'],
+                        r['dataset_date'],
+                        r['licence'],
+                    ]
+                )
+            for r in pred_rows:
+                writer.writerow(
+                    [
+                        'ml_prediction',
                         r['id'],
                         r['city'],
                         r['module'],
                         r['location_name'],
                         r['analysis_resolution'],
+                        r['created_at'],
                         r['historical_baseline'],
                         r['predicted_value'],
                         r['unit'],
@@ -596,21 +829,25 @@ class ReportsExportView(APIView):
                         r['model_version'],
                         r['is_mock'],
                         provenance['source'],
-                        r['created_at'],
+                        provenance['date'],
+                        provenance['licence'],
                     ]
                 )
             response = HttpResponse(buffer.getvalue(), content_type='text/csv; charset=utf-8')
             response['Content-Disposition'] = (
-                f'attachment; filename="jalnetra-{city.lower()}-report.csv"'
+                f'attachment; filename="jalnetra-{city.lower()}-{report_type}-report.csv"'
             )
             return response
 
         return Response(
             {
                 'study_city': city,
+                'report_type': report_type,
                 'exported_at': timezone.now().isoformat(),
-                'is_mock': any(r['is_mock'] for r in rows),
+                'is_mock': any(r['is_mock'] for r in (hist_rows + pred_rows)),
                 'provenance': provenance,
-                'records': rows,
+                'historical_observations': hist_rows,
+                'predictions': pred_rows,
+                'records': hist_rows if report_type == 'historical' else pred_rows,
             }
         )

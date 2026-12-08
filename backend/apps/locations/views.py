@@ -1,12 +1,13 @@
 import json
 from django.conf import settings
 from django.contrib.gis.geos import Polygon
-from django.db.models import BooleanField, Case, Q, Value, When
+from django.db.models import BooleanField, Case, Count, Q, Value, When
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from jalnetra_backend.exceptions import api_error_response
+from jalnetra_backend.pagination import JalnetraPagination
 from jalnetra_backend.validators import (
     ALLOWED_LOCATION_TYPES,
     ALLOWED_MODULES,
@@ -16,12 +17,59 @@ from jalnetra_backend.validators import (
     validate_uuid_param,
 )
 from .geo_utils import annotate_readonly_geojson
-from .models import Location
-from .serializers import LocationSerializer
+from .models import DatasetSource, Location
+from .serializers import DatasetSourceSerializer, LocationSerializer
+
+
+class DatasetSourceListView(APIView):
+    """Expose the complete verified DatasetSource provenance registry with record counts."""
+
+    def get(self, request):
+        module = validate_enum_param(
+            request.query_params.get('module'),
+            ALLOWED_MODULES | {'geography'},
+            field_name='module',
+            allow_all=True,
+        )
+        include_mock = validate_bool_param(
+            request.query_params.get('include_mock'), 'include_mock', default=False
+        )
+
+        qs = DatasetSource.objects.annotate(
+            location_count=Count('locations', distinct=True),
+            groundwater_count=Count('groundwater_records', distinct=True),
+            environmental_count=Count('environmental_records', distinct=True),
+            water_quality_count=Count('water_quality_records', distinct=True),
+        )
+        if not include_mock and qs.filter(is_mock=False).exists():
+            qs = qs.filter(is_mock=False)
+        if module and module != 'all':
+            qs = qs.filter(module=module)
+
+        rows = []
+        for ds in qs:
+            item = DatasetSourceSerializer(ds).data
+            item['record_counts'] = {
+                'locations': ds.location_count,
+                'groundwater': ds.groundwater_count,
+                'environmental': ds.environmental_count,
+                'water_quality': ds.water_quality_count,
+            }
+            rows.append(item)
+
+        return Response(
+            {
+                'count': len(rows),
+                'include_mock': include_mock,
+                'results': rows,
+            }
+        )
 
 
 class LocationListView(APIView):
-    """List locations filtered by city, type, parent_id, module, and search text."""
+    """List paginated locations filtered by city, type, parent_id, module, and search text."""
+
+    pagination_class = JalnetraPagination
 
     def get(self, request):
         city = request.query_params.get('city', settings.JALNETRA_CONFIG['DEFAULT_STUDY_CITY'])
@@ -67,19 +115,19 @@ class LocationListView(APIView):
         if module and module != 'all':
             qs = qs.filter(supported_modules__contains=[module])
 
-        locations = list(qs)
-        any_mock = any(loc.is_mock for loc in locations)
-        data = LocationSerializer(locations, many=True).data
+        paginator = self.pagination_class()
+        page_locs = paginator.paginate_queryset(qs, request, view=self)
+        any_mock = any(loc.is_mock for loc in page_locs)
+        data = LocationSerializer(page_locs, many=True).data
 
-        return Response(
-            {
+        return paginator.get_paginated_envelope(
+            data,
+            extra_metadata={
                 'study_city': city,
                 'reference_authority': settings.JALNETRA_CONFIG['DEFAULT_ADMIN_AUTHORITY'],
-                'count': len(data),
-                'results': data,
                 'is_mock': any_mock,
                 'data_source': 'mock' if any_mock else 'database',
-            }
+            },
         )
 
 

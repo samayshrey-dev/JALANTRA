@@ -1,4 +1,5 @@
-from collections import OrderedDict
+from collections import OrderedDict, defaultdict
+import statistics
 from django.conf import settings
 from rest_framework import status
 from rest_framework.response import Response
@@ -8,8 +9,14 @@ from apps.locations.models import Location
 from apps.ml_engine.interfaces import execute_and_persist_prediction
 from apps.ml_engine.serializers import PredictionSerializer
 from jalnetra_backend.exceptions import api_error_response
+from jalnetra_backend.pagination import JalnetraPagination
 from jalnetra_backend.permissions import AnalystOrDemoWritePermission
-from jalnetra_backend.validators import validate_bool_param, validate_uuid_param
+from jalnetra_backend.validators import (
+    ALLOWED_WQ_SOURCES,
+    validate_bool_param,
+    validate_enum_param,
+    validate_uuid_param,
+)
 from .models import WaterQualityData
 from .serializers import ContaminationAssessRequestSerializer
 
@@ -18,20 +25,21 @@ EVIDENCE_NOTICE = (
     'without validated laboratory evidence covering microbial and chemical drinking-water standards.'
 )
 
+REFERENCE_STANDARDS = {
+    'ph': {'acceptable_range': '6.5–8.5', 'unit': 'pH units', 'standard': 'BIS IS 10500:2012 (Drinking Reference)'},
+    'tds_mg_l': {'acceptable_limit': 500, 'permissible_limit': 2000, 'unit': 'mg/L', 'standard': 'BIS IS 10500:2012'},
+    'turbidity_ntu': {'acceptable_limit': 1, 'permissible_limit': 5, 'unit': 'NTU', 'standard': 'BIS IS 10500:2012'},
+    'nitrate_mg_l': {'max_limit': 45, 'unit': 'mg/L', 'standard': 'BIS IS 10500:2012'},
+    'dissolved_oxygen_mg_l': {'min_reference': 4.0, 'unit': 'mg/L', 'standard': 'CPCB Designated Best Use Class C / Outdoor Bathing'},
+    'fecal_coliform_cfu': {'drinking_limit': 0, 'surface_class_c_limit': 5000, 'unit': 'CFU or MPN/100mL', 'standard': 'BIS IS 10500:2012 / CPCB NWMP'},
+}
+
+WQ_PARAM_FIELDS = ('ph', 'tds_mg_l', 'turbidity_ntu', 'dissolved_oxygen_mg_l', 'nitrate_mg_l', 'fecal_coliform_cfu')
+
 
 def _describe_sample(sample):
     """Compute objective measured parameter counts and BIS/CPCB benchmark flags without risk scores."""
-    measured = sum(
-        val is not None
-        for val in (
-            sample.ph,
-            sample.tds_mg_l,
-            sample.turbidity_ntu,
-            sample.dissolved_oxygen_mg_l,
-            sample.nitrate_mg_l,
-            sample.fecal_coliform_cfu,
-        )
-    )
+    measured = sum(getattr(sample, f) is not None for f in WQ_PARAM_FIELDS)
     exceedances = []
     if sample.ph is not None and not (6.5 <= float(sample.ph) <= 8.5):
         exceedances.append('ph_outside_6_5_8_5')
@@ -46,11 +54,34 @@ def _describe_sample(sample):
     return measured, exceedances
 
 
+def _param_summary(values):
+    if not values:
+        return None
+    return {
+        'count': len(values),
+        'min': round(min(values), 2),
+        'median': round(statistics.median(values), 2),
+        'max': round(max(values), 2),
+        'latest': round(values[-1], 2),
+    }
+
+
 class ContaminationMeasurementsView(APIView):
-    """Retrieve station water-quality observations keeping real & mock records strictly isolated."""
+    """Retrieve paginated station water-quality analytics isolating TN SW GW, CPCB, and mock datasets."""
+
+    pagination_class = JalnetraPagination
 
     def get(self, request):
         location_id = validate_uuid_param(request.query_params.get('location_id'), 'location_id')
+        source_type = (
+            validate_enum_param(
+                request.query_params.get('source_type'),
+                ALLOWED_WQ_SOURCES,
+                field_name='source_type',
+                allow_all=True,
+            )
+            or 'all'
+        )
         city = request.query_params.get('city', settings.JALNETRA_CONFIG['DEFAULT_STUDY_CITY'])
         include_mock = validate_bool_param(
             request.query_params.get('include_mock'), 'include_mock', default=False
@@ -59,8 +90,14 @@ class ContaminationMeasurementsView(APIView):
         base_qs = WaterQualityData.objects.select_related('location', 'dataset_source').filter(
             location__city__iexact=city
         )
-        if not include_mock and base_qs.filter(is_mock=False).exists():
+        has_real = base_qs.filter(is_mock=False).exists()
+        if not include_mock and has_real:
             base_qs = base_qs.filter(is_mock=False)
+
+        if source_type == 'groundwater_tn':
+            base_qs = base_qs.filter(dataset_source__name__icontains='TN SW GW')
+        elif source_type == 'surface_cpcb':
+            base_qs = base_qs.filter(dataset_source__name__icontains='CPCB')
 
         qs = base_qs
         if location_id:
@@ -68,9 +105,13 @@ class ContaminationMeasurementsView(APIView):
             if loc_qs.exists():
                 qs = loc_qs
 
-        records = list(qs.order_by('-sampled_at')[:80])
+        # Paginate chronologically ordered sample list cleanly
+        ordered_qs = qs.order_by('-sampled_at')
+        paginator = self.pagination_class()
+        page_records = paginator.paginate_queryset(ordered_qs, request, view=self)
+
         samples = []
-        for s in records:
+        for s in page_records:
             measured_count, exceedances = _describe_sample(s)
             samples.append(
                 {
@@ -98,13 +139,60 @@ class ContaminationMeasurementsView(APIView):
                     'risk_level': None,
                     'observation_only': True,
                     'spatial_resolution': s.spatial_resolution,
+                    'dataset_name': s.dataset_source.name,
                     'is_mock': s.is_mock,
                     'data_source': 'mock' if s.is_mock else s.dataset_source.source_organization,
                 }
             )
 
+        # Station-level parameter summary & missing-data completeness across filtered queryset
+        total_filtered = 0
+        param_counts = {f: 0 for f in WQ_PARAM_FIELDS}
+        station_buckets = defaultdict(lambda: {'meta': None, 'dates': [], 'vals': {f: [] for f in WQ_PARAM_FIELDS}})
+        for row in qs.order_by('sampled_at').values(
+            'location_id',
+            'location__name',
+            'dataset_source__name',
+            'sampled_at',
+            *WQ_PARAM_FIELDS,
+        ):
+            total_filtered += 1
+            lid = str(row['location_id'])
+            sb = station_buckets[lid]
+            sb['meta'] = (row['location__name'], row['dataset_source__name'])
+            sb['dates'].append(row['sampled_at'])
+            for f in WQ_PARAM_FIELDS:
+                if row[f] is not None:
+                    param_counts[f] += 1
+                    sb['vals'][f].append(float(row[f]))
+
+        completeness = {
+            f: {
+                'non_null_count': param_counts[f],
+                'total_count': total_filtered,
+                'completeness_pct': round((param_counts[f] / total_filtered) * 100.0, 1) if total_filtered else 0.0,
+            }
+            for f in WQ_PARAM_FIELDS
+        }
+
+        station_stats = []
+        for lid, sb in station_buckets.items():
+            loc_name, ds_name = sb['meta']
+            station_stats.append(
+                {
+                    'location_id': lid,
+                    'location_name': loc_name,
+                    'dataset_name': ds_name,
+                    'sample_count': len(sb['dates']),
+                    'earliest_sample': sb['dates'][0].date().isoformat(),
+                    'latest_sample': sb['dates'][-1].date().isoformat(),
+                    'parameters': {f: _param_summary(sb['vals'][f]) for f in WQ_PARAM_FIELDS if sb['vals'][f]},
+                }
+            )
+        station_stats.sort(key=lambda item: item['sample_count'], reverse=True)
+
         month_buckets = OrderedDict()
-        for s in reversed(records[:24]):
+        for s in reversed(page_records[:24]):
             label = s.sampled_at.strftime('%b %y') if not s.is_mock else s.sampled_at.strftime('%b')
             month_buckets[label] = {
                 'month': label,
@@ -117,12 +205,18 @@ class ContaminationMeasurementsView(APIView):
                 'nitrate_mg_l': float(s.nitrate_mg_l) if s.nitrate_mg_l is not None else None,
             }
 
-        any_mock = any(s.is_mock for s in records)
-        source_obj = records[0].dataset_source if records else None
-        return Response(
-            {
+        any_mock = any(s.is_mock for s in page_records)
+        source_obj = page_records[0].dataset_source if page_records else None
+        return paginator.get_paginated_envelope(
+            samples,
+            extra_metadata={
                 'study_city': city,
+                'source_type': source_type,
+                'potability_assessment_supported': False,
                 'evidence_notice': EVIDENCE_NOTICE,
+                'reference_standards': REFERENCE_STANDARDS,
+                'completeness': completeness,
+                'station_stats': station_stats,
                 'samples': samples,
                 'trends': list(month_buckets.values()),
                 'is_mock': any_mock,
@@ -132,7 +226,7 @@ class ContaminationMeasurementsView(APIView):
                     'date': str(source_obj.dataset_date) if source_obj else '',
                     'licence': source_obj.licence if source_obj else '',
                 },
-            }
+            },
         )
 
 

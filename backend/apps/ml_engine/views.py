@@ -4,6 +4,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from jalnetra_backend.exceptions import api_error_response
+from jalnetra_backend.pagination import JalnetraPagination
 from jalnetra_backend.validators import (
     ALLOWED_MODULES,
     ALLOWED_RISK_LEVELS,
@@ -16,7 +17,9 @@ from .serializers import ModelVersionSerializer, PredictionSerializer
 
 
 class PredictionListView(APIView):
-    """Auditable prediction history list separate from historical measurements."""
+    """Paginated auditable prediction history list separate from historical measurements."""
+
+    pagination_class = JalnetraPagination
 
     def get(self, request):
         city = request.query_params.get('city', settings.JALNETRA_CONFIG['DEFAULT_STUDY_CITY'])
@@ -46,13 +49,11 @@ class PredictionListView(APIView):
         if is_mock_val is not None:
             qs = qs.filter(is_mock=is_mock_val)
 
-        items = list(qs[:100])
-        return Response(
-            {
-                'study_city': city,
-                'count': len(items),
-                'results': PredictionSerializer(items, many=True).data,
-            }
+        paginator = self.pagination_class()
+        page_items = paginator.paginate_queryset(qs, request, view=self)
+        return paginator.get_paginated_envelope(
+            PredictionSerializer(page_items, many=True).data,
+            extra_metadata={'study_city': city},
         )
 
 
