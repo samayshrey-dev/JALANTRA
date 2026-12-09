@@ -57,10 +57,12 @@ class DatasetSourceListView(APIView):
             }
             rows.append(item)
 
+        any_mock = any(item.get('is_mock') for item in rows)
         return Response(
             {
                 'count': len(rows),
                 'include_mock': include_mock,
+                'is_mock': any_mock,
                 'results': rows,
             }
         )

@@ -85,10 +85,10 @@ const PREVIEW_DEPTH_SERIES = [
 ];
 
 const PREVIEW_SUPPLY_DEMAND = [
-  { zone: 'North', supply: 210, demand: 255 },
-  { zone: 'Central', supply: 295, demand: 330 },
-  { zone: 'South', supply: 185, demand: 265 },
-  { zone: 'Coastal', supply: 140, demand: 195 },
+  { period: 'Jan', supply: 910, demand: 965 },
+  { period: 'Mar', supply: 845, demand: 980 },
+  { period: 'May', supply: 760, demand: 1010 },
+  { period: 'Nov', supply: 990, demand: 965 },
 ];
 
 const MILESTONES = [
@@ -583,7 +583,7 @@ export default function LandingPage() {
                 </h2>
               </div>
               <span className="rounded-sm border border-amber-400/30 bg-amber-500/10 px-3 py-1 font-mono text-[11px] text-amber-300">
-                Sample Demo Data · is_mock: true
+                Illustrative Preview Only (Sample Pattern · Not Real Readings · is_mock: true)
               </span>
             </div>
 
@@ -613,22 +613,22 @@ export default function LandingPage() {
                 <div className="mb-4 flex items-start justify-between gap-3">
                   <div>
                     <h3 className="text-base font-medium text-[#F4F8FF]">
-                      Daily City Supply vs. Household Demand
+                      City Macro Supply vs. Demand Pattern (Illustrative)
                     </h3>
                     <p className="mt-1 text-xs text-[#A8BCD6]">
-                      Comparing Million Litres per Day (MLD) makes shortages instantly clear.
+                      Sample pattern comparing city reservoir outflow against demand benchmarks in MLD.
                     </p>
                   </div>
-                  <span className="font-mono text-[11px] text-[#28D7FF]">MLD</span>
+                  <span className="font-mono text-[11px] text-[#28D7FF]">MLD (Mock Preview)</span>
                 </div>
                 <TrendChart
                   type="bar"
                   data={PREVIEW_SUPPLY_DEMAND}
-                  xKey="zone"
+                  xKey="period"
                   yUnit="MLD"
                   series={[
-                    { dataKey: 'supply', name: 'Water Supplied (MLD)', color: '#28D7FF' },
-                    { dataKey: 'demand', name: 'City Demand (MLD)', color: '#1677FF' },
+                    { dataKey: 'supply', name: 'Sample Supply (MLD)', color: '#28D7FF' },
+                    { dataKey: 'demand', name: 'Sample Demand (MLD)', color: '#1677FF' },
                   ]}
                   height={240}
                 />

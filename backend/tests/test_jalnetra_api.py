@@ -1167,5 +1167,83 @@ def test_readiness_resilience_logging_filter_and_gis_overlay_fallback(monkeypatc
         assert rivers_res.json()['features'] == []
 
 
+def test_real_city_endpoints_never_leak_seeded_mock_predictions(seed_domain_data):
+    real_src = DatasetSource.objects.create(
+        name='Verified Real Chennai Baseline',
+        module='geography',
+        source_organization='GCC',
+        dataset_date=datetime.date(2022, 1, 1),
+        spatial_resolution='ward',
+        licence='Open Data',
+        is_mock=False,
+    )
+    real_zone = Location.objects.create(
+        name='Real GCC Zone 1',
+        code='GCC-REAL-Z01',
+        location_type='zone',
+        city='Chennai',
+        centroid=Point(80.28, 13.12, srid=4326),
+        supported_modules=['groundwater', 'flooding'],
+        dataset_source=real_src,
+        is_mock=False,
+    )
+    GroundwaterData.objects.create(
+        location=real_zone,
+        dataset_source=real_src,
+        recorded_at=datetime.datetime(2025, 1, 10, 0, 0, tzinfo=datetime.timezone.utc),
+        spatial_resolution='station',
+        water_table_depth_m=Decimal('6.250'),
+        is_mock=False,
+    )
+    # Seed a mock Prediction attached to mock fixture while NO real Predictions exist
+    mock_loc = seed_domain_data['zone']
+    Prediction.objects.create(
+        module='groundwater',
+        location=mock_loc,
+        analysis_resolution='zone',
+        input_snapshot={'current_depth_m': 10.5},
+        input_provenance={'source': 'mock'},
+        predicted_value=Decimal('11.10'),
+        prediction_unit='m_bgl',
+        risk_score=Decimal('0.62'),
+        risk_level='high',
+        confidence_score=None,
+        warnings=['Mock stub'],
+        is_mock=True,
+    )
+
+    cli = APIClient()
+
+    dash = cli.get('/api/v1/analytics/dashboard/')
+    assert dash.status_code == 200
+    dash_js = dash.json()
+    assert dash_js['is_mock'] is False
+    assert dash_js['recent_predictions'] == []
+    assert all(band['count'] == 0 for band in dash_js['risk_distribution'])
+    for mod in dash_js['summary']['module_statuses'].values():
+        assert mod['risk_score'] is None
+        assert mod['observation_only'] is True
+
+    trends = cli.get('/api/v1/analytics/trends/?report_type=all')
+    assert trends.status_code == 200
+    tr_js = trends.json()
+    assert tr_js['is_mock'] is False
+    assert tr_js['historical_vs_predicted'] == []
+    assert len(tr_js['historical_observations']) >= 1
+    assert all(row['is_mock'] is False for row in tr_js['historical_observations'])
+
+    export_all = cli.get('/api/v1/analytics/reports/export/?format=json&report_type=all')
+    assert export_all.status_code == 200
+    exp_js = export_all.json()
+    assert exp_js['is_mock'] is False
+    assert exp_js['predictions'] == []
+
+    # Opt-in include_mock=true explicitly exposes mock predictions
+    export_mock = cli.get('/api/v1/analytics/reports/export/?format=json&report_type=all&include_mock=true')
+    assert export_mock.status_code == 200
+    assert len(export_mock.json()['predictions']) == 1
+
+
+
 
 

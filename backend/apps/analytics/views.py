@@ -93,8 +93,8 @@ class DashboardAnalyticsView(APIView):
             request.query_params.get('include_mock'), 'include_mock', default=False
         )
 
+        has_real = Location.objects.filter(city__iexact=city, is_mock=False).exists()
         locations_qs = Location.objects.filter(city__iexact=city)
-        has_real = locations_qs.filter(is_mock=False).exists()
         if not include_mock and has_real:
             locations_qs = locations_qs.filter(is_mock=False)
 
@@ -103,24 +103,24 @@ class DashboardAnalyticsView(APIView):
             .prefetch_related('audit_logs__actor')
             .filter(location__city__iexact=city)
         )
-        if not include_mock and alerts_qs.filter(is_mock=False).exists():
+        if not include_mock and (has_real or alerts_qs.filter(is_mock=False).exists()):
             alerts_qs = alerts_qs.filter(is_mock=False)
 
         preds_qs = Prediction.objects.select_related('location', 'model_version').filter(
             location__city__iexact=city
         )
-        if not include_mock and preds_qs.filter(is_mock=False).exists():
+        if not include_mock and (has_real or preds_qs.filter(is_mock=False).exists()):
             preds_qs = preds_qs.filter(is_mock=False)
 
         gw_qs = GroundwaterData.objects.filter(location__city__iexact=city)
-        if not include_mock and gw_qs.filter(is_mock=False).exists():
+        if not include_mock and (has_real or gw_qs.filter(is_mock=False).exists()):
             gw_qs = gw_qs.filter(is_mock=False)
         gw_latest = gw_qs.order_by('-recorded_at').first()
         gw_recent_24 = list(gw_qs.order_by('-recorded_at')[:24])
         gw_recent_24.reverse()
 
         env_qs = EnvironmentalData.objects.select_related('location').filter(location__city__iexact=city)
-        if not include_mock and env_qs.filter(is_mock=False).exists():
+        if not include_mock and (has_real or env_qs.filter(is_mock=False).exists()):
             env_qs = env_qs.filter(is_mock=False)
 
         sc_qs = env_qs.filter(water_supply_mld__isnull=False, water_demand_mld__isnull=False)
@@ -133,7 +133,7 @@ class DashboardAnalyticsView(APIView):
         fl_sample = fl_qs.order_by('-recorded_at').first()
 
         wq_qs = WaterQualityData.objects.filter(location__city__iexact=city)
-        if not include_mock and wq_qs.filter(is_mock=False).exists():
+        if not include_mock and (has_real or wq_qs.filter(is_mock=False).exists()):
             wq_qs = wq_qs.filter(is_mock=False)
         wq_tds_sample = wq_qs.filter(tds_mg_l__isnull=False).order_by('-sampled_at').first()
 
@@ -497,10 +497,10 @@ class AnalyticsProvenanceView(DatasetSourceListView):
 def _collect_historical_report_rows(city, module, dt_from, dt_to, include_mock=False, per_module_limit=100):
     """Collect real (or mock-filtered) historical observation rows separate from ML predictions."""
     rows = []
+    city_has_real = Location.objects.filter(city__iexact=city, is_mock=False).exists()
 
     def _apply_filters(qs, date_field):
-        has_real = qs.filter(is_mock=False).exists()
-        if not include_mock and has_real:
+        if not include_mock and (city_has_real or qs.filter(is_mock=False).exists()):
             qs = qs.filter(is_mock=False)
         if dt_from:
             qs = qs.filter(**{f'{date_field}__date__gte': dt_from})
@@ -669,11 +669,14 @@ class AnalyticsTrendsView(APIView):
                 city, module, dt_from, dt_to, include_mock=include_mock, per_module_limit=60
             )
 
+        has_real = Location.objects.filter(city__iexact=city, is_mock=False).exists()
         pred_rows = []
         if report_type in ('predictions', 'all'):
             preds_qs = Prediction.objects.select_related('location', 'model_version').filter(
                 location__city__iexact=city
             )
+            if not include_mock and (has_real or preds_qs.filter(is_mock=False).exists()):
+                preds_qs = preds_qs.filter(is_mock=False)
             if module and module != 'all':
                 preds_qs = preds_qs.filter(module=module)
             if dt_from:
@@ -749,11 +752,14 @@ class ReportsExportView(APIView):
                 city, module, dt_from, dt_to, include_mock=include_mock, per_module_limit=200
             )
 
+        has_real = Location.objects.filter(city__iexact=city, is_mock=False).exists()
         pred_rows = []
         if report_type in ('predictions', 'all'):
             preds_qs = Prediction.objects.select_related('location', 'model_version').filter(
                 location__city__iexact=city
             )
+            if not include_mock and (has_real or preds_qs.filter(is_mock=False).exists()):
+                preds_qs = preds_qs.filter(is_mock=False)
             if module and module != 'all':
                 preds_qs = preds_qs.filter(module=module)
             if dt_from:
@@ -863,6 +869,12 @@ class ReportsExportView(APIView):
                 'provenance': provenance,
                 'historical_observations': hist_rows,
                 'predictions': pred_rows,
-                'records': hist_rows if report_type == 'historical' else pred_rows,
+                'records': (
+                    hist_rows
+                    if report_type == 'historical'
+                    else pred_rows
+                    if report_type == 'predictions'
+                    else hist_rows + pred_rows
+                ),
             }
         )
