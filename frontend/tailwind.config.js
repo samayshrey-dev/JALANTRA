@@ -16,9 +16,10 @@ export default {
         techborder: '#172B47',
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
-        display: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
-        mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+        sans: ['"Times New Roman"', 'Times', '"Liberation Serif"', 'Georgia', 'serif'],
+        display: ['"Times New Roman"', 'Times', '"Liberation Serif"', 'Georgia', 'serif'],
+        serif: ['"Times New Roman"', 'Times', '"Liberation Serif"', 'Georgia', 'serif'],
+        mono: ['"Times New Roman"', 'Times', '"Liberation Serif"', 'Georgia', 'serif'],
       },
     },
   },

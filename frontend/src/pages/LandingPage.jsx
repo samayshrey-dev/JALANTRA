@@ -197,9 +197,8 @@ export default function LandingPage() {
             return (
               <div
                 key={chap.key}
-                className={`absolute inset-0 transition-opacity duration-300 ease-out ${
-                  isCurrent ? 'z-10 opacity-100' : 'z-0 opacity-0'
-                }`}
+                className={`absolute inset-0 transition-opacity duration-300 ease-out ${isCurrent ? 'z-10 opacity-100' : 'z-0 opacity-0'
+                  }`}
               >
                 <DocumentarySceneMedia
                   media={chapMedia}
@@ -226,19 +225,17 @@ export default function LandingPage() {
                 onClick={() => jumpToChapter(chap.key)}
                 title={`${chap.num} · ${chap.label}`}
                 aria-current={active ? 'step' : undefined}
-                className={`group flex items-center justify-end gap-2 text-[10px] tracking-[0.14em] transition-opacity duration-150 ${
-                  active ? 'opacity-100 text-[#F4F8FF]' : 'opacity-50 text-[#8DA3C0] hover:opacity-90'
-                }`}
+                className={`group flex items-center justify-end gap-2 text-[10px] tracking-[0.14em] transition-opacity duration-150 ${active ? 'opacity-100 text-[#F4F8FF]' : 'opacity-50 text-[#8DA3C0] hover:opacity-90'
+                  }`}
               >
                 <span className="hidden uppercase group-hover:inline xl:inline">
                   {chap.label}
                 </span>
                 <span
-                  className={`h-2 w-2 rounded-full border transition-colors ${
-                    active
-                      ? 'border-[#28D7FF] bg-[#28D7FF]'
-                      : 'border-white/35 bg-transparent'
-                  }`}
+                  className={`h-2 w-2 rounded-full border transition-colors ${active
+                    ? 'border-[#28D7FF] bg-[#28D7FF]'
+                    : 'border-white/35 bg-transparent'
+                    }`}
                 />
               </button>
             );
@@ -263,7 +260,7 @@ export default function LandingPage() {
             isOfflineFallback={isOfflineFallback}
             onJumpNext={() => jumpToChapter('groundwater')}
             heroSlot={
-              <p className="mt-2 font-mono text-[11px] uppercase tracking-[0.24em] text-[#28D7FF]">
+              <p className="mt-2 text-xs italic uppercase tracking-[0.22em] text-[#28D7FF]">
                 <ScrambledText>WATER IS OUR FUTURE.</ScrambledText>
               </p>
             }
@@ -331,11 +328,10 @@ export default function LandingPage() {
                           key={st.location_id}
                           type="button"
                           onClick={() => setSelectedGwId(st.location_id)}
-                          className={`border px-2 py-1 text-[11px] transition-colors duration-150 ${
-                            active
-                              ? 'border-[#28D7FF] bg-[#28D7FF]/12 text-[#F4F8FF]'
-                              : 'border-white/15 text-[#9BB0CC] hover:border-white/35 hover:text-white'
-                          }`}
+                          className={`border px-2 py-1 text-[11px] transition-colors duration-150 ${active
+                            ? 'border-[#28D7FF] bg-[#28D7FF]/12 text-[#F4F8FF]'
+                            : 'border-white/15 text-[#9BB0CC] hover:border-white/35 hover:text-white'
+                            }`}
                         >
                           {st.location_name}
                         </button>
@@ -358,8 +354,8 @@ export default function LandingPage() {
                 value:
                   featuredGwStation?.net_change_m != null
                     ? `${featuredGwStation.net_change_m > 0 ? '+' : ''}${Number(
-                        featuredGwStation.net_change_m
-                      ).toFixed(2)} m`
+                      featuredGwStation.net_change_m
+                    ).toFixed(2)} m`
                     : '—',
               },
               {
@@ -367,8 +363,8 @@ export default function LandingPage() {
                 value:
                   featuredGwStation?.latest_recorded_at || featuredGwStation?.latest_date
                     ? formatDateTime(
-                        featuredGwStation.latest_recorded_at || featuredGwStation.latest_date
-                      ).split(',')[0]
+                      featuredGwStation.latest_recorded_at || featuredGwStation.latest_date
+                    ).split(',')[0]
                     : '—',
               },
               {
@@ -400,8 +396,8 @@ export default function LandingPage() {
             scienceExplanation={
               reservoirSummary.storage_pct != null
                 ? `Across all ${reservoirSummary.reservoir_count ?? 6} monitored reservoirs, stored water currently stands at ${Number(
-                    reservoirSummary.storage_pct
-                  ).toFixed(1)}% of total ${Number(reservoirSummary.total_capacity_mcft || 0).toLocaleString()} mcft full capacity.`
+                  reservoirSummary.storage_pct
+                ).toFixed(1)}% of total ${Number(reservoirSummary.total_capacity_mcft || 0).toLocaleString()} mcft full capacity.`
                 : 'Combined storage compares live reservoir volume against full design capacity across the six-reservoir metropolitan network.'
             }
             selectorSlot={
@@ -577,8 +573,8 @@ export default function LandingPage() {
                 value:
                   featuredWqSample?.sampled_at || featuredWqSample?.recorded_at
                     ? formatDateTime(
-                        featuredWqSample.sampled_at || featuredWqSample.recorded_at
-                      ).split(',')[0]
+                      featuredWqSample.sampled_at || featuredWqSample.recorded_at
+                    ).split(',')[0]
                     : '—',
               },
               {
