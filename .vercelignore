@@ -1,0 +1,10 @@
+backend/
+gis_data/
+ml_integration/
+docs/
+docker-compose.yml
+docker-compose.prod.yml
+*.py
+requirements*.txt
+.env
+.env.*
