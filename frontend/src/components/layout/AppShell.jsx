@@ -12,6 +12,15 @@ export default function AppShell({ children }) {
 
   useEffect(() => subscribeDataSourceStatus(setDsStatus), []);
 
+  useEffect(() => {
+    if (!sidebarOpen) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setSidebarOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [sidebarOpen]);
+
   const modeLabel =
     dsStatus.mode === 'live'
       ? 'EPSG:4326 · Live PostGIS API'
@@ -24,12 +33,18 @@ export default function AppShell({ children }) {
       className={`flex min-h-screen bg-[#050C1A] text-[#F4F8FF] ${prefs.reducedMotion ? 'reduce-motion' : ''
         }`}
     >
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded focus:bg-[#1677FF] focus:px-3 focus:py-2 focus:text-xs focus:font-medium focus:text-white"
+      >
+        Skip to main content
+      </a>
       <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
       <div className="relative flex min-w-0 flex-1 flex-col bg-[radial-gradient(ellipse_at_top_right,rgba(22,119,255,0.09),transparent_55%)]">
         <TopHeader onMenuOpen={() => setSidebarOpen(true)} />
 
-        <main className="mx-auto w-full max-w-[1340px] flex-1 space-y-6 px-4 py-6 sm:px-8">
+        <main id="main-content" className="mx-auto w-full max-w-[1340px] flex-1 space-y-6 px-4 py-6 sm:px-8">
           <MockDataBanner />
           {children}
         </main>

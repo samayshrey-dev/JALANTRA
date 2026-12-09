@@ -17,6 +17,8 @@ const ROUTE_TITLES = {
   '/alerts': 'Alert Center',
   '/reports': 'Reports & Exports',
   '/settings': 'Settings',
+  '/account': 'Account & Preferences',
+  '/admin/users': 'User & Role Administration',
 };
 
 const QUICK_ROUTES = [

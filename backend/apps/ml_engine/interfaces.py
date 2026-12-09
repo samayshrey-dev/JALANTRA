@@ -2,6 +2,7 @@
 from datetime import timedelta
 from decimal import Decimal
 from django.conf import settings
+from django.db import transaction
 from django.utils import timezone
 
 from jalnetra_backend.risk_bands import classify_risk_score
@@ -199,26 +200,27 @@ def execute_and_persist_prediction(
     if horizon_days is not None:
         target_date = (timezone.now() + timedelta(days=int(horizon_days))).date()
 
-    pred = Prediction.objects.create(
-        module=module,
-        location=location,
-        model_version=active_model,
-        requested_by=requested_by if getattr(requested_by, 'is_authenticated', False) else None,
-        analysis_resolution=result['analysis_resolution'],
-        input_snapshot=input_data,
-        input_provenance=input_provenance,
-        predicted_value=(
-            Decimal(str(result['predicted_value']))
-            if result['predicted_value'] is not None
-            else None
-        ),
-        prediction_unit=result['unit'],
-        risk_score=Decimal(str(result['risk_score'])),
-        risk_level=result['risk_level'],
-        confidence_score=confidence_val,
-        target_date=target_date,
-        horizon_days=horizon_days,
-        warnings=result['warnings'],
-        is_mock=result['is_mock'],
-    )
+    with transaction.atomic():
+        pred = Prediction.objects.create(
+            module=module,
+            location=location,
+            model_version=active_model,
+            requested_by=requested_by if getattr(requested_by, 'is_authenticated', False) else None,
+            analysis_resolution=result['analysis_resolution'],
+            input_snapshot=input_data,
+            input_provenance=input_provenance,
+            predicted_value=(
+                Decimal(str(result['predicted_value']))
+                if result['predicted_value'] is not None
+                else None
+            ),
+            prediction_unit=result['unit'],
+            risk_score=Decimal(str(result['risk_score'])),
+            risk_level=result['risk_level'],
+            confidence_score=confidence_val,
+            target_date=target_date,
+            horizon_days=horizon_days,
+            warnings=result['warnings'],
+            is_mock=result['is_mock'],
+        )
     return pred, result

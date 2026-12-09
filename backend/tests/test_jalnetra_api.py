@@ -1103,4 +1103,69 @@ def test_alerts_filters_detail_audit_trail_and_bis_observation_sync(seed_domain_
     assert AlertAuditLog.objects.filter(alert_id=alert_row['id']).count() == 3
 
 
+def test_readiness_resilience_logging_filter_and_gis_overlay_fallback(monkeypatch, tmp_path):
+    import logging
+    from django.db import OperationalError
+    from jalnetra_backend.exceptions import standardized_exception_handler
+    from jalnetra_backend.logging_utils import SensitiveDataFilter
+
+    client = APIClient()
+
+    ready_res = client.get('/api/v1/ready/')
+    assert ready_res.status_code == 200
+    assert ready_res.json()['status'] == 'ready'
+    assert ready_res.json()['checks']['database'] is True
+    assert ready_res.json()['checks']['postgis'] is True
+    assert ready_res.json()['checks']['gdal'] is True
+    assert ready_res.json()['checks']['migrations_applied'] is True
+
+    # Sensitive log filter masks tokens and credentials cleanly
+    flt = SensitiveDataFilter()
+    rec = logging.LogRecord(
+        name='jalnetra.test',
+        level=logging.INFO,
+        pathname=__file__,
+        lineno=1,
+        msg='Authorization: Bearer eyJhbGciOi.secretTokenValue password=MySecretPassword!',
+        args=(),
+        exc_info=None,
+    )
+    assert flt.filter(rec) is True
+    assert 'secretTokenValue' not in rec.msg
+    assert 'MySecretPassword' not in rec.msg
+    assert '[REDACTED]' in rec.msg
+
+    # OperationalError is converted into clean 503 JSON without DB string exposure
+    handled = standardized_exception_handler(
+        OperationalError('FATAL: password authentication failed for user jalnetra_user'),
+        {'view': 'TestView'},
+    )
+    assert handled.status_code == 503
+    assert handled.data['error']['code'] == 'service_unavailable'
+    assert 'jalnetra_user' not in handled.data['error']['message']
+
+    # HealthCheckView masks underlying exception details on DB outage
+    def _boom():
+        raise OperationalError('connection to postgres://user:supersecret@db:5432 failed')
+
+    monkeypatch.setattr('jalnetra_backend.urls.connection.cursor', _boom)
+    degraded = client.get('/api/v1/health/')
+    assert degraded.status_code == 503
+    assert degraded.json()['status'] == 'degraded'
+    assert 'supersecret' not in degraded.json()['detail']
+
+    # GIS overlay endpoint degrades cleanly to empty features when missing/malformed
+    bad_dir = tmp_path / 'gis'
+    bad_dir.mkdir()
+    (bad_dir / 'chennai_rivers_4326.geojson').write_text('{bad-json', encoding='utf-8')
+    with override_settings(
+        JALNETRA_CONFIG={**settings.JALNETRA_CONFIG, 'GIS_PROCESSED_DIR': str(bad_dir)}
+    ):
+        rivers_res = client.get('/api/v1/analytics/risk-map/?module=rivers')
+        assert rivers_res.status_code == 200
+        assert rivers_res.json()['is_mock'] is False
+        assert rivers_res.json()['features'] == []
+
+
+
 

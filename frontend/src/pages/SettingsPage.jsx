@@ -54,7 +54,7 @@ export default function SettingsPage() {
       />
 
       <DomainDisclaimer title="Environment & Secret Discipline">
-        API endpoints and runtime flags are loaded from Vite environment variables (`.env`). Authentication uses short-lived JWT access tokens + rotating refresh tokens without storing passwords in browser storage.
+        API endpoints and runtime flags are loaded from Vite environment variables (`.env`). Authentication uses short-lived 15-minute JWT access tokens with rotating single-use refresh tokens and logout blacklisting without storing passwords in browser storage; see project security docs for XSS vs. HttpOnly-cookie BFF trade-offs.
       </DomainDisclaimer>
 
       {/* Authenticated Session & Role Card */}

@@ -42,10 +42,10 @@ const PROGRAMS = [
     icon: Gauge,
     image: scarcityFloodImg,
     imageAlt: 'Urban reservoir storage and stormwater canal management view',
-    meta: 'Zone level · Million Litres per Day (MLD)',
+    meta: 'City / Six-Reservoir level · Million Litres per Day (MLD)',
     summary:
-      'Compares daily water supplied to households against actual demand across Chennai zones to highlight chronic shortages early.',
-    plainNote: 'A negative balance means households need more water than supply pipes deliver.',
+      'Compares aggregate Chennai six-reservoir outflow against estimated city demand benchmarks to monitor macro water supply gaps.',
+    plainNote: 'Evaluated at city / six-reservoir scale—ward-level household demand is not interpolated.',
   },
   {
     key: 'flooding',
@@ -55,7 +55,7 @@ const PROGRAMS = [
     icon: CloudRain,
     image: heroWaterImg,
     imageAlt: 'Coastal city waterways and drainage infrastructure at dusk',
-    meta: 'Zone level · Structural susceptibility index',
+    meta: 'Zone & Ward level · Structural susceptibility index',
     summary:
       'Maps low-lying neighborhoods, drainage capacity, and paved runoff surfaces to identify where heavy rain naturally collects.',
     plainNote: 'Highlights structural flood-prone zones—not a live hourly storm forecast.',
@@ -535,11 +535,10 @@ export default function LandingPage() {
                       key={p.key}
                       type="button"
                       onClick={() => setPreviewModule(p.key)}
-                      className={`rounded-full border px-3.5 py-1.5 text-xs transition-colors ${
-                        previewModule === p.key
-                          ? 'border-[#28D7FF] bg-[#1677FF]/25 text-[#28D7FF]'
-                          : 'border-white/15 bg-[#0B172C] text-[#A8BCD6] hover:border-[#28D7FF]/50 hover:text-white'
-                      }`}
+                      className={`rounded-full border px-3.5 py-1.5 text-xs transition-colors ${previewModule === p.key
+                        ? 'border-[#28D7FF] bg-[#1677FF]/25 text-[#28D7FF]'
+                        : 'border-white/15 bg-[#0B172C] text-[#A8BCD6] hover:border-[#28D7FF]/50 hover:text-white'
+                        }`}
                     >
                       {p.title}
                     </button>

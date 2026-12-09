@@ -16,6 +16,15 @@ import { getRiskStyle } from '../../utils/riskHelpers';
 
 const CHENNAI_VIEWPORT_CENTER = [13.0827, 80.2707];
 
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 const BASEMAPS = {
   satellite: {
     label: 'Satellite',
@@ -85,10 +94,13 @@ function MapLifecycleAndTelemetry({ onTelemetryChange }) {
   const map = useMap();
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      map?.invalidateSize?.();
-    }, 120);
-    return () => clearTimeout(timer);
+    const refreshSize = () => map?.invalidateSize?.();
+    const timer = setTimeout(refreshSize, 120);
+    window.addEventListener('resize', refreshSize);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('resize', refreshSize);
+    };
   }, [map]);
 
   useMapEvents({
@@ -291,11 +303,11 @@ export default function ChennaiRiskMap({
               }}
               onEachFeature={(feature, layer) => {
                 const props = feature?.properties || {};
-                const title = props.name || props.river_name || 'Chennai Spatial Feature';
+                const title = escapeHtml(props.name || props.river_name || 'Chennai Spatial Feature');
                 const extra = [
-                  props.metric_label,
-                  props.area_sq_km ? `${props.area_sq_km} km²` : null,
-                  props.dataset_source ? `Source: ${props.dataset_source}` : null,
+                  props.metric_label ? escapeHtml(props.metric_label) : null,
+                  props.area_sq_km ? `${escapeHtml(props.area_sq_km)} km²` : null,
+                  props.dataset_source ? `Source: ${escapeHtml(props.dataset_source)}` : null,
                 ]
                   .filter(Boolean)
                   .join(' · ');
@@ -315,8 +327,12 @@ export default function ChennaiRiskMap({
               const [lon, lat] = feat.geometry.coordinates;
               const props = feat.properties || {};
               const isHotspot = normalizedModule === 'hotspots';
-              const score = props.risk_score ?? (isHotspot ? 0.72 : 0.35);
-              const style = getRiskStyle(score);
+              const hasNumericRisk = props.risk_score != null;
+              const markerColor = isHotspot
+                ? '#F97316'
+                : hasNumericRisk
+                  ? getRiskStyle(props.risk_score).hex
+                  : '#28D7FF';
               const isSelected = props.location_id && selectedLocation?.id === props.location_id;
 
               return (
@@ -325,9 +341,9 @@ export default function ChennaiRiskMap({
                   center={[lat, lon]}
                   radius={isSelected ? 11 : isHotspot ? 5 : 7}
                   pathOptions={{
-                    color: isSelected ? '#FFFFFF' : isHotspot ? '#F97316' : style.hex,
+                    color: isSelected ? '#FFFFFF' : markerColor,
                     weight: isSelected ? 2.5 : 1.5,
-                    fillColor: isHotspot ? '#F97316' : style.hex,
+                    fillColor: markerColor,
                     fillOpacity: 0.72,
                   }}
                   eventHandlers={{
@@ -481,7 +497,9 @@ export default function ChennaiRiskMap({
             <span>
               <strong className="font-medium text-amber-300">Demo Mock Viewport (`is_mock: true`):</strong>{' '}
               <span className="text-[#C8D6E8]">
-                {layerResponse?.fallback_reason || 'Synthetic placeholder pins shown'}
+                {layerResponse?._fallback_reason ||
+                  layerResponse?.fallback_reason ||
+                  'Synthetic placeholder pins shown'}
               </span>
             </span>
           )}

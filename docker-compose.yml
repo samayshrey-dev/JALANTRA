@@ -32,6 +32,7 @@ services:
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1,backend}
       DATABASE_URL: ${DATABASE_URL:-postgis://jalnetra_user:jalnetra_dev_pass@db:5432/jalnetra_db}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
+      CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
       DEFAULT_STUDY_CITY: ${DEFAULT_STUDY_CITY:-Chennai}
       DEFAULT_STUDY_REGION: ${DEFAULT_STUDY_REGION:-Tamil Nadu, India}
       DEFAULT_ADMIN_AUTHORITY: ${DEFAULT_ADMIN_AUTHORITY:-Greater Chennai Corporation}
@@ -51,6 +52,12 @@ services:
       - ./backend:/app
       - ./ml_integration:/ml_integration:ro
       - ./gis_data:/gis_data
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/', timeout=3)\""]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
 
 volumes:
   postgres_data:

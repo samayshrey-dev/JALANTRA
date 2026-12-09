@@ -1,6 +1,7 @@
 import csv
 import io
 import json
+import logging
 from collections import OrderedDict
 from pathlib import Path
 from django.conf import settings
@@ -31,6 +32,56 @@ from jalnetra_backend.validators import (
     validate_uuid_param,
 )
 from .models import EnvironmentalData
+
+logger = logging.getLogger('jalnetra.analytics')
+
+STATIC_GIS_OVERLAYS = {
+    'hotspots': {
+        'filename': 'chennai_flood_hotspots_combined_4326.geojson',
+        'spatial_resolution': 'point_observation',
+        'dataset_source': 'GCC 2015 & 2020 Flood Hotspots',
+    },
+    'rivers': {
+        'filename': 'chennai_rivers_4326.geojson',
+        'spatial_resolution': 'waterway_line',
+        'dataset_source': 'OpenStreetMap Chennai Waterways',
+    },
+    'gwr_blocks': {
+        'filename': 'chennai_gwr_blocks_4326.geojson',
+        'spatial_resolution': 'block',
+        'dataset_source': 'CGWB / TN SW GW Ground Water Resource Blocks',
+    },
+}
+
+
+def _load_static_overlay_features(module_key):
+    """Safely load verified EPSG:4326 static GIS overlay GeoJSON from configured path candidates."""
+    meta = STATIC_GIS_OVERLAYS[module_key]
+    filename = meta['filename']
+    candidates = []
+    custom_dir = settings.JALNETRA_CONFIG.get('GIS_PROCESSED_DIR')
+    if custom_dir:
+        candidates.append(Path(custom_dir) / filename)
+    candidates.append(Path('/gis_data/processed') / filename)
+    candidates.append(Path(settings.BASE_DIR).parent / 'gis_data' / 'processed' / filename)
+
+    for path in candidates:
+        if path.exists():
+            try:
+                doc = json.loads(path.read_text(encoding='utf-8'))
+            except (OSError, ValueError) as exc:
+                logger.warning('Malformed GIS overlay %s: %s', path, exc)
+                return []
+            features = doc.get('features', []) if isinstance(doc, dict) else []
+            for feat in features:
+                props = feat.setdefault('properties', {})
+                props['is_mock'] = False
+                props['spatial_resolution'] = meta['spatial_resolution']
+                props['dataset_source'] = meta['dataset_source']
+                props['observation_only'] = True
+                props['risk_score'] = None
+            return features
+    return []
 
 
 class DashboardAnalyticsView(APIView):
@@ -233,99 +284,16 @@ class RiskMapGeoJSONView(APIView):
             request.query_params.get('simplify'), 'simplify', default=True
         )
 
-        # Static verified overlay GeoJSON layers (2015/2020 flood hotspots & OSM rivers)
-        if module == 'hotspots':
-            path = Path('/gis_data/processed/chennai_flood_hotspots_combined_4326.geojson')
-            if path.exists():
-                doc = json.loads(path.read_text(encoding='utf-8'))
-                for f in doc.get('features', []):
-                    props = f.setdefault('properties', {})
-                    props['is_mock'] = False
-                    props['spatial_resolution'] = 'point_observation'
-                    props['dataset_source'] = 'GCC 2015 & 2020 Flood Hotspots'
-                    props['observation_only'] = True
-                    props['risk_score'] = None
-                return Response(
-                    {
-                        'type': 'FeatureCollection',
-                        'crs': settings.JALNETRA_CONFIG['DEFAULT_GEOJSON_CRS'],
-                        'study_city': city,
-                        'module': 'hotspots',
-                        'is_mock': False,
-                        'features': doc.get('features', []),
-                    }
-                )
+        # Static verified overlay GeoJSON layers (2015/2020 flood hotspots, OSM rivers, GWR blocks)
+        if module in STATIC_GIS_OVERLAYS:
             return Response(
                 {
                     'type': 'FeatureCollection',
                     'crs': settings.JALNETRA_CONFIG['DEFAULT_GEOJSON_CRS'],
                     'study_city': city,
-                    'module': 'hotspots',
+                    'module': module,
                     'is_mock': False,
-                    'features': [],
-                }
-            )
-
-        if module == 'rivers':
-            path = Path('/gis_data/processed/chennai_rivers_4326.geojson')
-            if path.exists():
-                doc = json.loads(path.read_text(encoding='utf-8'))
-                for f in doc.get('features', []):
-                    props = f.setdefault('properties', {})
-                    props['is_mock'] = False
-                    props['dataset_source'] = 'OpenStreetMap Chennai Waterways'
-                    props['observation_only'] = True
-                    props['risk_score'] = None
-                return Response(
-                    {
-                        'type': 'FeatureCollection',
-                        'crs': settings.JALNETRA_CONFIG['DEFAULT_GEOJSON_CRS'],
-                        'study_city': city,
-                        'module': 'rivers',
-                        'is_mock': False,
-                        'features': doc.get('features', []),
-                    }
-                )
-            return Response(
-                {
-                    'type': 'FeatureCollection',
-                    'crs': settings.JALNETRA_CONFIG['DEFAULT_GEOJSON_CRS'],
-                    'study_city': city,
-                    'module': 'rivers',
-                    'is_mock': False,
-                    'features': [],
-                }
-            )
-
-        if module == 'gwr_blocks':
-            path = Path('/gis_data/processed/chennai_gwr_blocks_4326.geojson')
-            if path.exists():
-                doc = json.loads(path.read_text(encoding='utf-8'))
-                for f in doc.get('features', []):
-                    props = f.setdefault('properties', {})
-                    props['is_mock'] = False
-                    props['spatial_resolution'] = 'block'
-                    props['dataset_source'] = 'CGWB / TN SW GW Ground Water Resource Blocks'
-                    props['observation_only'] = True
-                    props['risk_score'] = None
-                return Response(
-                    {
-                        'type': 'FeatureCollection',
-                        'crs': settings.JALNETRA_CONFIG['DEFAULT_GEOJSON_CRS'],
-                        'study_city': city,
-                        'module': 'gwr_blocks',
-                        'is_mock': False,
-                        'features': doc.get('features', []),
-                    }
-                )
-            return Response(
-                {
-                    'type': 'FeatureCollection',
-                    'crs': settings.JALNETRA_CONFIG['DEFAULT_GEOJSON_CRS'],
-                    'study_city': city,
-                    'module': 'gwr_blocks',
-                    'is_mock': False,
-                    'features': [],
+                    'features': _load_static_overlay_features(module),
                 }
             )
 

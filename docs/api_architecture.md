@@ -34,10 +34,20 @@
 
 ## 3. Endpoints Specification
 
-### 3.1 Authentication (`/api/v1/auth/`)
-- **`POST /api/v1/auth/login/`**: Authenticate user and issue JWT `access` / `refresh` tokens plus user role.
-- **`POST /api/v1/auth/refresh/`**: Refresh expired `access` token.
-- **`GET /api/v1/auth/me/`**: Return current authenticated user profile (`id`, `username`, `role`).
+### 3.0 Health & Readiness
+- **`GET /api/v1/health/`**: Public liveness probe reporting `status` (`ok` | `degraded`), `study_city`, `geojson_crs`, `allow_mock_ml`, `db_connected`, `postgis_version`, `gdal_available`, and `gdal_version`.
+- **`GET /api/v1/ready/`**: Public readiness probe verifying PostgreSQL connectivity, PostGIS extension, GDAL availability, and zero pending Django migrations (`200 ready` vs `503 not_ready`).
+
+---
+
+### 3.1 Authentication & RBAC (`/api/v1/auth/`)
+- **`POST /api/v1/auth/login/`**: Authenticate user and issue JWT `access` (15m default) + `refresh` (7d rotating) tokens plus user profile & role.
+- **`POST /api/v1/auth/register/`**: Self-registration endpoint strictly forcing `role='viewer'` (ignores any passed role privileges).
+- **`POST /api/v1/auth/refresh/`**: Rotate refresh token (`ROTATE_REFRESH_TOKENS=True`), issue new `access`/`refresh`, and blacklist the previous token.
+- **`POST /api/v1/auth/logout/`**: Blacklist active `refresh` token via `rest_framework_simplejwt.token_blacklist`.
+- **`GET|PATCH /api/v1/auth/me/`**: Retrieve or update own organization/email; self-modifying `role`, `is_staff`, or `is_superuser` returns `403 permission_denied`.
+- **`GET|POST /api/v1/auth/users/`** *(Admin only)*: Paginated user administration directory and user provisioning (`admin` | `analyst` | `viewer`).
+- **`GET|PATCH /api/v1/auth/users/{id}/`** *(Admin only)*: Manage user role or active status; blocks self-demotion or self-deactivation (`400`).
 
 ---
 
@@ -154,14 +164,18 @@
 
 ---
 
-### 3.10 Alerts
-- **`GET /api/v1/alerts/`**: Filterable by `city`, `status` (`active`, `acknowledged`, `resolved`), `severity`, `module`.
-- **`PATCH /api/v1/alerts/{id}/acknowledge/`**: Authenticated `analyst`/`admin` marks alert acknowledged with timestamp and user ID.
-- **`PATCH /api/v1/alerts/{id}/resolve/`**: Authenticated `analyst`/`admin` resolves an alert.
+### 3.10 Alerts & Audit Trail
+- **`GET /api/v1/alerts/`**: Paginated alerts isolated from mock fixtures (`include_mock=false` default); filterable by `city`, `status` (`active`, `acknowledged`, `resolved`), `severity`, `module`, `location_id`, `from`, and `to`; returns `status_counts`.
+- **`GET /api/v1/alerts/{id}/`**: Full alert record with `source_type` (`observation_rule`, `ml_prediction`, `demo_fixture`), `source_reference`, `prediction_summary`, and immutable `audit_history`.
+- **`PATCH /api/v1/alerts/{id}/acknowledge/`**: Authenticated `analyst`/`admin` (`403` for `viewer`) acknowledges an active alert with optional `note`, appending an `AlertAuditLog` entry.
+- **`PATCH /api/v1/alerts/{id}/resolve/`**: Authenticated `analyst`/`admin` (`403` for `viewer`) resolves an alert with optional `note`, archiving into `AlertAuditLog`.
+- **`POST /api/v1/alerts/sync-observations/`** *(Admin only)*: Evaluates real Chennai BIS IS 10500:2012 station exceedances (`Nitrate > 45 mg/L` or `TDS > 2000 mg/L`) idempotently into verified `Alert` records.
 
 ---
 
-### 3.11 Analytics & Reports
-- **`GET /api/v1/analytics/trends/`**: Time-series aggregation of historical observations vs. predictions for Recharts visualizations.
-- **`GET /api/v1/analytics/reports/export/`**: Generates downloadable JSON or CSV reports with explicit dataset provenance (`source`, `date`, `resolution`, `licence`) and `is_mock` flags.
+### 3.11 Analytics, Provenance & Reports
+- **`GET /api/v1/locations/datasets/`** & **`GET /api/v1/analytics/provenance/`**: Complete provenance registry (`source_organization`, `dataset_date`, `spatial_resolution`, `licence`, `is_mock`, and linked record counts).
+- **`GET /api/v1/scarcity/reservoirs/`**: CMWSSB 6-reservoir (`Poondi`, `Cholavaram`, `Red Hills`, `Chembarambakkam`, `Kannankottai-Thervoy Kandigai`, `Veeranam`) macro storage, inflow/outflow, and city-level supply-demand gap.
+- **`GET /api/v1/analytics/trends/`**: Historical observation series separated cleanly from predictions (`report_type=historical|predictions|all`).
+- **`GET /api/v1/analytics/reports/export/`**: Downloadable CSV or JSON reports (`format=csv|json`, `report_type`, `module`, `from`, `to`) carrying dataset provenance and `is_mock` flags.
 - **`GET /api/v1/ml/health/`**: Reports loaded `ModelVersion` statuses across the 4 modules (`loaded` vs. `mock_fallback` vs. `unavailable`).

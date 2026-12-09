@@ -1,52 +1,106 @@
-# JALNETRA — AI-Powered Urban Water Crisis Prediction System
+# JALNETRA — AI-Powered Urban Water Crisis Prediction & Decision-Support System
 
-JALNETRA is a modular urban water risk analytics and prediction platform focused initially on **Chennai, Tamil Nadu, India**, using **Greater Chennai Corporation (GCC)** administrative geography (`City -> Zone -> Ward -> Monitoring Station`) as its reference hierarchy while remaining extensible to other cities.
+JALNETRA is a full-stack geospatial urban water analytics and decision-support platform anchored on **Chennai, Tamil Nadu, India**, using **Greater Chennai Corporation (GCC)** administrative geography (`City -> Zone -> Ward -> Monitoring Station`) with strict data provenance, spatial resolution honesty, and ML-contract isolation.
 
-## Core Risk Modules
+---
 
-1. **Groundwater Depletion** — Analyzes borewell/piezometer depth (`m bgl`), tracks depletion trends, and estimates future groundwater conditions.
-2. **Water Scarcity** — Analyzes urban water availability, compares supply vs. demand (`MLD`), and identifies shortage-prone areas.
-3. **Urban Flood Susceptibility** — Identifies flood-prone areas using rainfall, elevation, slope, and drainage indicators. *(Susceptibility mapping only — NOT real-time flood forecasting.)*
-4. **Water Contamination** — Analyzes water-quality indicators (`pH`, `TDS`, `turbidity`, `dissolved oxygen`, `nitrate`, `fecal coliform`) and classifies contamination risk only where supported by validated evidence.
+## Current Project Status (`Samay` Branch)
 
-## Initial Study Area Configuration
+- **Phase 1 — Foundation & Architecture**: Complete (system design, schema, REST contracts, `AGENTS.md`, ML contracts).
+- **Phase 2 — React + Vite Frontend**: Complete (deep-ocean UI, custom primitives, Recharts analytics, Leaflet spatial console).
+- **Phase 3 — Dockerized Django + PostGIS Backend**: Complete (Python 3.12 container, PostGIS 3.4 / PostgreSQL 16, GeoDjango/GDAL 3.10, DRF apps).
+- **Phase 4 (4A–4F) — Verified Chennai GIS Data, Live Analytics, Auth/RBAC & Production Readiness**: Complete
+  - Verified Chennai GCC 2022 200 wards + 15 zones, 16 CGWB GWR blocks, 64 CGWB groundwater stations (`1,064` records), 6 CMWSSB reservoirs (`1,986` daily records), CFLOWS/GCC SWD flood layers + `272` 2015/2020 flood hotspots, `2,138` TN SW GW groundwater-quality & `169` CPCB surface-water samples, plus IMD rainfall (`3,287` district-daily records).
+  - Full-stack JWT auth (short-lived access tokens, rotating single-use refresh tokens, logout blacklisting), 3-role RBAC (`viewer`, `analyst`, `admin`), immutable `AlertAuditLog`, automated `sync_observation_alerts` (BIS IS 10500:2012 exceedance screening), WhiteNoise + Gunicorn production config, `/api/v1/health/` & `/api/v1/ready/`, and sensitivity-filtered structured logging.
+- **Phase 5 — Trained ML Models (Member 1 Dependency)**: Pending Member 1 trained artifacts (`ml_integration/artifacts/`). Existing prediction endpoints run strictly behind `ml_integration/contracts/` using clearly tagged `is_mock: true` (`mock-stub-v0`) adapters unless `ALLOW_MOCK_ML=false`.
 
-- **Default City**: `Chennai`
-- **Region / Country**: `Tamil Nadu, India`
-- **Reference Geography**: Greater Chennai Corporation (GCC) zones and wards, plus groundwater/surface/quality monitoring stations
-- **GeoJSON CRS**: `EPSG:4326` (WGS 84) for API exchange; local projected CRS configured per study city after dataset verification (do not assume or hardcode a single projected CRS globally)
-- **Data Provenance Policy**: Every dataset must record its source, date, spatial resolution, and licence. Station-level or district-level datasets must never be misrepresented as complete ward-level coverage.
+---
 
-## Repository Structure
+## Core Risk Modules & Integrity Boundaries
 
-```text
-Jalentra/
-├── AGENTS.md                 # Mandatory development, scientific integrity & Git rules
-├── README.md                 # Project overview & setup prerequisites
-├── .gitignore                # Excludes secrets, .env, venvs, node_modules, model binaries
-├── .env.example              # Environment variable template (no real secrets)
-├── docs/                     # Phase 1 architecture, database schema, and API specifications
-├── ml_integration/           # Member 1 <-> Member 2 ML contracts, adapters, and artifact staging
-├── gis_data/                 # Raw/processed spatial datasets and GeoPandas/Shapely scripts
-├── frontend/                 # React.js + Vite + JavaScript frontend (Phase 2)
-└── backend/                  # Django + DRF + GeoDjango backend (Phase 3)
+1. **Groundwater Depletion (`/groundwater`)**: Multi-year (`1Y` / `5Y` / `10Y` / `All`) CGWB station depth series (`m bgl`), multi-station comparison, min/median/max statistics, and IMD district rainfall correlation overlay *(station-level resolution)*.
+2. **Water Scarcity (`/scarcity`)**: CMWSSB 6-reservoir (`Poondi`, `Cholavaram`, `Red Hills`, `Chembarambakkam`, `Kannankottai-Thervoy Kandigai`, `Veeranam`) storage, capacity %, inflow/outflow, and city-level supply-demand comparison *(city/six-reservoir resolution only — no fabricated ward demand)*.
+3. **Urban Flood Susceptibility (`/flooding`)**: Static susceptibility indicators (`GCC` SWD density, FABDEM elevation, CFLOWS hazard overlap, 2015/2020 hotspots) *(susceptibility mapping only — NOT real-time flood forecasting)*.
+4. **Water Contamination (`/contamination`)**: TN SW GW (`2,138` records) and CPCB surface (`169` records) monitoring (`TDS`, `Nitrate`, `pH`, `Turbidity`, `DO`, `Fecal Coliform`) separated cleanly with completeness metrics *(never claims drinking-water potability without laboratory verification)*.
+
+---
+
+## Quickstart (Development Stack)
+
+### 1. Start PostgreSQL/PostGIS & Django Backend (Docker Compose)
+
+```powershell
+# Copy environment templates first (never commit real .env files)
+copy backend\.env.example backend\.env
+copy frontend\.env.example frontend\.env
+
+# Build and start PostgreSQL 16 + PostGIS 3.4 and Django 5.1 (Python 3.12 + GDAL)
+docker compose up -d --build
 ```
 
-## Project Phases
+Verify liveness and readiness:
+- Health check: `http://localhost:8000/api/v1/health/`
+- Readiness check (DB + PostGIS + GDAL + zero pending migrations): `http://localhost:8000/api/v1/ready/`
 
-- **Phase 1: Foundation & Architecture** *(Complete)* — Git setup (`Samay`), `AGENTS.md`, system/DB/API/ML specifications, Chennai configuration, and directory scaffolding.
-- **Phase 2: Frontend Development** *(Pending)* — React + Vite (JSX), Tailwind CSS, React Router, Recharts, React Leaflet with explicitly tagged mock adapters.
-- **Phase 3: Backend & Database** *(Pending)* — Django + DRF + PostgreSQL/PostGIS models, location-first endpoints, validation, and automated tests.
-- **Phase 4: GIS Integration** *(Pending)* — Verified GCC ward/zone boundaries and GeoJSON/PostGIS spatial queries.
-- **Phase 5: ML Integration** *(Pending)* — Connecting Member 1's trained models behind the four separate inference contracts.
-- **Phase 6: Testing, Optimization & Deployment** *(Pending)*
+### 2. Start React + Vite Frontend (Local Node.js)
 
-## Setup Prerequisites (Before Phase 2 / Phase 3)
+```powershell
+npm --prefix frontend install
+npm --prefix frontend run dev
+```
 
-1. **Node.js & npm**: Verified locally (`Node v22.17.0`, `npm 11.1.0`) for Phase 2 frontend work.
-2. **Python 3.11 or 3.12 (Action Required)**: Currently `python` on `PATH` points only to the inaccessible Windows Store alias (`Microsoft\WindowsApps\python.exe`) and `py` is not installed. Install an official Python 3.11/3.12 distribution and add it to `PATH` before Phase 3.
-3. **PostgreSQL + PostGIS & GDAL/GEOS/PROJ**: Do not install complex GeoDjango/GDAL dependencies until Python installation and OS wheel compatibility are verified in Phase 3.
+Frontend serves on `http://localhost:5173/` and connects to `VITE_API_BASE_URL` (`http://localhost:8000/api/v1`).
+
+### 3. Optional Alert Rule Sync & Admin Setup
+
+```powershell
+# Create an initial admin account (interactive prompt)
+docker compose exec backend python manage.py createsuperuser --role admin
+
+# Generate verified BIS IS 10500:2012 station screening alerts (idempotent)
+docker compose exec -T backend python manage.py sync_observation_alerts
+```
+
+---
+
+## Production Configuration Summary
+
+Use the production Compose override (`docker-compose.prod.yml`) with a strong environment file (`DJANGO_DEBUG=false`):
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file backend/.env up -d --build
+```
+
+Production hardening details, TLS/cookie overrides, **JWT `localStorage` XSS trade-offs**, Docker troubleshooting, and **PostgreSQL/PostGIS backup & restore commands** are documented in [docs/deployment_and_operations.md](./docs/deployment_and_operations.md).
+
+---
+
+## Testing & Verification Commands
+
+```powershell
+# Backend Django system checks & full pytest suite (inside PostGIS/GDAL container)
+docker compose exec -T backend python manage.py check
+docker compose exec -T backend pytest -v
+
+# Frontend Vitest suite & production Vite build
+npm --prefix frontend test -- --run
+npm --prefix frontend run build
+
+# Docker Compose syntax validation
+docker compose config
+```
+
+---
+
+## Documentation Index
+
+- **Deployment, Security, Backups & Troubleshooting**: [docs/deployment_and_operations.md](./docs/deployment_and_operations.md)
+- **REST API Contracts (`/api/v1/`)**: [docs/api_architecture.md](./docs/api_architecture.md)
+- **System Architecture**: [docs/architecture.md](./docs/architecture.md)
+- **Database Schema & Provenance**: [docs/database_schema.md](./docs/database_schema.md)
+- **Verified Chennai Data Inventory & CRS Policy**: [docs/data_sources.md](./docs/data_sources.md)
+- **ML Integration Handoff (Member 1 ↔ Member 2)**: [ml_integration/README.md](./ml_integration/README.md)
 
 ## Git Workflow
 
-All work is committed and pushed exclusively to the `Samay` branch (`origin/Samay`). Never push directly to `main` or `master`.
+Commit and push strictly to **`origin/Samay`**. Never push directly to `main` or `master`, and never commit `.env`, raw GIS downloads (`gis_data/raw/`), or model weights (`ml_integration/artifacts/`).
