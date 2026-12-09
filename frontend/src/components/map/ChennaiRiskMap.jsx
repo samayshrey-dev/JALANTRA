@@ -422,14 +422,16 @@ const ChennaiRiskMap = forwardRef(function ChennaiRiskMap(
   return (
     <div
       ref={containerRef}
-      className="relative overflow-hidden rounded border border-white/[0.11] bg-[#040914] shadow-2xl"
+      className={`relative overflow-hidden rounded border border-white/[0.11] bg-[#040914] shadow-2xl ${
+        heightPx ? '' : 'h-full w-full'
+      }`}
     >
       <div
         className={`w-full ${heightClass}`}
         style={
           heightPx
             ? { height: `${heightPx}px`, minHeight: `${Math.min(heightPx, 240)}px` }
-            : undefined
+            : { minHeight: '280px' }
         }
       >
         <MapContainer

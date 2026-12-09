@@ -139,48 +139,69 @@ export function findFeatureByLocationId(features = [], locationId) {
 export function animateMapCamera(map, target, { reducedMotion = false } = {}) {
   if (!map || !target) return false;
 
+  // Prevent Leaflet Invalid LatLng (NaN, NaN) when map sits in a hidden/zero-size container
+  if (typeof map.getSize === 'function') {
+    const size = map.getSize();
+    if (!size || size.x <= 0 || size.y <= 0) {
+      map.invalidateSize?.();
+      const refreshed = map.getSize();
+      if (!refreshed || refreshed.x <= 0 || refreshed.y <= 0) {
+        return false;
+      }
+    }
+  }
+
   const duration = reducedMotion ? 0 : (target.duration ?? 1.15);
   const padding = target.padding || [36, 36];
   const maxZoom = target.maxZoom ?? 14;
 
-  if (target.bounds) {
-    if (!reducedMotion && typeof map.flyToBounds === 'function') {
-      map.flyToBounds(target.bounds, {
-        padding,
-        maxZoom,
-        duration,
-        easeLinearity: 0.25,
-      });
-      return true;
-    }
-    if (typeof map.fitBounds === 'function') {
-      map.fitBounds(target.bounds, {
-        padding,
-        maxZoom,
-        animate: !reducedMotion,
-      });
-      return true;
-    }
-    if (typeof map.setView === 'function') {
+  try {
+    if (target.bounds) {
       const [[lat1, lng1], [lat2, lng2]] = target.bounds;
-      map.setView([(lat1 + lat2) / 2, (lng1 + lng2) / 2], target.zoom ?? 12);
-      return true;
+      if (![lat1, lng1, lat2, lng2].every((v) => typeof v === 'number' && Number.isFinite(v))) {
+        return false;
+      }
+      if (!reducedMotion && typeof map.flyToBounds === 'function') {
+        map.flyToBounds(target.bounds, {
+          padding,
+          maxZoom,
+          duration,
+          easeLinearity: 0.25,
+        });
+        return true;
+      }
+      if (typeof map.fitBounds === 'function') {
+        map.fitBounds(target.bounds, {
+          padding,
+          maxZoom,
+          animate: !reducedMotion,
+        });
+        return true;
+      }
+      if (typeof map.setView === 'function') {
+        map.setView([(lat1 + lat2) / 2, (lng1 + lng2) / 2], target.zoom ?? 12);
+        return true;
+      }
     }
-  }
 
-  if (Array.isArray(target.center) && target.center.length === 2) {
-    const zoom = target.zoom ?? CHENNAI_DEFAULT_ZOOM;
-    if (!reducedMotion && typeof map.flyTo === 'function') {
-      map.flyTo(target.center, zoom, {
-        duration,
-        easeLinearity: 0.25,
-      });
-      return true;
+    if (Array.isArray(target.center) && target.center.length === 2) {
+      const [lat, lng] = target.center;
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
+      const zoom = target.zoom ?? CHENNAI_DEFAULT_ZOOM;
+      if (!reducedMotion && typeof map.flyTo === 'function') {
+        map.flyTo(target.center, zoom, {
+          duration,
+          easeLinearity: 0.25,
+        });
+        return true;
+      }
+      if (typeof map.setView === 'function') {
+        map.setView(target.center, zoom, reducedMotion ? { animate: false } : undefined);
+        return true;
+      }
     }
-    if (typeof map.setView === 'function') {
-      map.setView(target.center, zoom, reducedMotion ? { animate: false } : undefined);
-      return true;
-    }
+  } catch {
+    return false;
   }
 
   return false;

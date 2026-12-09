@@ -143,6 +143,18 @@ describe('Phase M2 Map Choreography Engine & GIS Layer Cache', () => {
     const setViewOnlyMap = { setView: vi.fn() };
     expect(animateMapCamera(setViewOnlyMap, { bounds: collBounds.bounds })).toBe(true);
     expect(setViewOnlyMap.setView).toHaveBeenCalledTimes(1);
+
+    // Zero-size / hidden container guard prevents Leaflet Invalid LatLng (NaN, NaN) crash
+    const hiddenMap = {
+      getSize: () => ({ x: 0, y: 0 }),
+      invalidateSize: vi.fn(),
+      flyToBounds: vi.fn(),
+    };
+    expect(animateMapCamera(hiddenMap, { bounds: collBounds.bounds })).toBe(false);
+    expect(hiddenMap.flyToBounds).not.toHaveBeenCalled();
+
+    // Non-finite coordinate guard
+    expect(animateMapCamera(mapStub, { center: [NaN, 80.2] })).toBe(false);
   });
 
   it('renders multiple cached GIS layers concurrently and executes imperative & declarative camera targets', async () => {
