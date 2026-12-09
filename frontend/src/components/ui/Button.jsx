@@ -1,12 +1,14 @@
+import { Loader2 } from 'lucide-react';
+
 const VARIANTS = {
   primary:
-    'border border-[#1677FF] bg-[#1677FF] text-white hover:bg-[#2B85FF] shadow-[0_6px_20px_rgba(22,119,255,0.28)] active:translate-y-px',
+    'border border-[#1677FF] bg-[#1677FF] text-white hover:bg-[#2B85FF] shadow-[0_4px_14px_rgba(22,119,255,0.22)] active:scale-[0.985]',
   secondary:
-    'border border-white/15 bg-[#0B172C] text-[#F4F8FF] hover:border-[#28D7FF]/60 hover:text-[#28D7FF] active:translate-y-px',
+    'border border-white/15 bg-[#081529] text-[#F4F8FF] hover:border-[#28D7FF]/55 hover:text-[#28D7FF] active:scale-[0.985]',
   ghost:
-    'border border-transparent bg-transparent text-[#A8BCD6] hover:bg-white/5 hover:text-white',
+    'border border-transparent bg-transparent text-[#A8BCD6] hover:bg-white/[0.06] hover:text-white active:scale-[0.985]',
   danger:
-    'border border-rose-500/35 bg-rose-500/15 text-rose-200 hover:bg-rose-500/25 active:translate-y-px',
+    'border border-rose-500/35 bg-rose-500/15 text-rose-200 hover:bg-rose-500/25 active:scale-[0.985]',
 };
 
 const SIZES = {
@@ -21,17 +23,23 @@ export default function Button({
   type = 'button',
   className = '',
   disabled = false,
+  loading = false,
   children,
   ...rest
 }) {
+  const isDisabled = disabled || loading;
+
   return (
     <button
       type={type}
-      disabled={disabled}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-full font-medium transition-all focus:outline-none focus:ring-2 focus:ring-[#28D7FF]/50 disabled:cursor-not-allowed disabled:opacity-50 ${VARIANTS[variant] || VARIANTS.primary
-        } ${SIZES[size] || SIZES.md} ${className}`}
+      disabled={isDisabled}
+      aria-busy={loading || undefined}
+      className={`inline-flex items-center justify-center gap-1.5 rounded-full font-medium transition-[background-color,border-color,color,transform] duration-150 focus:outline-none focus:ring-2 focus:ring-[#28D7FF]/50 disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 ${
+        VARIANTS[variant] || VARIANTS.primary
+      } ${SIZES[size] || SIZES.md} ${className}`}
       {...rest}
     >
+      {loading && <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden="true" />}
       {children}
     </button>
   );

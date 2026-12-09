@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { POPOVER_VARIANTS } from '../../motion/motionTokens';
 
 export default function Tooltip({ content, children, position = 'top' }) {
   const [visible, setVisible] = useState(false);
@@ -17,14 +19,20 @@ export default function Tooltip({ content, children, position = 'top' }) {
       onBlur={() => setVisible(false)}
     >
       {children}
-      {visible && content && (
-        <span
-          role="tooltip"
-          className={`pointer-events-none absolute z-40 w-max max-w-[240px] rounded border border-white/20 bg-[#050C1A] px-2.5 py-1.5 text-[11px] leading-snug text-[#F4F8FF] shadow-xl ${posClass}`}
-        >
-          {content}
-        </span>
-      )}
+      <AnimatePresence>
+        {visible && content && (
+          <motion.span
+            role="tooltip"
+            variants={POPOVER_VARIANTS}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+            className={`pointer-events-none absolute z-40 w-max max-w-[240px] rounded border border-white/20 bg-[#040914] px-2.5 py-1.5 text-[11px] leading-snug text-[#F4F8FF] shadow-xl ${posClass}`}
+          >
+            {content}
+          </motion.span>
+        )}
+      </AnimatePresence>
     </span>
   );
 }

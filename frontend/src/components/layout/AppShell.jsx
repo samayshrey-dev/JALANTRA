@@ -30,7 +30,7 @@ export default function AppShell({ children }) {
 
   return (
     <div
-      className={`flex min-h-screen bg-[#050C1A] text-[#F4F8FF] ${prefs.reducedMotion ? 'reduce-motion' : ''
+      className={`flex min-h-screen bg-[#040914] text-[#F4F8FF] ${prefs.reducedMotion ? 'reduce-motion' : ''
         }`}
     >
       <a
@@ -41,7 +41,7 @@ export default function AppShell({ children }) {
       </a>
       <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
-      <div className="relative flex min-w-0 flex-1 flex-col bg-[radial-gradient(ellipse_at_top_right,rgba(22,119,255,0.09),transparent_55%)]">
+      <div className="relative flex min-w-0 flex-1 flex-col">
         <TopHeader onMenuOpen={() => setSidebarOpen(true)} />
 
         <main id="main-content" className="mx-auto w-full max-w-[1340px] flex-1 space-y-6 px-4 py-6 sm:px-8">
@@ -49,7 +49,7 @@ export default function AppShell({ children }) {
           {children}
         </main>
 
-        <footer className="border-t border-white/10 bg-[#050C1A]/90 px-4 py-3.5 text-xs text-[#7E96B5] sm:px-8">
+        <footer className="border-t border-white/[0.08] bg-[#040914] px-4 py-3.5 text-xs text-[#7E96B5] sm:px-8">
           <div className="mx-auto flex max-w-[1340px] flex-wrap items-center justify-between gap-2">
             <span>
               JALNETRA® · Chennai, Tamil Nadu (GCC Reference) · Provisional 0.00–1.00 ML Risk Scale

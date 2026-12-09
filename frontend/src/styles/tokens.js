@@ -1,20 +1,21 @@
 /**
- * JALNETRA Editorial Design Tokens
- * Inspired by calm, human-centered editorial platforms with deep-ocean blue accents.
+ * JALNETRA Geospatial Editorial Design Tokens
+ * Restrained obsidian-navy surfaces paired with crisp cyan/electric-blue data accents
+ * and 1px hairline separation rather than noisy boxed cards.
  */
 export const DESIGN_TOKENS = {
   colors: {
     brandPrimary: '#1677FF',
     brandSecondary: '#28D7FF',
-    bgPrimary: '#060F1E',
-    bgSecondary: '#0A172B',
-    bgElevated: '#0B1F3A',
+    bgPrimary: '#040914',
+    bgSecondary: '#071122',
+    bgElevated: '#0B1B34',
     paperLight: '#F7F9FC',
     inkDark: '#0B1F3A',
-    textPrimary: '#F5F8FF',
-    textMuted: '#91A4BC',
-    borderSubtle: '#172B47',
-    borderActive: '#24466D',
+    textPrimary: '#F4F8FF',
+    textMuted: '#8DA3C0',
+    borderSubtle: 'rgba(148, 197, 255, 0.11)',
+    borderActive: 'rgba(40, 215, 255, 0.42)',
     success: '#34D399',
     warning: '#FBBF24',
     error: '#F43F5E',
@@ -26,12 +27,12 @@ export const DESIGN_TOKENS = {
     gridGap: 'gap-4',
   },
   typography: {
-    display: 'font-normal tracking-[-0.04em] text-[#F5F8FF]',
-    pageHeading: 'text-xl font-medium tracking-[-0.03em] text-[#F5F8FF] sm:text-2xl',
-    sectionHeading: 'text-sm font-medium tracking-[-0.02em] text-[#F5F8FF]',
+    display: 'font-normal tracking-[-0.04em] text-[#F4F8FF]',
+    pageHeading: 'text-xl font-medium tracking-[-0.03em] text-[#F4F8FF] sm:text-2xl',
+    sectionHeading: 'text-sm font-medium tracking-[-0.02em] text-[#F4F8FF]',
     body: 'text-sm leading-relaxed text-[#C8D6E8]',
-    supporting: 'text-xs leading-relaxed text-[#91A4BC]',
-    dataLabel: 'text-[11px] font-medium uppercase tracking-[0.08em] text-[#91A4BC]',
-    metric: 'font-normal tabular-nums tracking-[-0.03em] text-[#F5F8FF]',
+    supporting: 'text-xs leading-relaxed text-[#8DA3C0]',
+    dataLabel: 'text-[11px] font-medium uppercase tracking-[0.08em] text-[#8DA3C0]',
+    metric: 'font-normal tabular-nums tracking-[-0.03em] text-[#F4F8FF]',
   },
 };

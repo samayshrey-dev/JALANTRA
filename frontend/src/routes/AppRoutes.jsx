@@ -1,6 +1,7 @@
-import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import AppShell from '../components/layout/AppShell';
 import ProtectedRoute from '../components/auth/ProtectedRoute';
+import { MotionPage } from '../motion/MotionPrimitives';
 import LandingPage from '../pages/LandingPage';
 import LoginPage from '../pages/LoginPage';
 import DashboardPage from '../pages/DashboardPage';
@@ -15,9 +16,12 @@ import SettingsPage from '../pages/SettingsPage';
 import AdminUsersPage from '../pages/AdminUsersPage';
 
 function ConsoleLayout() {
+  const { pathname } = useLocation();
   return (
     <AppShell>
-      <Outlet />
+      <MotionPage key={pathname}>
+        <Outlet />
+      </MotionPage>
     </AppShell>
   );
 }

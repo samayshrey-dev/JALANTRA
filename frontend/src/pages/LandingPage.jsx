@@ -1,229 +1,370 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { ArrowRight, Layers, MapPin } from 'lucide-react';
+import { useChennaiStoryData } from '../hooks/useChennaiStoryData';
+import { usePreferences } from '../context/PreferencesContext';
+import { isReducedMotionPreferred } from '../motion/motionTokens';
 import {
-  ArrowRight,
-  ChevronDown,
-  CloudRain,
-  Droplets,
-  FlaskConical,
-  Gauge,
-  MapPin,
-} from 'lucide-react';
-import DarkVeil from '../components/effects/DarkVeil';
-import ScrambledText from '../components/effects/ScrambledText';
-import RevealOnScroll from '../components/effects/RevealOnScroll';
+  CHENNAI_OVERVIEW_BOUNDS,
+  LAYER_STYLE_PALETTE,
+  extractFeatureBounds,
+  findFeatureByLocationId,
+} from '../components/map/mapCamera';
 import ChennaiRiskMap from '../components/map/ChennaiRiskMap';
-import TrendChart from '../components/charts/TrendChart';
+import DocumentarySceneMedia from '../components/story/DocumentarySceneMedia';
+import DocumentaryChapter from '../components/story/DocumentaryChapter';
+import { DOCUMENTARY_MEDIA } from '../data/storyMedia';
+import ScrambledText from '../components/effects/ScrambledText';
 import logoUrl from '../assets/logo.svg';
-import heroWaterImg from '../assets/images/hero-chennai-water.jpg';
-import groundwaterImg from '../assets/images/module-groundwater.jpg';
-import scarcityFloodImg from '../assets/images/module-scarcity-flood.jpg';
-import waterQualityImg from '../assets/images/module-water-quality.jpg';
+import { formatDateTime } from '../utils/formatters';
 
-const PROGRAMS = [
-  {
-    key: 'groundwater',
-    number: '01',
-    title: 'Groundwater Depletion',
-    route: '/groundwater',
-    icon: Droplets,
-    image: groundwaterImg,
-    imageAlt: 'Subsurface aquifer recharge and urban groundwater sensing station',
-    meta: 'Station level · Depth below ground (m bgl)',
-    summary:
-      'Tracks how deep borewell water sits underground before and after monsoon rains so planners can spot aquifers dropping year over year.',
-    plainNote: 'Higher depth numbers mean groundwater has sunk farther down underground.',
-  },
-  {
-    key: 'scarcity',
-    number: '02',
-    title: 'Water Scarcity',
-    route: '/scarcity',
-    icon: Gauge,
-    image: scarcityFloodImg,
-    imageAlt: 'Urban reservoir storage and stormwater canal management view',
-    meta: 'City / Six-Reservoir level · Million Litres per Day (MLD)',
-    summary:
-      'Compares aggregate Chennai six-reservoir outflow against estimated city demand benchmarks to monitor macro water supply gaps.',
-    plainNote: 'Evaluated at city / six-reservoir scale—ward-level household demand is not interpolated.',
-  },
-  {
-    key: 'flooding',
-    number: '03',
-    title: 'Urban Flood Susceptibility',
-    route: '/flooding',
-    icon: CloudRain,
-    image: heroWaterImg,
-    imageAlt: 'Coastal city waterways and drainage infrastructure at dusk',
-    meta: 'Zone & Ward level · Structural susceptibility index',
-    summary:
-      'Maps low-lying neighborhoods, drainage capacity, and paved runoff surfaces to identify where heavy rain naturally collects.',
-    plainNote: 'Highlights structural flood-prone zones—not a live hourly storm forecast.',
-  },
-  {
-    key: 'contamination',
-    number: '04',
-    title: 'Water Contamination',
-    route: '/contamination',
-    icon: FlaskConical,
-    image: waterQualityImg,
-    imageAlt: 'Clean analytical water quality monitoring and clarity screening',
-    meta: 'Station level · pH, TDS, turbidity & coliform checks',
-    summary:
-      'Monitors physical and biological water-quality measurements with strict lab provenance—never declaring water safe without verified tests.',
-    plainNote: 'Every sample shows whether a certified laboratory actually confirmed the reading.',
-  },
+if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+  gsap.registerPlugin(ScrollTrigger);
+}
+
+const CHAPTERS = [
+  { key: 'opening', num: '00', label: 'Chennai' },
+  { key: 'groundwater', num: '01', label: 'Groundwater' },
+  { key: 'scarcity', num: '02', label: 'Scarcity' },
+  { key: 'flooding', num: '03', label: 'Flooding' },
+  { key: 'contamination', num: '04', label: 'Quality' },
+  { key: 'overview', num: '05', label: 'Unified' },
 ];
 
-const PREVIEW_DEPTH_SERIES = [
-  { month: 'Jan', depth_m_bgl: 11.4 },
-  { month: 'Mar', depth_m_bgl: 12.6 },
-  { month: 'May', depth_m_bgl: 14.3 },
-  { month: 'Jul', depth_m_bgl: 13.8 },
-  { month: 'Sep', depth_m_bgl: 12.1 },
-  { month: 'Nov', depth_m_bgl: 9.7 },
-];
-
-const PREVIEW_SUPPLY_DEMAND = [
-  { period: 'Jan', supply: 910, demand: 965 },
-  { period: 'Mar', supply: 845, demand: 980 },
-  { period: 'May', supply: 760, demand: 1010 },
-  { period: 'Nov', supply: 990, demand: 965 },
-];
-
-const MILESTONES = [
-  {
-    phase: 'Step 01',
-    title: 'Every Source Recorded',
-    description:
-      'Field data carries its publisher, collection date, location scale, and licence so placeholder samples never mix with real records.',
-  },
-  {
-    phase: 'Step 02',
-    title: 'Anchored to Chennai',
-    description:
-      'Centered on Greater Chennai Corporation zones and stations using standard EPSG:4326 map coordinates, ready to expand to more cities.',
-  },
-  {
-    phase: 'Step 03',
-    title: 'Four Focused Predictors',
-    description:
-      'Groundwater, scarcity, flood susceptibility, and contamination stay separate so each issue uses the right physical features.',
-  },
-  {
-    phase: 'Step 04',
-    title: 'Clear Human-First Risk',
-    description:
-      'Scores from 0.00 to 1.00 group into simple Low, Moderate, High, and Critical bands, with confidence shown only when validated.',
-  },
+const ALL_SYSTEM_LAYERS = [
+  { key: 'flooding', label: 'GCC Zones & Terrain' },
+  { key: 'gwr_blocks', label: 'CGWB GWR Blocks' },
+  { key: 'rivers', label: 'Chennai Waterways' },
+  { key: 'groundwater', label: 'Groundwater Stations' },
+  { key: 'contamination', label: 'Water Quality Stations' },
+  { key: 'hotspots', label: '2015/2020 Hotspots' },
 ];
 
 export default function LandingPage() {
-  const [previewModule, setPreviewModule] = useState('groundwater');
-  const [openDropdown, setOpenDropdown] = useState(null);
+  let prefReduced = false;
+  try {
+    const prefCtx = usePreferences();
+    prefReduced = Boolean(prefCtx?.prefs?.reducedMotion);
+  } catch {
+    prefReduced = false;
+  }
+  const reducedMotion = isReducedMotionPreferred(prefReduced);
 
-  const activeProgram = PROGRAMS.find((p) => p.key === previewModule) || PROGRAMS[0];
+  const story = useChennaiStoryData();
+  const storyRootRef = useRef(null);
+  const progressBarRef = useRef(null);
+
+  const [activeScene, setActiveScene] = useState('opening');
+  const [activeStageMode, setActiveStageMode] = useState('film');
+  const [selectedGwId, setSelectedGwId] = useState('');
+  const [selectedWqId, setSelectedWqId] = useState('');
+  const [overviewLayers, setOverviewLayers] = useState([
+    'flooding',
+    'gwr_blocks',
+    'rivers',
+    'groundwater',
+    'contamination',
+    'hotspots',
+  ]);
+  const [layersCacheByModule, setLayersCacheByModule] = useState({});
+
+  const handleLayersLoaded = useCallback(({ layersByModule }) => {
+    if (!layersByModule) return;
+    setLayersCacheByModule((prev) => ({ ...prev, ...layersByModule }));
+  }, []);
+
+  // Verified backend selectors (never fabricated numbers)
+  const gwComparisons = story.groundwater?.comparisons || [];
+  const featuredGwStation = useMemo(() => {
+    if (gwComparisons.length === 0) return null;
+    if (selectedGwId) {
+      return gwComparisons.find((s) => s.location_id === selectedGwId) || gwComparisons[0];
+    }
+    return (
+      gwComparisons.find((s) => s.latest_depth_m !== null && s.latest_depth_m !== undefined) ||
+      gwComparisons[0]
+    );
+  }, [gwComparisons, selectedGwId]);
+
+  const reservoirSummary = story.reservoirs?.summary || {};
+  const reservoirsList = story.reservoirs?.reservoirs || [];
+
+  const floodFactors = story.flooding?.factors || [];
+  const featuredFloodZone = useMemo(() => {
+    if (floodFactors.length === 0) return null;
+    return (
+      [...floodFactors].sort(
+        (a, b) =>
+          (b.cflows_hazard_overlap_pct ?? -1) - (a.cflows_hazard_overlap_pct ?? -1)
+      )[0] || floodFactors[0]
+    );
+  }, [floodFactors]);
+
+  const wqSamples = story.contamination?.samples || story.contamination?.results || [];
+  const featuredWqSample = useMemo(() => {
+    if (wqSamples.length === 0) return null;
+    if (selectedWqId) {
+      return wqSamples.find((s) => s.location_id === selectedWqId) || wqSamples[0];
+    }
+    return (
+      wqSamples.find((s) => s.nitrate_mg_l !== null && s.tds_mg_l !== null) || wqSamples[0]
+    );
+  }, [wqSamples, selectedWqId]);
+
+  const alertTotalCount = story.alerts?.count ?? story.dashboard?.summary?.active_alerts;
+  const datasetList = story.provenance?.results || [];
+  const datasetCount = story.provenance?.count ?? (datasetList.length || null);
+  const monitoredCount = story.dashboard?.summary?.locations_monitored ?? null;
+  const isOfflineFallback = Boolean(story.dashboard?.offline_fallback);
+
+  const activeChapterIndex = useMemo(() => {
+    const idx = CHAPTERS.findIndex((c) => c.key === activeScene);
+    return idx >= 0 ? idx : 0;
+  }, [activeScene]);
+
+  // IntersectionObserver for (scene, film/map beat) + GSAP ScrollTrigger scrubbed reading rail
+  useEffect(() => {
+    const root = storyRootRef.current;
+    if (!root) return undefined;
+
+    let observer = null;
+    if (typeof IntersectionObserver !== 'undefined') {
+      const triggers = root.querySelectorAll('[data-scene-trigger]');
+      observer = new IntersectionObserver(
+        (entries) => {
+          let best = null;
+          for (const entry of entries) {
+            if (entry.isIntersecting) {
+              if (!best || entry.intersectionRatio > best.intersectionRatio) {
+                best = entry;
+              }
+            }
+          }
+          if (best) {
+            const nextKey = best.target.getAttribute('data-scene-key');
+            const nextStage = best.target.getAttribute('data-stage-mode');
+            if (nextKey) setActiveScene(nextKey);
+            if (nextStage === 'film' || nextStage === 'map') {
+              setActiveStageMode(nextStage);
+            }
+          }
+        },
+        { threshold: [0.25, 0.55, 0.8], rootMargin: '-12% 0px -22% 0px' }
+      );
+      triggers.forEach((node) => observer.observe(node));
+    }
+
+    let gsapCtx = null;
+    if (!reducedMotion && progressBarRef.current) {
+      gsapCtx = gsap.context(() => {
+        gsap.to(progressBarRef.current, {
+          scaleX: 1,
+          ease: 'none',
+          scrollTrigger: {
+            trigger: root,
+            start: 'top top',
+            end: 'bottom bottom',
+            scrub: 0.2,
+          },
+        });
+      }, storyRootRef);
+    }
+
+    return () => {
+      observer?.disconnect();
+      gsapCtx?.revert();
+    };
+  }, [reducedMotion]);
+
+  const scrollToTrigger = useCallback(
+    (sceneKey, stageMode = 'film') => {
+      setActiveScene(sceneKey);
+      setActiveStageMode(stageMode);
+      const selector = `[data-scene-trigger="${sceneKey}:${stageMode}"]`;
+      const el =
+        storyRootRef.current?.querySelector(selector) ||
+        storyRootRef.current?.querySelector(`[data-scene="${sceneKey}"]`);
+      el?.scrollIntoView?.({
+        behavior: reducedMotion ? 'auto' : 'smooth',
+        block: 'center',
+      });
+    },
+    [reducedMotion]
+  );
+
+  // Derive live choreographed map layer/camera state from activeScene
+  const mapSceneState = useMemo(() => {
+    if (activeScene === 'groundwater') {
+      const gwFeats = layersCacheByModule.groundwater?.features || [];
+      const targetFeat = featuredGwStation
+        ? findFeatureByLocationId(gwFeats, featuredGwStation.location_id)
+        : null;
+      const bounds = extractFeatureBounds(targetFeat);
+      return {
+        visibleModules: ['groundwater', 'gwr_blocks'],
+        layerOpacities: { groundwater: 1, gwr_blocks: 0.42 },
+        basemap: 'dark',
+        selectedId: featuredGwStation?.location_id,
+        cameraTarget: bounds
+          ? { center: bounds.center, zoom: 13, duration: 1.15, _scene: `gw-${featuredGwStation?.location_id}` }
+          : { center: [13.035, 80.245], zoom: 12, duration: 1.1, _scene: 'gw-city' },
+      };
+    }
+
+    if (activeScene === 'scarcity') {
+      return {
+        visibleModules: ['scarcity', 'rivers'],
+        layerOpacities: { scarcity: 0.72, rivers: 0.8 },
+        basemap: 'satellite',
+        selectedId: undefined,
+        cameraTarget: {
+          bounds: CHENNAI_OVERVIEW_BOUNDS,
+          maxZoom: 11,
+          duration: 1.2,
+          _scene: 'scarcity-city',
+        },
+      };
+    }
+
+    if (activeScene === 'flooding') {
+      const flFeats = layersCacheByModule.flooding?.features || [];
+      const targetFeat = featuredFloodZone
+        ? findFeatureByLocationId(flFeats, featuredFloodZone.location_id)
+        : null;
+      const bounds = extractFeatureBounds(targetFeat);
+      return {
+        visibleModules: ['flooding', 'rivers', 'hotspots'],
+        layerOpacities: { flooding: 0.82, rivers: 0.9, hotspots: 0.9 },
+        basemap: 'dark',
+        selectedId: featuredFloodZone?.location_id,
+        cameraTarget:
+          bounds && !bounds.isPoint
+            ? { bounds: bounds.bounds, maxZoom: 13, duration: 1.15, _scene: `fl-${featuredFloodZone?.location_id}` }
+            : { bounds: CHENNAI_OVERVIEW_BOUNDS, maxZoom: 12, duration: 1.1, _scene: 'fl-city' },
+      };
+    }
+
+    if (activeScene === 'contamination') {
+      const wqFeats = layersCacheByModule.contamination?.features || [];
+      const targetFeat = featuredWqSample
+        ? findFeatureByLocationId(wqFeats, featuredWqSample.location_id)
+        : null;
+      const bounds = extractFeatureBounds(targetFeat);
+      return {
+        visibleModules: ['contamination', 'rivers'],
+        layerOpacities: { contamination: 1, rivers: 0.55 },
+        basemap: 'dark',
+        selectedId: featuredWqSample?.location_id,
+        cameraTarget: bounds
+          ? { center: bounds.center, zoom: 13, duration: 1.15, _scene: `wq-${featuredWqSample?.location_id}` }
+          : { center: [13.065, 80.235], zoom: 12, duration: 1.1, _scene: 'wq-city' },
+      };
+    }
+
+    if (activeScene === 'overview') {
+      return {
+        visibleModules: overviewLayers.length > 0 ? overviewLayers : ['flooding'],
+        layerOpacities: {
+          flooding: 0.45,
+          gwr_blocks: 0.35,
+          rivers: 0.85,
+          groundwater: 0.95,
+          contamination: 0.95,
+          hotspots: 0.8,
+        },
+        basemap: 'satellite',
+        selectedId: undefined,
+        cameraTarget: {
+          bounds: CHENNAI_OVERVIEW_BOUNDS,
+          maxZoom: 11,
+          duration: 1.25,
+          _scene: 'unified-overview',
+        },
+      };
+    }
+
+    return {
+      visibleModules: ['flooding', 'rivers'],
+      layerOpacities: { flooding: 0.38, rivers: 0.72 },
+      basemap: 'dark',
+      selectedId: undefined,
+      cameraTarget: {
+        bounds: CHENNAI_OVERVIEW_BOUNDS,
+        maxZoom: 11,
+        duration: 1.1,
+        _scene: 'opening-chennai',
+      },
+    };
+  }, [
+    activeScene,
+    featuredGwStation,
+    featuredFloodZone,
+    featuredWqSample,
+    overviewLayers,
+    layersCacheByModule,
+  ]);
+
+  const toggleOverviewLayer = (layerKey) => {
+    setOverviewLayers((prev) =>
+      prev.includes(layerKey)
+        ? prev.filter((k) => k !== layerKey)
+        : [...prev, layerKey]
+    );
+  };
 
   return (
-    <div className="min-h-screen bg-[#050C1A] text-[#F4F8FF]">
-      {/* Top Study Area Notice Bar */}
-      <div className="border-b border-white/10 bg-[#081529] px-4 py-2 text-xs">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 sm:px-2">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="rounded-sm border border-[#28D7FF]/30 bg-[#1677FF]/20 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-[#28D7FF]">
-              Study Area
-            </span>
-            <p className="text-[#D4E2F4]">
-              <strong className="font-medium text-[#F4F8FF]">Chennai, Tamil Nadu:</strong> Active
-              Greater Chennai Corporation reference platform (Phase 2 mock-adapter preview).
-            </p>
-          </div>
-          <Link
-            to="/reports"
-            className="inline-flex items-center gap-1.5 font-medium text-[#28D7FF] transition-colors hover:text-white"
-          >
-            <span>Inspect data provenance</span>
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </Link>
-        </div>
-      </div>
-
-      {/* Navigation Header */}
-      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#050C1A]/85 backdrop-blur-md">
-        <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between px-4 sm:px-6">
-          <Link to="/" className="flex items-center gap-3">
-            <img src={logoUrl} alt="JALNETRA emblem" className="h-8 w-8" />
-            <span className="text-base font-medium tracking-[-0.02em] text-[#F4F8FF]">
-              JALNETRA<sup className="ml-0.5 text-[10px] text-[#7E95B3]">®</sup>
-            </span>
-          </Link>
-
-          <nav
-            aria-label="Landing navigation"
-            className="hidden items-center gap-7 text-sm font-normal text-[#C8D6E8] md:flex"
-          >
-            <a href="#mission" className="transition-colors hover:text-[#28D7FF]">
-              Why It Matters
-            </a>
-
-            <div
-              className="relative"
-              onMouseEnter={() => setOpenDropdown('programs')}
-              onMouseLeave={() => setOpenDropdown(null)}
-            >
-              <button
-                type="button"
-                aria-expanded={openDropdown === 'programs'}
-                onClick={() =>
-                  setOpenDropdown((prev) => (prev === 'programs' ? null : 'programs'))
-                }
-                className="inline-flex items-center gap-1 transition-colors hover:text-[#28D7FF]"
-              >
-                <span>Modules</span>
-                <ChevronDown className="h-3.5 w-3.5 opacity-70" aria-hidden="true" />
-              </button>
-              {openDropdown === 'programs' && (
-                <div className="absolute left-0 top-full w-72 pt-2">
-                  <div className="rounded border border-white/15 bg-[#0B172C] p-2 shadow-2xl">
-                    {PROGRAMS.map((prog) => (
-                      <Link
-                        key={prog.route}
-                        to={prog.route}
-                        onClick={() => setOpenDropdown(null)}
-                        className="block rounded px-3 py-2 text-xs text-[#C8D6E8] transition-colors hover:bg-[#13294B] hover:text-white"
-                      >
-                        <span className="block font-medium text-[#F4F8FF]">{prog.title}</span>
-                        <span className="mt-0.5 block text-[11px] text-[#7E95B3]">
-                          {prog.meta}
-                        </span>
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              )}
+    <div className="min-h-screen bg-[#040914] text-[#F4F8FF]">
+      {/* Fixed Minimal Editorial Navigation Bar */}
+      <header className="fixed inset-x-0 top-0 z-40 border-b border-white/[0.08] bg-[#040914]/82 backdrop-blur-md">
+        <div
+          ref={progressBarRef}
+          aria-hidden="true"
+          className="h-[2px] w-full origin-left scale-x-0 bg-[#28D7FF]"
+        />
+        <div className="mx-auto flex max-w-[1440px] items-center justify-between px-4 py-3 sm:px-8">
+          <div className="flex items-center gap-3">
+            <img src={logoUrl} alt="JALNETRA" className="h-7 w-7" />
+            <div className="leading-tight">
+              <p className="text-xs font-semibold tracking-[0.2em] text-[#F4F8FF]">
+                JALNETRA
+              </p>
+              <p className="hidden text-[10px] tracking-[0.1em] text-[#7E96B5] sm:block">
+                India Water Intelligence Initiative · Chennai
+              </p>
             </div>
+          </div>
 
-            <a href="#geospatial" className="transition-colors hover:text-[#28D7FF]">
-              Live Chennai Map
-            </a>
-            <a href="#insights" className="transition-colors hover:text-[#28D7FF]">
-              Live Visuals
-            </a>
-            <a href="#process" className="transition-colors hover:text-[#28D7FF]">
-              How It Works
-            </a>
-          </nav>
+          <div className="hidden items-center gap-2 font-mono text-[10px] tracking-wider text-[#8DA3C0] md:flex">
+            <span className="text-[#28D7FF]">
+              {CHAPTERS[activeChapterIndex].num}
+            </span>
+            <span>/</span>
+            <span>05</span>
+            <span className="ml-1 uppercase">{CHAPTERS[activeChapterIndex].label}</span>
+            <span className="ml-2 border border-white/10 px-1.5 py-0.5 text-[9px] text-[#9BB0CC]">
+              {activeStageMode === 'map' ? 'GEO-PROOF' : 'DOCUMENTARY'}
+            </span>
+          </div>
 
           <div className="flex items-center gap-3">
             <Link
               to="/map"
-              className="hidden text-xs font-medium text-[#C8D6E8] transition-colors hover:text-[#28D7FF] sm:inline-block"
+              className="hidden items-center gap-1.5 px-2 py-1.5 text-xs font-medium text-[#9BB0CC] transition-colors duration-150 hover:text-white sm:inline-flex"
             >
-              Risk Map
+              <MapPin className="h-3.5 w-3.5 text-[#28D7FF]" aria-hidden="true" />
+              <span>GIS Map</span>
+            </Link>
+            <Link
+              to="/login"
+              className="hidden text-xs font-medium text-[#9BB0CC] transition-colors duration-150 hover:text-white md:inline-block"
+            >
+              Sign In
             </Link>
             <Link
               to="/dashboard"
-              className="inline-flex items-center gap-2 rounded-full bg-[#1677FF] px-5 py-2.5 text-xs font-medium text-white shadow-[0_0_24px_rgba(22,119,255,0.35)] transition-all hover:bg-[#28D7FF] hover:text-[#050C1A]"
+              className="inline-flex items-center gap-1.5 border border-[#28D7FF]/50 bg-[#28D7FF]/12 px-3.5 py-1.5 text-xs font-medium text-[#F4F8FF] transition-colors duration-150 hover:bg-[#28D7FF]/22"
             >
               <span>Launch Console</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -232,545 +373,593 @@ export default function LandingPage() {
         </div>
       </header>
 
-      {/* SECTION 1: DEEP-OCEAN ATMOSPHERIC HERO */}
-      <section className="relative flex min-h-[88vh] flex-col justify-between overflow-hidden bg-[#050C1A]">
-        <div className="absolute inset-0 z-0">
-          <img
-            src={heroWaterImg}
-            alt="Chennai coastal urban water system aerial view"
-            className="h-full w-full object-cover opacity-30 mix-blend-luminosity"
-          />
-          <div className="absolute inset-0 opacity-85">
-            <DarkVeil
-              color="#1677FF"
-              speed={0.45}
-              scale={1}
-              rotation={0}
-              flow={1}
-              warp={0}
-              variation={0}
-              sheen={0}
-              glow={0.4}
-              brightness={0.95}
-              grain={0.03}
-              quality={0.5}
-              fade={0.15}
-              opacity={0.85}
-              mouseInteraction
-              mouseStrength={1}
-              intro
-              lightMode={false}
+      {/* Main Six-Chapter Documentary + Geospatial Story Container */}
+      <main ref={storyRootRef} className="relative">
+        {/* Desktop Sticky Visual Stage: Crossfades Documentary Film <-> Live Chennai Map */}
+        <div className="hidden lg:sticky lg:top-0 lg:z-0 lg:block lg:h-screen lg:w-full lg:overflow-hidden">
+          {/* Layer 0: Single Persistent Choreographed Chennai GIS Map */}
+          <div
+            aria-label="Interactive Chennai water intelligence map"
+            className={`absolute inset-0 transition-opacity duration-700 ease-out ${activeStageMode === 'map' ? 'opacity-100' : 'opacity-25'
+              }`}
+          >
+            <ChennaiRiskMap
+              visibleModules={mapSceneState.visibleModules}
+              layerOpacities={mapSceneState.layerOpacities}
+              focusBasemap={mapSceneState.basemap}
+              selectedLocation={mapSceneState.selectedId}
+              cameraTarget={mapSceneState.cameraTarget}
+              autoFocusSelected={false}
+              allowDataModeSwitch={false}
+              hideControls={activeStageMode !== 'map'}
+              heightPx={null}
+              heightClass="h-full w-full"
+              onLayersLoaded={handleLayersLoaded}
+            />
+            {/* Soft left edge gradient so foreground real-data rail reads effortlessly over the map */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 left-0 w-[34rem] bg-gradient-to-r from-[#040914] via-[#040914]/82 to-transparent"
             />
           </div>
-          <div className="absolute inset-0 bg-gradient-to-b from-[#050C1A]/65 via-[#050C1A]/50 to-[#050C1A]" />
-        </div>
 
-        <div className="relative z-10 mx-auto grid w-full max-w-7xl flex-1 grid-cols-1 items-center gap-12 px-4 py-16 sm:px-6 lg:grid-cols-12 lg:py-24">
-          <div className="space-y-6 lg:col-span-7">
-            <p className="inline-flex items-center gap-2 rounded-full border border-[#28D7FF]/30 bg-[#0B172C]/75 px-3.5 py-1 text-[11px] font-medium uppercase tracking-[0.16em] text-[#28D7FF]">
-              India Water Intelligence Initiative
-            </p>
-
-            <h1 className="text-4xl font-normal leading-[1.06] tracking-[-0.04em] text-[#F4F8FF] sm:text-6xl lg:text-[4.25rem]">
-              <ScrambledText
-                className="scrambled-text-demo block"
-                effect="scramble"
-                radius={100}
-                strength={1}
-                trail={0.6}
-                duration={1.2}
-                speed={0.5}
-                scrambleChars=".:"
-                clickBurst
-                intro
-              >
-                WATER IS OUR FUTURE.
-              </ScrambledText>
-              <span className="mt-2 block text-[#A8BCD6]">
-                <ScrambledText
-                  effect="scramble"
-                  radius={100}
-                  strength={0.85}
-                  trail={0.5}
-                  duration={1.35}
-                  speed={0.5}
-                  scrambleChars=".:"
-                  clickBurst
-                  intro
+          {/* Layer 1: Smooth crossfading Documentary Film Stack (lazy + preloads immediate next scene without display:none blocking) */}
+          <div
+            className={`pointer-events-none absolute inset-0 transition-opacity duration-700 ease-out ${activeStageMode === 'film' ? 'opacity-100' : 'opacity-0'
+              }`}
+          >
+            {CHAPTERS.map((chap, idx) => {
+              const chapMedia = DOCUMENTARY_MEDIA[chap.key];
+              if (!chapMedia) return null;
+              const isCurrent = chap.key === activeScene;
+              const isImmediateNext = idx === activeChapterIndex + 1;
+              if (!isCurrent && !isImmediateNext) return null;
+              return (
+                <div
+                  key={chap.key}
+                  className={`absolute inset-0 transition-opacity duration-700 ease-out ${
+                    isCurrent ? 'z-10 opacity-100' : 'z-0 opacity-0'
+                  }`}
                 >
-                  Understand it before crisis hits.
-                </ScrambledText>
-              </span>
-            </h1>
+                  <DocumentarySceneMedia
+                    media={chapMedia}
+                    isActive={isCurrent && activeStageMode === 'film'}
+                    isNext={isImmediateNext}
+                    isDataRevealed={activeStageMode === 'map'}
+                    reducedMotion={reducedMotion}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        </div>
 
-            <p className="max-w-2xl text-base font-normal leading-[1.6] text-[#C8D6E8] sm:text-lg">
-              JALNETRA translates underground borewell depths, city pipe supply gaps, flood-prone
-              streets, and water contamination checks into plain-English clarity—starting with
-              Chennai, Tamil Nadu.
-            </p>
-
-            <div className="flex flex-wrap items-center gap-4 pt-2">
-              <Link
-                to="/dashboard"
-                className="inline-flex items-center gap-2 rounded-full bg-[#28D7FF] px-6 py-3 text-sm font-medium text-[#050C1A] shadow-[0_0_30px_rgba(40,215,255,0.3)] transition-all hover:bg-white"
+        {/* Right Minimal Chapter Navigation Rail (Desktop lg+) */}
+        <nav
+          aria-label="Documentary chapters"
+          className="fixed right-5 top-1/2 z-30 hidden -translate-y-1/2 flex-col gap-2.5 lg:flex"
+        >
+          {CHAPTERS.map((chap) => {
+            const active = activeScene === chap.key;
+            return (
+              <button
+                key={chap.key}
+                type="button"
+                onClick={() => scrollToTrigger(chap.key, 'film')}
+                title={`${chap.num} · ${chap.label}`}
+                aria-current={active ? 'step' : undefined}
+                className={`group flex items-center justify-end gap-2 text-[10px] tracking-[0.14em] transition-opacity duration-150 ${active ? 'opacity-100 text-[#F4F8FF]' : 'opacity-50 text-[#8DA3C0] hover:opacity-90'
+                  }`}
               >
-                <span>Open Dashboard Console</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-              <Link
-                to="/map"
-                className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-[#0B172C]/65 px-6 py-3 text-sm font-normal text-[#F4F8FF] transition-colors hover:border-[#28D7FF] hover:text-[#28D7FF]"
-              >
-                <MapPin className="h-4 w-4 text-[#28D7FF]" aria-hidden="true" />
-                <span>Explore Live Chennai Map</span>
-              </Link>
-            </div>
-          </div>
-
-          {/* Framed Visual Card Right */}
-          <div className="lg:col-span-5">
-            <div className="overflow-hidden rounded border border-white/15 bg-[#0B172C]/85 shadow-2xl backdrop-blur-md">
-              <div className="relative h-56 overflow-hidden">
-                <img
-                  src={heroWaterImg}
-                  alt="Urban coastal canal and reservoir infrastructure in Chennai"
-                  className="h-full w-full object-cover"
+                <span className="hidden uppercase group-hover:inline xl:inline">
+                  {chap.label}
+                </span>
+                <span
+                  className={`h-2 w-2 rounded-full border transition-colors ${active
+                    ? 'border-[#28D7FF] bg-[#28D7FF]'
+                    : 'border-white/35 bg-transparent'
+                    }`}
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0B172C] via-transparent to-transparent" />
-                <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between text-[11px]">
-                  <span className="rounded-sm border border-[#28D7FF]/40 bg-[#050C1A]/85 px-2 py-0.5 font-mono text-[#28D7FF]">
-                    GCC · 13.08°N, 80.27°E
-                  </span>
-                  <span className="rounded-sm border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 font-mono text-amber-300">
-                    MOCK ADAPTER MODE
-                  </span>
-                </div>
-              </div>
-              <div className="grid grid-cols-2 divide-x divide-white/10 border-t border-white/10 p-4 text-xs">
-                <div className="pr-3">
-                  <p className="text-[10px] uppercase tracking-wider text-[#7E95B3]">
-                    City Focus
-                  </p>
-                  <p className="mt-1 text-sm font-medium text-[#F4F8FF]">Chennai City</p>
-                  <p className="mt-0.5 text-[11px] text-[#A8BCD6]">4 core water risks tracked</p>
-                </div>
-                <div className="pl-4">
-                  <p className="text-[10px] uppercase tracking-wider text-[#7E95B3]">
-                    Transparency Rule
-                  </p>
-                  <p className="mt-1 text-sm font-medium text-[#28D7FF]">Zero Guesswork</p>
-                  <p className="mt-0.5 text-[11px] text-[#A8BCD6]">Confidence stays null until proven</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+              </button>
+            );
+          })}
+        </nav>
 
-        <div className="relative z-10 border-t border-white/10 bg-[#050C1A]/75">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4 text-xs text-[#7E95B3] sm:px-6">
-            <span>Reference Jurisdiction: Greater Chennai Corporation (GCC)</span>
-            <span>GeoJSON Exchange: EPSG:4326 · Provisional Scale 0.00–1.00</span>
-          </div>
-        </div>
-      </section>
-
-      {/* SECTION 2: WHY IT MATTERS (Deep Ocean Surface) */}
-      <section id="mission" className="border-t border-white/10 bg-[#071224] py-24">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <RevealOnScroll>
-            <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
-              <div className="lg:col-span-5">
-                <p className="text-xs font-medium uppercase tracking-[0.14em] text-[#28D7FF]">
-                  Why Water Intelligence Matters
-                </p>
-                <h2 className="mt-4 text-3xl font-normal leading-[1.15] tracking-[-0.03em] text-[#F4F8FF] sm:text-4xl">
-                  <ScrambledText intro={false} clickBurst>
-                    Built for engineers and everyday citizens alike.
-                  </ScrambledText>
-                </h2>
-              </div>
-
-              <div className="space-y-8 lg:col-span-7">
-                <p className="text-base leading-[1.65] text-[#C8D6E8] sm:text-lg">
-                  Water crises rarely come from a single problem. Aquifers dry up during summer,
-                  heavy monsoon rains stall in low streets, and supply pipes fall short in growing
-                  suburbs. JALNETRA organizes these four signals clearly so anyone—from municipal
-                  officers to residents—can see what is happening and why.
-                </p>
-
-                <div className="grid grid-cols-1 gap-6 border-t border-white/10 pt-8 sm:grid-cols-3">
-                  <div className="ocean-panel rounded p-5">
-                    <p className="text-2xl font-normal tracking-[-0.03em] text-[#28D7FF]">
-                      4 Modules
-                    </p>
-                    <p className="mt-2 text-xs leading-relaxed text-[#A8BCD6]">
-                      Groundwater, scarcity, drainage flood risk, and water quality side by side.
-                    </p>
-                  </div>
-                  <div className="ocean-panel rounded p-5">
-                    <p className="text-2xl font-normal tracking-[-0.03em] text-[#F4F8FF]">
-                      Honest Scale
-                    </p>
-                    <p className="mt-2 text-xs leading-relaxed text-[#A8BCD6]">
-                      Always shows whether data belongs to a single station or an entire city zone.
-                    </p>
-                  </div>
-                  <div className="ocean-panel rounded p-5">
-                    <p className="text-2xl font-normal tracking-[-0.03em] text-[#F4F8FF]">
-                      Plain Language
-                    </p>
-                    <p className="mt-2 text-xs leading-relaxed text-[#A8BCD6]">
-                      Every scientific metric is paired with an everyday explanation of what it means.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </RevealOnScroll>
-        </div>
-      </section>
-
-      {/* SECTION 3: CORE MODULES WITH REAL IMAGERY */}
-      <section id="programs" className="border-t border-white/10 bg-[#050C1A] py-24">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <RevealOnScroll>
-            <div className="flex flex-col justify-between gap-4 pb-12 sm:flex-row sm:items-end">
-              <div>
-                <p className="text-xs font-medium uppercase tracking-[0.14em] text-[#28D7FF]">
-                  Four Intelligence Modules
-                </p>
-                <h2 className="mt-3 text-3xl font-normal leading-[1.15] tracking-[-0.03em] text-[#F4F8FF] sm:text-4xl">
-                  Explore Chennai’s complete water picture
-                </h2>
-              </div>
-              <Link
-                to="/dashboard"
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-[#28D7FF] hover:underline"
-              >
-                <span>Open interactive dashboard</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-            </div>
-          </RevealOnScroll>
-
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-            {PROGRAMS.map(
-              (
-                { key, number, title, route, icon: Icon, image, imageAlt, meta, summary, plainNote },
-                idx
-              ) => (
-                <RevealOnScroll key={key} delay={idx * 70}>
-                  <Link
-                    to={route}
-                    className="group ocean-panel flex h-full flex-col overflow-hidden rounded transition-all hover:border-[#28D7FF]/50 hover:shadow-[0_12px_40px_rgba(22,119,255,0.16)]"
-                  >
-                    <div className="relative h-48 overflow-hidden">
-                      <img
-                        src={image}
-                        alt={imageAlt}
-                        className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-[#0B172C] via-[#0B172C]/35 to-transparent" />
-                      <div className="absolute left-4 top-4 flex items-center gap-2">
-                        <span className="rounded-sm bg-[#050C1A]/85 px-2 py-0.5 font-mono text-[11px] text-[#28D7FF]">
-                          {number}
-                        </span>
-                        <span className="rounded-sm border border-white/15 bg-[#050C1A]/75 px-2 py-0.5 text-[11px] text-[#C8D6E8]">
-                          {meta}
-                        </span>
-                      </div>
-                      <span className="absolute bottom-3 right-4 flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-[#050C1A]/85 text-[#28D7FF] transition-colors group-hover:border-[#28D7FF] group-hover:bg-[#1677FF] group-hover:text-white">
-                        <Icon className="h-4 w-4" aria-hidden="true" />
-                      </span>
-                    </div>
-
-                    <div className="flex flex-1 flex-col justify-between p-6">
-                      <div>
-                        <h3 className="text-xl font-medium tracking-[-0.02em] text-[#F4F8FF] group-hover:text-[#28D7FF]">
-                          {title}
-                        </h3>
-                        <p className="mt-2.5 text-sm leading-relaxed text-[#C8D6E8]">{summary}</p>
-                      </div>
-
-                      <div className="mt-5 flex items-center justify-between gap-3 border-t border-white/10 pt-4 text-xs">
-                        <span className="text-[#7E95B3]">{plainNote}</span>
-                        <span className="inline-flex shrink-0 items-center gap-1 font-medium text-[#28D7FF]">
-                          <span>Inspect</span>
-                          <ArrowRight
-                            className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1"
-                            aria-hidden="true"
-                          />
-                        </span>
-                      </div>
-                    </div>
-                  </Link>
-                </RevealOnScroll>
-              )
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* SECTION 4: LIVE INTERACTIVE CHENNAI MAP */}
-      <section id="geospatial" className="border-t border-white/10 bg-[#071224] py-24">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <RevealOnScroll>
-            <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
-              <div className="space-y-5 lg:col-span-5">
-                <p className="text-xs font-medium uppercase tracking-[0.14em] text-[#28D7FF]">
-                  Live Chennai Spatial Map
-                </p>
-                <h2 className="text-3xl font-normal leading-[1.15] tracking-[-0.03em] text-[#F4F8FF] sm:text-4xl">
-                  See real Chennai satellite geography &amp; risk pins
-                </h2>
-                <p className="text-sm leading-[1.65] text-[#C8D6E8]">
-                  Switch between Satellite, Voyager, Streets, and Night layers right on the map.
-                  Click any demo Chennai station pin to view exact coordinates and mock readings.
-                  Verified GCC ward boundaries connect in Phase 4 without fabricated polygons.
-                </p>
-
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {PROGRAMS.map((p) => (
-                    <button
-                      key={p.key}
-                      type="button"
-                      onClick={() => setPreviewModule(p.key)}
-                      className={`rounded-full border px-3.5 py-1.5 text-xs transition-colors ${previewModule === p.key
-                        ? 'border-[#28D7FF] bg-[#1677FF]/25 text-[#28D7FF]'
-                        : 'border-white/15 bg-[#0B172C] text-[#A8BCD6] hover:border-[#28D7FF]/50 hover:text-white'
-                        }`}
-                    >
-                      {p.title}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="ocean-panel rounded p-4 text-xs">
-                  <p className="font-medium text-[#F4F8FF]">{activeProgram.title}</p>
-                  <p className="mt-1 text-[#A8BCD6]">{activeProgram.plainNote}</p>
-                </div>
-
-                <div className="pt-1">
-                  <Link
-                    to="/map"
-                    className="inline-flex items-center gap-2 text-sm font-medium text-[#28D7FF] hover:underline"
-                  >
-                    <span>Open full interactive Risk Map workspace</span>
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </Link>
-                </div>
-              </div>
-
-              <div className="lg:col-span-7">
-                <ChennaiRiskMap activeModule={previewModule} heightPx={400} />
-              </div>
-            </div>
-          </RevealOnScroll>
-        </div>
-      </section>
-
-      {/* SECTION 5: INTERACTIVE VISUAL GRAPHS FOR EVERY HUMAN */}
-      <section id="insights" className="border-t border-white/10 bg-[#050C1A] py-24">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <RevealOnScroll>
-            <div className="flex flex-col justify-between gap-4 pb-10 sm:flex-row sm:items-end">
-              <div>
-                <p className="text-xs font-medium uppercase tracking-[0.14em] text-[#28D7FF]">
-                  Visual Clarity · Demo Signals (Mock)
-                </p>
-                <h2 className="mt-3 text-3xl font-normal leading-[1.15] tracking-[-0.03em] text-[#F4F8FF] sm:text-4xl">
-                  Numbers you can grasp in seconds
-                </h2>
-              </div>
-              <span className="rounded-sm border border-amber-400/30 bg-amber-500/10 px-3 py-1 font-mono text-[11px] text-amber-300">
-                Illustrative Preview Only (Sample Pattern · Not Real Readings · is_mock: true)
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-              <div className="ocean-panel rounded p-6">
-                <div className="mb-4 flex items-start justify-between gap-3">
-                  <div>
-                    <h3 className="text-base font-medium text-[#F4F8FF]">
-                      How Borewell Depth Changes Across Seasons
-                    </h3>
-                    <p className="mt-1 text-xs text-[#A8BCD6]">
-                      Dry summer months push water deeper underground; November monsoon refills it.
-                    </p>
-                  </div>
-                  <span className="font-mono text-[11px] text-[#28D7FF]">m bgl</span>
-                </div>
-                <TrendChart
-                  data={PREVIEW_DEPTH_SERIES}
-                  xKey="month"
-                  yUnit="m"
-                  series={[{ dataKey: 'depth_m_bgl', name: 'Depth Below Ground (m)', color: '#28D7FF' }]}
-                  height={240}
-                />
-              </div>
-
-              <div className="ocean-panel rounded p-6">
-                <div className="mb-4 flex items-start justify-between gap-3">
-                  <div>
-                    <h3 className="text-base font-medium text-[#F4F8FF]">
-                      City Macro Supply vs. Demand Pattern (Illustrative)
-                    </h3>
-                    <p className="mt-1 text-xs text-[#A8BCD6]">
-                      Sample pattern comparing city reservoir outflow against demand benchmarks in MLD.
-                    </p>
-                  </div>
-                  <span className="font-mono text-[11px] text-[#28D7FF]">MLD (Mock Preview)</span>
-                </div>
-                <TrendChart
-                  type="bar"
-                  data={PREVIEW_SUPPLY_DEMAND}
-                  xKey="period"
-                  yUnit="MLD"
-                  series={[
-                    { dataKey: 'supply', name: 'Sample Supply (MLD)', color: '#28D7FF' },
-                    { dataKey: 'demand', name: 'Sample Demand (MLD)', color: '#1677FF' },
-                  ]}
-                  height={240}
-                />
-              </div>
-            </div>
-          </RevealOnScroll>
-        </div>
-      </section>
-
-      {/* SECTION 6: HOW IT WORKS */}
-      <section id="process" className="border-t border-white/10 bg-[#071224] py-24">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <RevealOnScroll>
-            <div className="max-w-2xl">
-              <p className="text-xs font-medium uppercase tracking-[0.14em] text-[#28D7FF]">
-                Scientific Integrity First
+        {/* Scrolling Narrative Column overlapping sticky desktop stage (pointer-events-none preserves right-half live map interaction) */}
+        <div className="relative z-10 mx-auto max-w-[1440px] pt-14 lg:pointer-events-none lg:-mt-[100vh] lg:pt-0">
+          {/* CHAPTER 00 — CHENNAI */}
+          <DocumentaryChapter
+            chapterId="opening"
+            headingAs="h1"
+            indexLabel="00"
+            domainLabel="Chennai Study Basin"
+            problemTitle="Understand Chennai’s water systems through its geography."
+            problemLine="Bounded by the Bay of Bengal and dependent on monsoon catchment across the Palar and Kosasthalaiyar basins, Chennai alternates between acute storage deficits and urban drainage inundation."
+            media={DOCUMENTARY_MEDIA.opening}
+            isActiveScene={activeScene === 'opening'}
+            isNextScene={false}
+            activeStageMode={activeStageMode}
+            reducedMotion={reducedMotion}
+            isMock={Boolean(story.dashboard?.is_mock)}
+            isOfflineFallback={isOfflineFallback}
+            onInspectMap={(id) => scrollToTrigger(id, 'map')}
+            onReturnToFilm={(id) => scrollToTrigger(id, 'film')}
+            onJumpNext={() => scrollToTrigger('groundwater', 'film')}
+            heroSlot={
+              <p className="mt-2 font-mono text-[11px] uppercase tracking-[0.24em] text-[#28D7FF]">
+                <ScrambledText>WATER IS OUR FUTURE.</ScrambledText>
               </p>
-              <h2 className="mt-3 text-3xl font-normal leading-[1.15] tracking-[-0.03em] text-[#F4F8FF] sm:text-4xl">
-                From sensor readings to honest city decisions
-              </h2>
-            </div>
+            }
+            scienceTitle="Verified Geography, Not Fabricated Models"
+            scienceExplanation="Every figure in this walkthrough comes directly from PostGIS station measurements, Greater Chennai Corporation ward geometry, and agency water archives—keeping historical telemetry separate from future ML predictions."
+            facts={[
+              {
+                label: 'Verified Entities',
+                value: monitoredCount != null ? `${monitoredCount} Chennai sites` : 'Loading...',
+              },
+              {
+                label: 'Administrative Grid',
+                value: '200 GCC wards · 15 zones',
+              },
+              {
+                label: 'Dataset Registry',
+                value: datasetCount != null ? `${datasetCount} verified sources` : '8 provenances',
+              },
+              {
+                label: 'Spatial Exchange',
+                value: 'EPSG:4326 · Metric EPSG:32644',
+              },
+            ]}
+            caution="Documentary clips establish real visual context only; all mapped shapes and numerical records derive strictly from verified database inventories."
+            consoleLink="/dashboard"
+            consoleLabel="Open Executive Overview"
+          />
 
-            <div className="mt-12 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-              {MILESTONES.map((item) => (
-                <div key={item.phase} className="ocean-panel rounded p-6 space-y-3">
-                  <span className="font-mono text-xs font-medium text-[#28D7FF]">
-                    {item.phase}
-                  </span>
-                  <h3 className="text-base font-medium tracking-[-0.02em] text-[#F4F8FF]">
-                    {item.title}
-                  </h3>
-                  <p className="text-sm leading-relaxed text-[#A8BCD6]">{item.description}</p>
+          {/* CHAPTER 01 — GROUNDWATER DEPLETION */}
+          <DocumentaryChapter
+            chapterId="groundwater"
+            indexLabel="01"
+            domainLabel="Groundwater Depletion · CGWB Stations"
+            problemTitle="Beneath the pavement, aquifer depth drops station by station."
+            problemLine="Shallow coastal aquifers sustain neighbourhoods when surface supply tightens, leaving behind falling static water tables measurable only through periodic well observations."
+            media={DOCUMENTARY_MEDIA.groundwater}
+            isActiveScene={activeScene === 'groundwater'}
+            isNextScene={activeScene === 'opening'}
+            activeStageMode={activeStageMode}
+            reducedMotion={reducedMotion}
+            isMock={Boolean(story.groundwater?.is_mock)}
+            isOfflineFallback={isOfflineFallback}
+            onInspectMap={(id) => scrollToTrigger(id, 'map')}
+            onReturnToFilm={(id) => scrollToTrigger(id, 'film')}
+            onJumpNext={() => scrollToTrigger('scarcity', 'film')}
+            scienceTitle={
+              featuredGwStation?.location_name
+                ? `${featuredGwStation.location_name}: Station Observation`
+                : 'How Groundwater Depth (m bgl) Works'
+            }
+            scienceExplanation={
+              featuredGwStation?.latest_depth_m != null
+                ? `Water sits ${Number(featuredGwStation.latest_depth_m).toFixed(2)} metres below ground level (m bgl) at ${featuredGwStation.location_name}. Larger m bgl figures indicate water rests deeper beneath the surface.`
+                : 'Depth is measured in metres below ground level (m bgl). Larger numbers indicate water rests deeper beneath the surface.'
+            }
+            selectorSlot={
+              gwComparisons.length > 0 ? (
+                <div className="space-y-2">
+                  <p className="text-[10px] uppercase tracking-[0.1em] text-[#7E96B5]">
+                    Inspect verified CGWB station ({gwComparisons.length})
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {gwComparisons.slice(0, 6).map((st) => {
+                      const active = featuredGwStation?.location_id === st.location_id;
+                      return (
+                        <button
+                          key={st.location_id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedGwId(st.location_id);
+                            scrollToTrigger('groundwater', 'map');
+                          }}
+                          className={`border px-2 py-1 text-[11px] transition-colors duration-150 ${active
+                            ? 'border-[#28D7FF] bg-[#28D7FF]/12 text-[#F4F8FF]'
+                            : 'border-white/15 text-[#9BB0CC] hover:border-white/35 hover:text-white'
+                            }`}
+                        >
+                          {st.location_name}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              ))}
-            </div>
-          </RevealOnScroll>
-        </div>
-      </section>
+              ) : null
+            }
+            facts={[
+              {
+                label: 'Measured Depth',
+                value:
+                  featuredGwStation?.latest_depth_m != null
+                    ? `${Number(featuredGwStation.latest_depth_m).toFixed(2)} m bgl`
+                    : '—',
+              },
+              {
+                label: 'Net Observed Shift',
+                value:
+                  featuredGwStation?.net_change_m != null
+                    ? `${featuredGwStation.net_change_m > 0 ? '+' : ''}${Number(
+                      featuredGwStation.net_change_m
+                    ).toFixed(2)} m`
+                    : '—',
+              },
+              {
+                label: 'Recorded Date',
+                value:
+                  featuredGwStation?.latest_recorded_at || featuredGwStation?.latest_date
+                    ? formatDateTime(
+                      featuredGwStation.latest_recorded_at || featuredGwStation.latest_date
+                    ).split(',')[0]
+                    : '—',
+              },
+              {
+                label: 'Source & Resolution',
+                value: `station · ${story.groundwater?.data_source || 'CGWB'}`,
+              },
+            ]}
+            caution="Station-level historical telemetry across 1,334 verified CGWB records. Future aquifer forecasts remain disabled until validated ML integration."
+            consoleLink="/groundwater"
+            consoleLabel="Explore Groundwater Telemetry"
+          />
 
-      {/* SECTION 7: CLOSING CTA */}
-      <section className="relative overflow-hidden border-t border-white/10 bg-[#050C1A] py-24 text-center">
-        <div className="absolute inset-0 z-0 opacity-65">
-          <DarkVeil
-            color="#1677FF"
-            speed={0.35}
-            glow={0.3}
-            grain={0.03}
-            mouseInteraction={false}
-            intro={false}
+          {/* CHAPTER 02 — WATER SCARCITY */}
+          <DocumentaryChapter
+            chapterId="scarcity"
+            indexLabel="02"
+            domainLabel="City Reservoir Balance · CMWSSB"
+            problemTitle="Six surface reservoirs anchor Chennai’s public supply."
+            problemLine="Chembarambakkam, Red Hills, Poondi, Cholavaram, Kannankottai, and Veeranam buffer the city between northeast monsoons—making combined storage a metropolitan signal, not a ward-level metric."
+            media={DOCUMENTARY_MEDIA.scarcity}
+            isActiveScene={activeScene === 'scarcity'}
+            isNextScene={activeScene === 'groundwater'}
+            activeStageMode={activeStageMode}
+            reducedMotion={reducedMotion}
+            isMock={Boolean(story.reservoirs?.is_mock)}
+            isOfflineFallback={isOfflineFallback}
+            onInspectMap={(id) => scrollToTrigger(id, 'map')}
+            onReturnToFilm={(id) => scrollToTrigger(id, 'film')}
+            onJumpNext={() => scrollToTrigger('flooding', 'film')}
+            scienceTitle="Combined Six-Reservoir Capacity & Outflow"
+            scienceExplanation={
+              reservoirSummary.storage_pct != null
+                ? `Across all ${reservoirSummary.reservoir_count ?? 6} monitored reservoirs, stored water currently stands at ${Number(
+                  reservoirSummary.storage_pct
+                ).toFixed(1)}% of total ${Number(reservoirSummary.total_capacity_mcft || 0).toLocaleString()} mcft full capacity.`
+                : 'Combined storage compares live reservoir volume against full design capacity across the six-reservoir metropolitan network.'
+            }
+            selectorSlot={
+              reservoirsList.length > 0 ? (
+                <div className="space-y-1.5">
+                  <p className="text-[10px] uppercase tracking-[0.1em] text-[#7E96B5]">
+                    Verified CMWSSB Reservoirs ({reservoirsList.length})
+                  </p>
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px]">
+                    {reservoirsList.slice(0, 6).map((res) => (
+                      <div key={res.id || res.reservoir || res.name} className="flex justify-between gap-2">
+                        <span className="truncate text-[#C9D8EC]">{res.reservoir || res.name}</span>
+                        <span className="font-mono text-[#28D7FF]">
+                          {res.storage_pct != null ? `${Number(res.storage_pct).toFixed(0)}%` : '—'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : null
+            }
+            facts={[
+              {
+                label: 'Combined Storage',
+                value:
+                  reservoirSummary.total_storage_mcft != null
+                    ? `${Number(reservoirSummary.total_storage_mcft).toLocaleString()} mcft`
+                    : '—',
+              },
+              {
+                label: 'Combined Fill',
+                value:
+                  reservoirSummary.storage_pct != null
+                    ? `${Number(reservoirSummary.storage_pct).toFixed(1)}%`
+                    : '—',
+              },
+              {
+                label: 'Observed Outflow',
+                value:
+                  reservoirSummary.total_outflow_mld != null
+                    ? `${Number(reservoirSummary.total_outflow_mld).toLocaleString()} MLD`
+                    : '—',
+              },
+              {
+                label: 'Scale & Agency',
+                value: `city/six-reservoir · ${story.reservoirs?.data_source || 'CMWSSB'}`,
+              },
+            ]}
+            caution="Strictly city/six-reservoir resolution. Household ward-level water demand is never fabricated."
+            consoleLink="/scarcity"
+            consoleLabel="Inspect Reservoir Balance"
+          />
+
+          {/* CHAPTER 03 — URBAN FLOODING */}
+          <DocumentaryChapter
+            chapterId="flooding"
+            indexLabel="03"
+            domainLabel="Static Flood Susceptibility · GCC & CFLOWS"
+            problemTitle="Low elevation and choked drainage converge during monsoon cloudbursts."
+            problemLine="Coastal plains across Greater Chennai flatten toward the Adyar, Cooum, and Buckingham corridors, concentrating runoff wherever drainage capacity and terrain depression overlap."
+            media={DOCUMENTARY_MEDIA.flooding}
+            isActiveScene={activeScene === 'flooding'}
+            isNextScene={activeScene === 'scarcity'}
+            activeStageMode={activeStageMode}
+            reducedMotion={reducedMotion}
+            isMock={Boolean(story.flooding?.is_mock)}
+            isOfflineFallback={isOfflineFallback}
+            onInspectMap={(id) => scrollToTrigger(id, 'map')}
+            onReturnToFilm={(id) => scrollToTrigger(id, 'film')}
+            onJumpNext={() => scrollToTrigger('contamination', 'film')}
+            scienceTitle={
+              featuredFloodZone?.location_name
+                ? `${featuredFloodZone.location_name}: Terrain & Drainage Profile`
+                : 'Terrain & Stormwater Drainage Factors'
+            }
+            scienceExplanation="Susceptibility overlays FABDEM terrain elevation, GCC stormwater drain lengths, CFLOWS hazard footprints, and recorded 2015/2020 flood hotspots to locate structurally vulnerable corridors."
+            facts={[
+              {
+                label: 'Zone Mean Elevation',
+                value:
+                  featuredFloodZone?.elevation_m != null
+                    ? `${Number(featuredFloodZone.elevation_m).toFixed(1)} m`
+                    : '—',
+              },
+              {
+                label: 'CFLOWS Overlap',
+                value:
+                  featuredFloodZone?.cflows_hazard_overlap_pct != null
+                    ? `${Number(featuredFloodZone.cflows_hazard_overlap_pct).toFixed(1)}% area`
+                    : '—',
+              },
+              {
+                label: 'SWD Drain Density',
+                value:
+                  featuredFloodZone?.drainage_density_km_per_sq_km != null
+                    ? `${Number(featuredFloodZone.drainage_density_km_per_sq_km).toFixed(2)} km/km²`
+                    : '—',
+              },
+              {
+                label: '2015/2020 Hotspots',
+                value:
+                  featuredFloodZone?.historical_hotspot_count != null
+                    ? `${featuredFloodZone.historical_hotspot_count} recorded sites`
+                    : '—',
+              },
+            ]}
+            caution="Static susceptibility mapping only — depicts terrain and historical drainage factors, never live storm forecasts or probability predictions."
+            consoleLink="/flooding"
+            consoleLabel="Inspect Susceptibility Layers"
+          />
+
+          {/* CHAPTER 04 — WATER CONTAMINATION */}
+          <DocumentaryChapter
+            chapterId="contamination"
+            indexLabel="04"
+            domainLabel="Water Quality Monitoring · TN SW GW & CPCB"
+            problemTitle="Salinity and nitrate pressure accumulate silently in coastal aquifers."
+            problemLine="Seawater intrusion along the Bay of Bengal coast and urban wastewater percolation leave measurable chemical fingerprints captured only at verified sampling stations."
+            media={DOCUMENTARY_MEDIA.contamination}
+            isActiveScene={activeScene === 'contamination'}
+            isNextScene={activeScene === 'flooding'}
+            activeStageMode={activeStageMode}
+            reducedMotion={reducedMotion}
+            isMock={Boolean(story.contamination?.is_mock)}
+            isOfflineFallback={isOfflineFallback}
+            onInspectMap={(id) => scrollToTrigger(id, 'map')}
+            onReturnToFilm={(id) => scrollToTrigger(id, 'film')}
+            onJumpNext={() => scrollToTrigger('overview', 'map')}
+            scienceTitle={
+              featuredWqSample?.location_name
+                ? `${featuredWqSample.location_name}: Station Screening`
+                : 'Station Parameter Readings'
+            }
+            scienceExplanation="Measurements compare observed Total Dissolved Solids (TDS, mg/L) and Nitrate (mg/L) directly against BIS IS 10500 / CPCB screening thresholds at each station’s true coordinate."
+            selectorSlot={
+              wqSamples.length > 1 ? (
+                <div>
+                  <label
+                    htmlFor="story-wq-station"
+                    className="block text-[10px] uppercase tracking-[0.1em] text-[#7E96B5]"
+                  >
+                    Inspect water-quality sample ({wqSamples.length} loaded)
+                  </label>
+                  <select
+                    id="story-wq-station"
+                    value={featuredWqSample?.location_id || ''}
+                    onChange={(e) => setSelectedWqId(e.target.value)}
+                    className="mt-1.5 w-full border border-white/15 bg-[#081224] px-2.5 py-1.5 text-xs text-[#F4F8FF] focus:border-[#28D7FF] focus:outline-none"
+                  >
+                    {wqSamples.slice(0, 12).map((smp, idx) => (
+                      <option key={`${smp.location_id}-${idx}`} value={smp.location_id}>
+                        {smp.location_name} (
+                        {smp.tds_mg_l != null ? `TDS ${Math.round(smp.tds_mg_l)} mg/L` : 'Sample'})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : null
+            }
+            facts={[
+              {
+                label: 'Observed TDS',
+                value:
+                  featuredWqSample?.tds_mg_l != null
+                    ? `${Number(featuredWqSample.tds_mg_l).toFixed(0)} mg/L`
+                    : '—',
+              },
+              {
+                label: 'Observed Nitrate',
+                value:
+                  featuredWqSample?.nitrate_mg_l != null
+                    ? `${Number(featuredWqSample.nitrate_mg_l).toFixed(1)} mg/L`
+                    : '—',
+              },
+              {
+                label: 'Sampled On',
+                value:
+                  featuredWqSample?.sampled_at || featuredWqSample?.recorded_at
+                    ? formatDateTime(
+                      featuredWqSample.sampled_at || featuredWqSample.recorded_at
+                    ).split(',')[0]
+                    : '—',
+              },
+              {
+                label: 'Source & Scale',
+                value: `station · ${story.contamination?.data_source || 'TN SW GW / CPCB'}`,
+              },
+            ]}
+            caution="Indicator screening only — never claims drinking water is potable or safe without certified microbiological and laboratory testing."
+            consoleLink="/contamination"
+            consoleLabel="Open Quality & Screening"
+          />
+
+          {/* CHAPTER 05 — UNIFIED CHENNAI */}
+          <DocumentaryChapter
+            chapterId="overview"
+            indexLabel="05"
+            domainLabel="Unified Basin View · Four Modules"
+            problemTitle="All four urban water pressures share one hydro-geographic basin."
+            problemLine="Zooming out unites groundwater wells, six metropolitan reservoirs, terrain flood corridors, and quality stations on a single honest coordinate plane."
+            media={DOCUMENTARY_MEDIA.overview}
+            isActiveScene={activeScene === 'overview'}
+            isNextScene={activeScene === 'contamination'}
+            activeStageMode={activeStageMode}
+            reducedMotion={reducedMotion}
+            isMock={Boolean(story.dashboard?.is_mock)}
+            isOfflineFallback={isOfflineFallback}
+            onInspectMap={(id) => scrollToTrigger(id, 'map')}
+            onReturnToFilm={(id) => scrollToTrigger(id, 'film')}
+            scienceTitle="Explore Connected PostGIS Layers"
+            scienceExplanation="Toggle each verified basin layer directly on the Chennai canvas or launch the full operational workspace for pagination, RBAC alert triage, and CSV/JSON historical exports."
+            selectorSlot={
+              <div className="space-y-2">
+                <p className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wider text-[#7E96B5]">
+                  <Layers className="h-3 w-3 text-[#28D7FF]" aria-hidden="true" />
+                  <span>Toggle Verified Basin Layers</span>
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {ALL_SYSTEM_LAYERS.map((layer) => {
+                    const active = overviewLayers.includes(layer.key);
+                    const colorHex = LAYER_STYLE_PALETTE[layer.key]?.stroke || '#28D7FF';
+                    return (
+                      <button
+                        key={layer.key}
+                        type="button"
+                        onClick={() => toggleOverviewLayer(layer.key)}
+                        className={`inline-flex items-center gap-1.5 border px-2 py-1 text-[11px] transition-colors duration-150 ${active
+                          ? 'border-white/30 bg-white/[0.08] text-[#F4F8FF]'
+                          : 'border-white/10 text-[#7E96B5] hover:text-white'
+                          }`}
+                      >
+                        <span
+                          className="h-2 w-2 rounded-full"
+                          style={{ backgroundColor: active ? colorHex : '#3B4C63' }}
+                          aria-hidden="true"
+                        />
+                        <span>{layer.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            }
+            facts={[
+              {
+                label: 'Spatial Entities',
+                value: monitoredCount != null ? `${monitoredCount} verified` : '—',
+              },
+              {
+                label: 'Screening Alerts',
+                value: alertTotalCount != null ? `${alertTotalCount} BIS alerts` : '—',
+              },
+              {
+                label: 'Provenance Records',
+                value: datasetCount != null ? `${datasetCount} datasets` : '—',
+              },
+              {
+                label: 'ML Inference',
+                value: 'Isolated (Awaiting Phase 5)',
+              },
+            ]}
+            caution="Every dataset carries explicit source attribution, date, licence, and spatial scale inside the Reports & Provenance console."
+            consoleLink="/map"
+            consoleLabel="Open Full Interactive Risk Map"
           />
         </div>
-        <div className="relative z-10 mx-auto max-w-3xl space-y-6 px-4 sm:px-6">
-          <RevealOnScroll>
-            <p className="text-xs font-medium uppercase tracking-[0.16em] text-[#28D7FF]">
-              Ready to Inspect
-            </p>
-            <h2 className="mt-3 text-3xl font-normal leading-[1.12] tracking-[-0.03em] text-[#F4F8FF] sm:text-5xl">
-              Step into the Chennai Water Intelligence Console.
-            </h2>
-            <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-[#C8D6E8]">
-              Inspect real-time satellite maps, clear charts, scenario estimators, alert queues,
-              and provenance-tagged CSV or JSON reports.
-            </p>
-            <div className="mt-7 flex flex-wrap justify-center gap-4">
-              <Link
-                to="/dashboard"
-                className="inline-flex items-center gap-2 rounded-full bg-[#28D7FF] px-7 py-3 text-sm font-medium text-[#050C1A] transition-colors hover:bg-white"
-              >
-                <span>Enter Dashboard</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-              <Link
-                to="/reports"
-                className="inline-flex items-center gap-2 rounded-full border border-white/25 px-7 py-3 text-sm text-[#F4F8FF] transition-colors hover:border-[#28D7FF] hover:text-[#28D7FF]"
-              >
-                <span>View Reports</span>
-              </Link>
+
+        {/* Mobile Interactive Basin Map Section (< lg only — avoids pinned mobile scroll lock) */}
+        <section
+          aria-label="Mobile interactive Chennai basin map"
+          className="border-t border-white/[0.08] bg-[#040914] px-4 py-10 lg:hidden"
+        >
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <div>
+              <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#28D7FF]">
+                Interactive PostGIS Canvas
+              </p>
+              <h2 className="text-lg font-normal text-[#F4F8FF]">
+                Explore Chennai Basin Layers
+              </h2>
             </div>
-          </RevealOnScroll>
-        </div>
-      </section>
+            <Link
+              to="/map"
+              className="text-xs font-medium text-[#28D7FF] hover:underline"
+            >
+              Fullscreen Map
+            </Link>
+          </div>
+          <div className="h-[52vh] min-h-[320px] overflow-hidden border border-white/15">
+            <ChennaiRiskMap
+              visibleModules={overviewLayers}
+              layerOpacities={{
+                flooding: 0.45,
+                gwr_blocks: 0.35,
+                rivers: 0.85,
+                groundwater: 0.95,
+                contamination: 0.95,
+                hotspots: 0.8,
+              }}
+              focusBasemap="dark"
+              cameraTarget={mapSceneState.cameraTarget}
+              autoFocusSelected={false}
+              allowDataModeSwitch={false}
+              heightPx={null}
+              heightClass="h-full w-full"
+            />
+          </div>
+        </section>
+      </main>
 
-      {/* 4-COLUMN FOOTER */}
-      <footer className="border-t border-white/10 bg-[#050C1A] py-14 text-xs text-[#7E95B3]">
-        <div className="mx-auto grid max-w-7xl grid-cols-1 gap-10 px-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
-          <div className="space-y-3">
-            <div className="flex items-center gap-2.5">
-              <img src={logoUrl} alt="JALNETRA emblem" className="h-7 w-7" />
-              <span className="text-sm font-medium text-[#F4F8FF]">JALNETRA®</span>
-            </div>
-            <p className="leading-relaxed">
-              AI-Powered Urban Water Crisis Prediction System. Built with strict spatial and
-              scientific provenance.
+      <footer className="relative z-20 border-t border-white/[0.09] bg-[#040914] px-4 py-8 text-xs text-[#8DA3C0] sm:px-8">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-4">
+          <div className="space-y-1">
+            <p className="font-medium text-[#F4F8FF]">
+              JALNETRA — Chennai Urban Water Intelligence
+            </p>
+            <p>
+              Verified PostGIS &amp; official agency datasets (EPSG:4326 exchange). Documentary video scenes provide visual context only.
             </p>
           </div>
-
-          <div className="space-y-2.5">
-            <p className="font-medium text-[#F4F8FF]">Workspace</p>
-            <ul className="space-y-2">
-              <li>
-                <Link to="/dashboard" className="hover:text-[#28D7FF]">
-                  Dashboard Overview
-                </Link>
-              </li>
-              <li>
-                <Link to="/map" className="hover:text-[#28D7FF]">
-                  Chennai Risk Map
-                </Link>
-              </li>
-              <li>
-                <Link to="/alerts" className="hover:text-[#28D7FF]">
-                  Alert Queue
-                </Link>
-              </li>
-              <li>
-                <Link to="/reports" className="hover:text-[#28D7FF]">
-                  Reports &amp; Exports
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          <div className="space-y-2.5">
-            <p className="font-medium text-[#F4F8FF]">Intelligence Modules</p>
-            <ul className="space-y-2">
-              {PROGRAMS.map((p) => (
-                <li key={p.route}>
-                  <Link to={p.route} className="hover:text-[#28D7FF]">
-                    {p.title}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="space-y-2.5">
-            <p className="font-medium text-[#F4F8FF]">Configuration</p>
-            <p>Study Area: Chennai, Tamil Nadu, India</p>
-            <p>CRS Exchange: EPSG:4326</p>
-            <p>Phase 2 Status: Mock Adapter (`is_mock: true`)</p>
-            <Link to="/settings" className="inline-block text-[#28D7FF] hover:underline">
-              System Preferences →
+          <div className="flex flex-wrap items-center gap-4">
+            <Link to="/dashboard" className="text-[#28D7FF] hover:underline">
+              Executive Overview
+            </Link>
+            <Link to="/alerts" className="hover:text-white">
+              Alerts Queue
+            </Link>
+            <Link to="/reports" className="hover:text-white">
+              Provenance &amp; Exports
             </Link>
           </div>
         </div>

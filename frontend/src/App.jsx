@@ -4,6 +4,7 @@ import { PreferencesProvider } from './context/PreferencesContext';
 import { ToastProvider } from './context/ToastContext';
 import { FilterProvider } from './context/FilterContext';
 import { AlertProvider } from './context/AlertContext';
+import { JalnetraMotionConfig } from './motion/MotionPrimitives';
 import AppRoutes from './routes/AppRoutes';
 
 export default function App() {
@@ -11,13 +12,15 @@ export default function App() {
     <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <AuthProvider>
         <PreferencesProvider>
-          <ToastProvider>
-            <FilterProvider>
-              <AlertProvider>
-                <AppRoutes />
-              </AlertProvider>
-            </FilterProvider>
-          </ToastProvider>
+          <JalnetraMotionConfig>
+            <ToastProvider>
+              <FilterProvider>
+                <AlertProvider>
+                  <AppRoutes />
+                </AlertProvider>
+              </FilterProvider>
+            </ToastProvider>
+          </JalnetraMotionConfig>
         </PreferencesProvider>
       </AuthProvider>
     </BrowserRouter>

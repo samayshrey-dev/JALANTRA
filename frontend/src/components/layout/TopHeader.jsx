@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence } from 'framer-motion';
 import { Bell, ChevronDown, ExternalLink, KeyRound, LogOut, MapPin, Menu, Search, Settings, Shield, User } from 'lucide-react';
+import { MotionPopover } from '../../motion/MotionPrimitives';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAlerts } from '../../context/AlertContext';
 import { useAuth } from '../../context/AuthContext';
@@ -146,61 +148,63 @@ export default function TopHeader({ onMenuOpen }) {
             className="w-48 rounded-full border border-white/10 bg-[#0B172C] py-1.5 pl-8 pr-3 text-xs text-[#F4F8FF] placeholder:text-[#6B84A3] transition-all focus:w-64 focus:border-[#28D7FF]/60 focus:outline-none"
           />
 
-          {searchOpen && (
-            <div className="absolute right-0 top-full z-40 mt-2 w-80 rounded-lg border border-white/15 bg-[#081529] p-2 shadow-2xl">
-              <p className="px-2 py-1 text-[10px] font-medium uppercase tracking-wider text-[#7E96B5]">
-                Chennai Reference Locations
-              </p>
-              {matchedLocations.length === 0 ? (
-                <p className="px-2 py-1.5 text-xs text-[#6B84A3]">No matching locations.</p>
-              ) : (
+          <AnimatePresence>
+            {searchOpen && (
+              <MotionPopover className="absolute right-0 top-full z-40 mt-2 w-80 rounded-lg border border-white/15 bg-[#071326] p-2 shadow-2xl">
+                <p className="px-2 py-1 text-[10px] font-medium uppercase tracking-wider text-[#7E96B5]">
+                  Chennai Reference Locations
+                </p>
+                {matchedLocations.length === 0 ? (
+                  <p className="px-2 py-1.5 text-xs text-[#6B84A3]">No matching locations.</p>
+                ) : (
+                  <ul className="space-y-0.5">
+                    {matchedLocations.map((loc) => (
+                      <li key={loc.id}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedLocationId(loc.id);
+                            setSearchOpen(false);
+                            pushToast({
+                              title: 'Active location updated',
+                              description: `${loc.name} selected.`,
+                            });
+                          }}
+                          className="flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-xs text-[#C8D6E8] transition-colors duration-150 hover:bg-white/5 hover:text-[#28D7FF]"
+                        >
+                          <span className="truncate">{loc.name}</span>
+                          <span className="ml-2 font-mono text-[10px] text-[#7E96B5]">
+                            {loc.location_type}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                <p className="mt-2 border-t border-white/10 px-2 pt-2 pb-1 text-[10px] font-medium uppercase tracking-wider text-[#7E96B5]">
+                  Pages
+                </p>
                 <ul className="space-y-0.5">
-                  {matchedLocations.map((loc) => (
-                    <li key={loc.id}>
+                  {matchedRoutes.map((route) => (
+                    <li key={route.to}>
                       <button
                         type="button"
                         onClick={() => {
-                          setSelectedLocationId(loc.id);
+                          navigate(route.to);
                           setSearchOpen(false);
-                          pushToast({
-                            title: 'Active location updated',
-                            description: `${loc.name} selected.`,
-                          });
                         }}
-                        className="flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-xs text-[#C8D6E8] hover:bg-white/5 hover:text-[#28D7FF]"
+                        className="flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-xs text-[#C8D6E8] transition-colors duration-150 hover:bg-white/5 hover:text-[#28D7FF]"
                       >
-                        <span className="truncate">{loc.name}</span>
-                        <span className="ml-2 font-mono text-[10px] text-[#7E96B5]">
-                          {loc.location_type}
-                        </span>
+                        <span>{route.label}</span>
+                        <span className="font-mono text-[10px] text-[#7E96B5]">{route.tag}</span>
                       </button>
                     </li>
                   ))}
                 </ul>
-              )}
-
-              <p className="mt-2 border-t border-white/10 px-2 pt-2 pb-1 text-[10px] font-medium uppercase tracking-wider text-[#7E96B5]">
-                Pages
-              </p>
-              <ul className="space-y-0.5">
-                {matchedRoutes.map((route) => (
-                  <li key={route.to}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        navigate(route.to);
-                        setSearchOpen(false);
-                      }}
-                      className="flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-xs text-[#C8D6E8] hover:bg-white/5 hover:text-[#28D7FF]"
-                    >
-                      <span>{route.label}</span>
-                      <span className="font-mono text-[10px] text-[#7E96B5]">{route.tag}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+              </MotionPopover>
+            )}
+          </AnimatePresence>
         </div>
 
         <div className="relative">
@@ -223,59 +227,61 @@ export default function TopHeader({ onMenuOpen }) {
             )}
           </button>
 
-          {notifOpen && (
-            <div className="absolute right-0 top-full z-40 mt-2 w-80 rounded-lg border border-white/15 bg-[#081529] p-3 shadow-2xl">
-              <div className="flex items-center justify-between border-b border-white/10 pb-2">
-                <span className="text-xs font-medium text-[#F4F8FF]">
-                  Active Notifications ({activeCount})
-                </span>
-                <Link
-                  to="/alerts"
-                  onClick={() => setNotifOpen(false)}
-                  className="text-xs font-medium text-[#28D7FF] hover:underline"
-                >
-                  Open Queue
-                </Link>
-              </div>
-              {activeAlerts.length === 0 ? (
-                <p className="py-4 text-center text-xs text-[#7E96B5]">
-                  No active alerts remaining.
-                </p>
-              ) : (
-                <ul className="mt-2 space-y-2">
-                  {activeAlerts.slice(0, 3).map((alert) => (
-                    <li
-                      key={alert.id}
-                      className="rounded border border-white/10 bg-[#050C1A] p-2.5 text-xs"
-                    >
-                      <p className="font-medium text-[#F4F8FF]">{alert.title}</p>
-                      <div className="mt-1.5 flex items-center justify-between">
-                        <span className="font-mono text-[10px] uppercase text-[#7E96B5]">
-                          {alert.module} · {alert.severity}
-                        </span>
-                        {canWriteOperational && (
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              await acknowledgeAlert(alert.id);
-                              pushToast({
-                                title: 'Alert acknowledged',
-                                description: alert.title,
-                                tone: 'success',
-                              });
-                            }}
-                            className="text-xs font-medium text-[#28D7FF] hover:underline"
-                          >
-                            Acknowledge
-                          </button>
-                        )}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
+          <AnimatePresence>
+            {notifOpen && (
+              <MotionPopover className="absolute right-0 top-full z-40 mt-2 w-80 rounded-lg border border-white/15 bg-[#071326] p-3 shadow-2xl">
+                <div className="flex items-center justify-between border-b border-white/10 pb-2">
+                  <span className="text-xs font-medium text-[#F4F8FF]">
+                    Active Notifications ({activeCount})
+                  </span>
+                  <Link
+                    to="/alerts"
+                    onClick={() => setNotifOpen(false)}
+                    className="text-xs font-medium text-[#28D7FF] hover:underline"
+                  >
+                    Open Queue
+                  </Link>
+                </div>
+                {activeAlerts.length === 0 ? (
+                  <p className="py-4 text-center text-xs text-[#7E96B5]">
+                    No active alerts remaining.
+                  </p>
+                ) : (
+                  <ul className="mt-2 space-y-2">
+                    {activeAlerts.slice(0, 3).map((alert) => (
+                      <li
+                        key={alert.id}
+                        className="rounded border border-white/10 bg-[#040914] p-2.5 text-xs"
+                      >
+                        <p className="font-medium text-[#F4F8FF]">{alert.title}</p>
+                        <div className="mt-1.5 flex items-center justify-between">
+                          <span className="font-mono text-[10px] uppercase text-[#7E96B5]">
+                            {alert.module} · {alert.severity}
+                          </span>
+                          {canWriteOperational && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await acknowledgeAlert(alert.id);
+                                pushToast({
+                                  title: 'Alert acknowledged',
+                                  description: alert.title,
+                                  tone: 'success',
+                                });
+                              }}
+                              className="text-xs font-medium text-[#28D7FF] hover:underline"
+                            >
+                              Acknowledge
+                            </button>
+                          )}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </MotionPopover>
+            )}
+          </AnimatePresence>
         </div>
 
         <div className="relative">
@@ -297,66 +303,68 @@ export default function TopHeader({ onMenuOpen }) {
             <ChevronDown className="hidden h-3 w-3 text-[#7E96B5] md:block" aria-hidden="true" />
           </button>
 
-          {profileOpen && (
-            <div className="absolute right-0 top-full z-40 mt-2 w-60 rounded-lg border border-white/15 bg-[#081529] p-2 shadow-2xl">
-              <div className="border-b border-white/10 px-2.5 py-2">
-                <p className="text-xs font-medium text-[#F4F8FF]">{headerName}</p>
-                <p className="font-mono text-[11px] uppercase text-[#28D7FF]">{headerRole}</p>
-              </div>
-              <div className="mt-1 space-y-0.5 text-xs">
-                <Link
-                  to="/settings"
-                  onClick={() => setProfileOpen(false)}
-                  className="flex items-center gap-2 rounded px-2.5 py-1.5 text-[#C8D6E8] hover:bg-white/5 hover:text-[#28D7FF]"
-                >
-                  <Settings className="h-3.5 w-3.5" aria-hidden="true" />
-                  Preferences &amp; Config
-                </Link>
-                {isAdmin && (
+          <AnimatePresence>
+            {profileOpen && (
+              <MotionPopover className="absolute right-0 top-full z-40 mt-2 w-60 rounded-lg border border-white/15 bg-[#071326] p-2 shadow-2xl">
+                <div className="border-b border-white/10 px-2.5 py-2">
+                  <p className="text-xs font-medium text-[#F4F8FF]">{headerName}</p>
+                  <p className="font-mono text-[11px] uppercase text-[#28D7FF]">{headerRole}</p>
+                </div>
+                <div className="mt-1 space-y-0.5 text-xs">
                   <Link
-                    to="/admin/users"
+                    to="/settings"
                     onClick={() => setProfileOpen(false)}
-                    className="flex items-center gap-2 rounded px-2.5 py-1.5 text-[#C8D6E8] hover:bg-white/5 hover:text-[#28D7FF]"
+                    className="flex items-center gap-2 rounded px-2.5 py-1.5 text-[#C8D6E8] transition-colors duration-150 hover:bg-white/5 hover:text-[#28D7FF]"
                   >
-                    <Shield className="h-3.5 w-3.5" aria-hidden="true" />
-                    User &amp; Role Admin
+                    <Settings className="h-3.5 w-3.5" aria-hidden="true" />
+                    Preferences &amp; Config
                   </Link>
-                )}
-                <Link
-                  to="/"
-                  onClick={() => setProfileOpen(false)}
-                  className="flex items-center gap-2 rounded px-2.5 py-1.5 text-[#C8D6E8] hover:bg-white/5 hover:text-[#28D7FF]"
-                >
-                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                  Public Mission Page
-                </Link>
-                {isAuthenticated ? (
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await logout();
-                      setProfileOpen(false);
-                      pushToast({ title: 'Signed out cleanly', tone: 'info' });
-                      navigate('/login');
-                    }}
-                    className="flex w-full items-center gap-2 rounded px-2.5 py-1.5 text-left text-rose-300 hover:bg-rose-500/10"
-                  >
-                    <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                    Sign Out
-                  </button>
-                ) : (
+                  {isAdmin && (
+                    <Link
+                      to="/admin/users"
+                      onClick={() => setProfileOpen(false)}
+                      className="flex items-center gap-2 rounded px-2.5 py-1.5 text-[#C8D6E8] transition-colors duration-150 hover:bg-white/5 hover:text-[#28D7FF]"
+                    >
+                      <Shield className="h-3.5 w-3.5" aria-hidden="true" />
+                      User &amp; Role Admin
+                    </Link>
+                  )}
                   <Link
-                    to="/login"
+                    to="/"
                     onClick={() => setProfileOpen(false)}
-                    className="flex items-center gap-2 rounded px-2.5 py-1.5 font-medium text-[#28D7FF] hover:bg-white/5"
+                    className="flex items-center gap-2 rounded px-2.5 py-1.5 text-[#C8D6E8] transition-colors duration-150 hover:bg-white/5 hover:text-[#28D7FF]"
                   >
-                    <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
-                    Sign In / Register
+                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    Public Mission Page
                   </Link>
-                )}
-              </div>
-            </div>
-          )}
+                  {isAuthenticated ? (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await logout();
+                        setProfileOpen(false);
+                        pushToast({ title: 'Signed out cleanly', tone: 'info' });
+                        navigate('/login');
+                      }}
+                      className="flex w-full items-center gap-2 rounded px-2.5 py-1.5 text-left text-rose-300 transition-colors duration-150 hover:bg-rose-500/10"
+                    >
+                      <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                      Sign Out
+                    </button>
+                  ) : (
+                    <Link
+                      to="/login"
+                      onClick={() => setProfileOpen(false)}
+                      className="flex items-center gap-2 rounded px-2.5 py-1.5 font-medium text-[#28D7FF] transition-colors duration-150 hover:bg-white/5"
+                    >
+                      <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+                      Sign In / Register
+                    </Link>
+                  )}
+                </div>
+              </MotionPopover>
+            )}
+          </AnimatePresence>
         </div>
       </div>
     </header>
