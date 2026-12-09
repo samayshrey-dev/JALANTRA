@@ -19,11 +19,10 @@ import ErrorState from '../components/common/ErrorState';
 import Input from '../components/ui/Input';
 import Button from '../components/ui/Button';
 import DataTable from '../components/ui/DataTable';
-import RevealOnScroll from '../components/effects/RevealOnScroll';
-import scarcityFloodImg from '../assets/images/module-scarcity-flood.jpg';
+import DomainMapStage from '../components/map/DomainMapStage';
 
 export default function ScarcityPage() {
-  const { selectedLocationId, selectedLocation } = useFilters();
+  const { selectedLocationId, setSelectedLocationId, selectedLocation } = useFilters();
   const { canWriteOperational } = useAuth();
   const { pushToast } = useToast();
   const [supplyMld, setSupplyMld] = useState('925');
@@ -173,23 +172,25 @@ export default function ScarcityPage() {
         </DomainDisclaimer>
       )}
 
-      <RevealOnScroll>
-        <section className="ocean-panel relative overflow-hidden rounded">
-          <img
-            src={scarcityFloodImg}
-            alt="Chennai municipal reservoir and water supply balance infrastructure"
-            className="absolute inset-0 h-full w-full object-cover opacity-20"
-          />
-          <div className="relative z-10 bg-gradient-to-r from-[#050C1A]/95 via-[#081529]/85 to-[#0B172C]/70 p-4 sm:px-5">
-            <p className="text-[11px] font-medium uppercase tracking-wider text-[#28D7FF]">
-              Plain-English Guide · Understanding Reservoir Storage (mcft) &amp; Daily Supply (MLD)
-            </p>
-            <p className="mt-1 text-xs leading-relaxed text-[#C8D6E8]">
-              Chennai’s drinking water relies on <strong className="text-[#F4F8FF]">6 major reservoirs</strong> (Poondi, Cholavaram, Puzhal, Kannankottai, Chembarambakkam, and Veeranam) measured in <strong className="text-[#F4F8FF]">mcft</strong> (million cubic feet) and treated for city pipes measured in <strong className="text-[#F4F8FF]">MLD</strong> (million litres per day).
-            </p>
-          </div>
-        </section>
-      </RevealOnScroll>
+      <DomainMapStage
+        activeModule="scarcity"
+        visibleModules={['scarcity', 'rivers']}
+        selectedLocation={selectedLocation}
+        onSelectLocationId={setSelectedLocationId}
+        eyebrow="CMWSSB Six-Reservoir Supply Basin"
+        title="Chennai Metropolitan Supply & Reservoirs"
+        explanation="Chennai relies on 6 major surface reservoirs measured in mcft (million cubic feet), treated for municipal supply in MLD (million litres per day)."
+        metrics={[
+          { label: 'Reservoirs Tracked', value: resSummary.reservoir_count ?? reservoirs.length ?? 6 },
+          { label: 'Combined Storage', value: resSummary.total_storage_mcft != null ? `${Number(resSummary.total_storage_mcft).toLocaleString()} mcft` : '—' },
+          { label: 'Fill Percentage', value: resSummary.storage_pct != null ? `${resSummary.storage_pct}%` : '—' },
+          { label: 'Total Outflow', value: resSummary.total_outflow_mld != null ? `${resSummary.total_outflow_mld} MLD` : '—' },
+        ]}
+        sourceText="CMWSSB Reservoir Registry"
+        resolutionText={assess.spatial_resolution || 'city / six-reservoir'}
+        isMock={isMock}
+        caution="City-level reservoir balance only; household demand is never fabricated per ward."
+      />
 
       {hasRealReservoirs ? (
         <>

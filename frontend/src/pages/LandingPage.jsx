@@ -260,7 +260,7 @@ export default function LandingPage() {
             isOfflineFallback={isOfflineFallback}
             onJumpNext={() => jumpToChapter('groundwater')}
             heroSlot={
-              <p className="mt-2 text-xs italic uppercase tracking-[0.22em] text-[#28D7FF]">
+              <p className="mt-2 font-display text-xs uppercase tracking-[0.22em] text-[#28D7FF]">
                 <ScrambledText>WATER IS OUR FUTURE.</ScrambledText>
               </p>
             }

@@ -17,8 +17,7 @@ import Select from '../components/ui/Select';
 import Tabs from '../components/ui/Tabs';
 import Button from '../components/ui/Button';
 import Tooltip from '../components/ui/Tooltip';
-import RevealOnScroll from '../components/effects/RevealOnScroll';
-import waterQualityImg from '../assets/images/module-water-quality.jpg';
+import DomainMapStage from '../components/map/DomainMapStage';
 import { formatDateTime } from '../utils/formatters';
 
 const SOURCE_OPTIONS = [
@@ -45,7 +44,7 @@ const EXCEEDANCE_LABELS = {
 };
 
 export default function ContaminationPage() {
-  const { selectedLocationId, setSelectedLocationId } = useFilters();
+  const { selectedLocationId, setSelectedLocationId, selectedLocation } = useFilters();
   const [sourceType, setSourceType] = useState('all');
   const [focusParam, setFocusParam] = useState('tds_mg_l');
   const [page, setPage] = useState(1);
@@ -145,11 +144,10 @@ export default function ContaminationPage() {
       label: 'Evidence Scope',
       render: (s) => (
         <span
-          className={`rounded border px-1.5 py-0.5 font-mono text-[10px] ${
-            s.is_mock
-              ? 'border-amber-400/30 bg-amber-500/15 text-amber-300'
-              : 'border-white/15 bg-[#050C1A] text-[#C8D6E8]'
-          }`}
+          className={`rounded border px-1.5 py-0.5 font-mono text-[10px] ${s.is_mock
+            ? 'border-amber-400/30 bg-amber-500/15 text-amber-300'
+            : 'border-white/15 bg-[#050C1A] text-[#C8D6E8]'
+            }`}
         >
           {s.is_mock
             ? 'Unverified Mock'
@@ -267,25 +265,30 @@ export default function ContaminationPage() {
         {data.evidence_notice}
       </DomainDisclaimer>
 
-      <RevealOnScroll>
-        <section className="ocean-panel relative overflow-hidden rounded">
-          <img
-            src={waterQualityImg}
-            alt="Water quality clarity screening and physicochemical parameter testing"
-            className="absolute inset-0 h-full w-full object-cover opacity-20"
-          />
-          <div className="relative z-10 bg-gradient-to-r from-[#050C1A]/95 via-[#081529]/85 to-[#0B172C]/70 p-4 sm:px-5">
-            <p className="text-[11px] font-medium uppercase tracking-wider text-[#28D7FF]">
-              Plain-English Guide · BIS IS 10500:2012 &amp; CPCB Reference Benchmarks
-            </p>
-            <p className="mt-1 text-xs leading-relaxed text-[#C8D6E8]">
-              <strong className="text-[#F4F8FF]">TDS</strong> measures dissolved minerals/salts (BIS acceptable: 500 mg/L);{' '}
-              <strong className="text-[#F4F8FF]">Nitrate</strong> tracks nutrient runoff (BIS max: 45 mg/L);{' '}
-              <strong className="text-[#F4F8FF]">DO</strong> only applies to surface river stations (CPCB Class C reference &ge; 4.0 mg/L). Missing parameters are left blank rather than interpolated.
-            </p>
-          </div>
-        </section>
-      </RevealOnScroll>
+      <DomainMapStage
+        activeModule="contamination"
+        visibleModules={['contamination', 'rivers']}
+        locationType="station"
+        selectedLocation={selectedLocation}
+        onSelectLocationId={(id) => {
+          setSelectedLocationId(id);
+          setFilterByStation(true);
+          setPage(1);
+        }}
+        eyebrow="TN SW GW & CPCB Sampling Network"
+        title="Station-Level Water Quality Geography"
+        explanation="TDS measures dissolved minerals (BIS limit 500 mg/L), Nitrate tracks nutrient runoff (BIS max 45 mg/L), and DO applies to CPCB river stations (>= 4.0 mg/L)."
+        metrics={[
+          { label: 'Records Matched', value: totalCount },
+          { label: 'Latest TDS', value: activeSample?.tds_mg_l != null ? `${activeSample.tds_mg_l} mg/L` : '—' },
+          { label: 'Latest Nitrate', value: activeSample?.nitrate_mg_l != null ? `${activeSample.nitrate_mg_l} mg/L` : '—' },
+          { label: 'Latest pH', value: activeSample?.ph ?? '—' },
+        ]}
+        sourceText={sourceType === 'surface_cpcb' ? 'CPCB NWMP' : 'TN SW GW & CPCB'}
+        resolutionText="station"
+        isMock={isMock}
+        caution="Screening parameters only — missing values remain blank and never certify drinking-water potability."
+      />
 
       {/* Guarded KPI Strip (zero crash on empty samples) */}
       <section className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">

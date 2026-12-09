@@ -20,8 +20,7 @@ import Tabs from '../components/ui/Tabs';
 import Input from '../components/ui/Input';
 import Button from '../components/ui/Button';
 import DataTable from '../components/ui/DataTable';
-import RevealOnScroll from '../components/effects/RevealOnScroll';
-import groundwaterImg from '../assets/images/module-groundwater.jpg';
+import DomainMapStage from '../components/map/DomainMapStage';
 
 const RANGE_OPTIONS = [
   { key: '1y', label: '1Y' },
@@ -33,7 +32,7 @@ const RANGE_OPTIONS = [
 const SERIES_COLORS = ['#28D7FF', '#1677FF', '#FBBF24', '#34D399'];
 
 export default function GroundwaterPage() {
-  const { selectedLocationId, selectedLocation, dateRange, setDateRange } = useFilters();
+  const { selectedLocationId, setSelectedLocationId, selectedLocation, dateRange, setDateRange } = useFilters();
   const { canWriteOperational } = useAuth();
   const { pushToast } = useToast();
   const [activeTab, setActiveTab] = useState('trends');
@@ -222,28 +221,26 @@ export default function GroundwaterPage() {
         }
       />
 
-      <RevealOnScroll>
-        <section className="ocean-panel relative overflow-hidden rounded">
-          <img
-            src={groundwaterImg}
-            alt="Subsurface groundwater recharge monitoring station"
-            className="absolute inset-0 h-full w-full object-cover opacity-20"
-          />
-          <div className="relative z-10 bg-gradient-to-r from-[#050C1A]/95 via-[#081529]/85 to-[#0B172C]/70 p-4 sm:px-5">
-            <p className="text-[11px] font-medium uppercase tracking-wider text-[#28D7FF]">
-              Plain-English Guide · Metres Below Ground Level (m bgl)
-            </p>
-            <p className="mt-1 text-xs leading-relaxed text-[#C8D6E8]">
-              <strong className="text-[#F4F8FF]">Higher m bgl</strong> means water sits deeper underground (more depletion); monsoon recharge brings levels closer to surface.
-              {stats.observation_start_date && stats.observation_end_date && (
-                <span className="ml-1 font-mono text-[#28D7FF]">
-                  Window: {stats.observation_start_date} to {stats.observation_end_date} ({stats.observation_count} readings, {stats.station_count} stations).
-                </span>
-              )}
-            </p>
-          </div>
-        </section>
-      </RevealOnScroll>
+      <DomainMapStage
+        activeModule="groundwater"
+        visibleModules={['groundwater', 'gwr_blocks']}
+        locationType="station"
+        selectedLocation={selectedLocation}
+        onSelectLocationId={setSelectedLocationId}
+        eyebrow="CGWB Monitoring Network & GWR Blocks"
+        title="Groundwater Level (m bgl)"
+        explanation="Higher metres below ground level (m bgl) mean water rests deeper underground. Select any CGWB monitoring pin on the map to focus its historical depth record."
+        metrics={[
+          { label: 'Latest Depth', value: data.latest_depth_m != null ? `${data.latest_depth_m} m bgl` : '—' },
+          { label: 'Median Depth', value: stats.median_depth_m != null ? `${stats.median_depth_m} m bgl` : '—' },
+          { label: 'Stations Loaded', value: stats.station_count ?? comparisons.length },
+          { label: 'Window', value: stats.observation_start_date && stats.observation_end_date ? `${stats.observation_start_date} – ${stats.observation_end_date}` : dateRange.toUpperCase() },
+        ]}
+        sourceText={data.provenance?.source || 'CGWB via NWIC'}
+        resolutionText={data.spatial_resolution || 'station'}
+        isMock={isMock}
+        caution="Measured historical telemetry only; future projections require Member 1 trained ML models."
+      />
 
       {/* Descriptive Statistics KPIs */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

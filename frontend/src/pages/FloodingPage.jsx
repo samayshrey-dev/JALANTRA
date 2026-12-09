@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Layers, Play } from 'lucide-react';
+import { Play } from 'lucide-react';
 import { useFilters } from '../context/FilterContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -13,7 +13,7 @@ import KpiCard from '../components/common/KpiCard';
 import ChartCard from '../components/common/ChartCard';
 import TrendChart from '../components/charts/TrendChart';
 import RiskBadge from '../components/common/RiskBadge';
-import ChennaiRiskMap from '../components/map/ChennaiRiskMap';
+import DomainMapStage from '../components/map/DomainMapStage';
 import PredictionCard from '../components/common/PredictionCard';
 import EmptyState from '../components/common/EmptyState';
 import LoadingSkeleton from '../components/common/LoadingSkeleton';
@@ -22,7 +22,6 @@ import DataTable from '../components/ui/DataTable';
 import Accordion from '../components/ui/Accordion';
 import Input from '../components/ui/Input';
 import Button from '../components/ui/Button';
-import RevealOnScroll from '../components/effects/RevealOnScroll';
 
 export default function FloodingPage() {
   const { selectedLocationId, selectedLocation, setSelectedLocationId } = useFilters();
@@ -196,6 +195,30 @@ export default function FloodingPage() {
       <DomainDisclaimer title="Methodological Scope — Static Susceptibility Only (Not Real-Time Forecasting)" tone="warning">
         {data.disclaimer}
       </DomainDisclaimer>
+
+      <DomainMapStage
+        activeModule="flooding"
+        visibleModules={['flooding', 'rivers', 'hotspots']}
+        locationType={resolution}
+        selectedLocation={selectedLocation}
+        onSelectLocationId={(id) => {
+          setSelectedLocationId(id);
+          setFilterByLocation(true);
+        }}
+        eyebrow={`GCC ${resolution === 'ward' ? '200 Wards' : '15 Zones'} · Terrain, SWD & CFLOWS`}
+        title="Static Flood Susceptibility Geography"
+        explanation="Overlays FABDEM bare-earth elevation, GCC stormwater drain density, CFLOWS hazard areas, and recorded 2015/2020 inundation hotspots across Greater Chennai."
+        metrics={[
+          { label: 'Units Analyzed', value: summary.unit_count ?? factors.length },
+          { label: 'Median Elevation', value: summary.median_elevation_m != null ? `${summary.median_elevation_m} m` : '—' },
+          { label: 'SWD Density', value: summary.mean_drainage_density_km_per_sq_km != null ? `${summary.mean_drainage_density_km_per_sq_km} km/km²` : '—' },
+          { label: 'CFLOWS High-Hazard', value: summary.total_cflows_high_hazard_sq_km != null ? `${summary.total_cflows_high_hazard_sq_km} km²` : '—' },
+        ]}
+        sourceText="GCC SWD + FABDEM + CFLOWS"
+        resolutionText={data?.resolution || resolution}
+        isMock={isMock}
+        caution="Static structural vulnerability only; NOT real-time storm forecasting or live inundation monitoring."
+      />
 
       {!isMock && (
         <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -386,16 +409,6 @@ export default function FloodingPage() {
           )}
         </div>
       </section>
-
-      <RevealOnScroll>
-        <section className="space-y-2.5">
-          <div className="flex items-center gap-2 text-sm font-medium text-[#F4F8FF]">
-            <Layers className="h-4 w-4 text-[#28D7FF]" aria-hidden="true" />
-            <span>Geographical Susceptibility Context (Live PostGIS Map)</span>
-          </div>
-          <ChennaiRiskMap activeModule="flooding" locationType={resolution} heightPx={360} />
-        </section>
-      </RevealOnScroll>
     </div>
   );
 }

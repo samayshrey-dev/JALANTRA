@@ -17,7 +17,6 @@ import DomainDisclaimer from '../components/common/DomainDisclaimer';
 import Button from '../components/ui/Button';
 import ChennaiRiskMap from '../components/map/ChennaiRiskMap';
 import RevealOnScroll from '../components/effects/RevealOnScroll';
-import heroWaterImg from '../assets/images/hero-chennai-water.jpg';
 import { PROVISIONAL_THRESHOLD_NOTICE } from '../utils/riskHelpers';
 
 const MODULE_ROUTES = {
@@ -77,31 +76,109 @@ export default function DashboardPage() {
         }
       />
 
-      {/* Atmospheric Study Area Strip */}
+      {/* Map-First Chennai Operational Stage */}
       <RevealOnScroll>
-        <section className="ocean-panel relative overflow-hidden rounded">
-          <img
-            src={heroWaterImg}
-            alt="Chennai coastal water systems vista"
-            className="absolute inset-0 h-full w-full object-cover opacity-20"
-          />
-          <div className="relative z-10 flex flex-col justify-between gap-4 bg-gradient-to-r from-[#050C1A]/95 via-[#081529]/85 to-[#0B172C]/70 p-5 sm:flex-row sm:items-center">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-wider text-[#28D7FF]">
-                <Compass className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Greater Chennai Corporation (GCC) Baseline</span>
+        <section
+          aria-label="Chennai primary map workspace"
+          className="grid grid-cols-1 gap-5 lg:grid-cols-12"
+        >
+          <ChartCard
+            title="Live Chennai Geographical Intelligence"
+            subtitle="Verified EPSG:4326 boundaries, CGWB/CPCB stations, six reservoirs & 2015/2020 flood hotspots"
+            badge="EPSG:4326 · Map-First"
+            className="lg:col-span-8"
+            actions={
+              <div className="flex flex-wrap items-center gap-1.5">
+                {['groundwater', 'scarcity', 'flooding', 'contamination'].map((layerKey) => (
+                  <button
+                    key={layerKey}
+                    type="button"
+                    onClick={() => setMapModule(layerKey)}
+                    className={`rounded-full border px-2.5 py-0.5 text-[11px] capitalize transition-colors ${
+                      mapModule === layerKey
+                        ? 'border-[#28D7FF] bg-[#1677FF]/25 text-[#28D7FF]'
+                        : 'border-white/15 text-[#8DA3C0] hover:text-[#F4F8FF]'
+                    }`}
+                  >
+                    {layerKey}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => navigate('/map')}
+                  className="ml-1 text-xs font-medium text-[#28D7FF] hover:underline"
+                >
+                  Full Map ↗
+                </button>
               </div>
-              <p className="text-sm text-[#F4F8FF]">
-                Explore Chennai’s four interconnected water domains below with transparent spatial resolutions
-                ({summary.locations_monitored} monitored entities · {provenance.source || 'PostGIS Registry'}).
-              </p>
+            }
+          >
+            <ChennaiRiskMap
+              activeModule={mapModule}
+              visibleModules={[mapModule, 'rivers']}
+              heightPx={360}
+              onSelectLocationId={(id) => {
+                setSelectedLocationId(id);
+                navigate('/map');
+              }}
+            />
+          </ChartCard>
+
+          <aside className="ocean-panel flex flex-col justify-between rounded p-5 lg:col-span-4">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
+                <div className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-wider text-[#28D7FF]">
+                  <Compass className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Active Spatial Focus</span>
+                </div>
+                <span className="text-[11px] text-[#8DA3C0]">
+                  {summary.locations_monitored} entities
+                </span>
+              </div>
+
+              <div>
+                <h2 className="text-lg font-medium text-[#F4F8FF]">
+                  {summary.module_statuses[mapModule]?.title}
+                </h2>
+                <p className="mt-1 text-2xl font-medium text-[#28D7FF] tabular-nums">
+                  {summary.module_statuses[mapModule]?.metric}
+                </p>
+                <p className="mt-2 text-xs leading-relaxed text-[#C8D6E8]">
+                  {MODULE_PLAIN_EXPLANATIONS[mapModule]}
+                </p>
+              </div>
+
+              <dl className="grid grid-cols-2 gap-2 border-t border-white/10 pt-3 text-xs">
+                <div>
+                  <dt className="text-[10px] uppercase tracking-wider text-[#7E95B3]">Resolution</dt>
+                  <dd className="mt-0.5 text-[#F4F8FF]">
+                    {summary.module_statuses[mapModule]?.spatial_resolution}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[10px] uppercase tracking-wider text-[#7E95B3]">Provenance</dt>
+                  <dd className="mt-0.5 truncate text-[#F4F8FF]">
+                    {provenance.source || 'PostGIS Registry'}
+                  </dd>
+                </div>
+              </dl>
             </div>
-            <div className="flex shrink-0 items-center gap-2">
+
+            <div className="mt-4 flex flex-wrap gap-2 border-t border-white/10 pt-3">
+              <Button
+                variant="secondary"
+                size="sm"
+                className="flex-1"
+                onClick={() => navigate(MODULE_ROUTES[mapModule])}
+              >
+                Open {mapModule} Workspace
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Button>
               <Button variant="ghost" size="sm" onClick={() => navigate('/reports')}>
-                View Provenance &amp; Exports
+                Provenance
               </Button>
             </div>
-          </div>
+          </aside>
         </section>
       </RevealOnScroll>
 
@@ -193,49 +270,54 @@ export default function DashboardPage() {
         </section>
       </RevealOnScroll>
 
-      {/* Geographical Intelligence + Prediction Band Distribution */}
+      {/* Module Directory + Prediction Band Distribution */}
       <RevealOnScroll delay={80}>
         <section className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <ChartCard
-            title="Live Chennai Geographical Intelligence"
-            subtitle="Verified EPSG:4326 spatial boundaries, stations & flood hotspots"
-            badge="EPSG:4326"
-            className="lg:col-span-7"
-            actions={
-              <div className="flex items-center gap-2">
-                {['groundwater', 'scarcity', 'flooding', 'contamination'].map((layerKey) => (
-                  <button
-                    key={layerKey}
-                    type="button"
-                    onClick={() => setMapModule(layerKey)}
-                    className={`hidden rounded-full border px-2 py-0.5 text-[10px] capitalize sm:inline-block ${
-                      mapModule === layerKey
-                        ? 'border-[#28D7FF] bg-[#1677FF]/25 text-[#28D7FF]'
-                        : 'border-white/10 text-[#7E95B3] hover:text-[#F4F8FF]'
-                    }`}
-                  >
-                    {layerKey}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => navigate('/map')}
-                  className="text-xs font-medium text-[#28D7FF] hover:underline"
-                >
-                  Full Map ↗
-                </button>
+          <div className="ocean-panel rounded lg:col-span-7">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-5 py-3.5">
+              <div>
+                <h2 className="text-sm font-medium text-[#F4F8FF]">
+                  Risk Module Statuses (Observed Resolution &amp; Latest Metric)
+                </h2>
+                <p className="mt-0.5 text-xs text-[#7E95B3]">
+                  Click any domain to open historical telemetry, station comparisons &amp; layer views.
+                </p>
               </div>
-            }
-          >
-            <ChennaiRiskMap
-              activeModule={mapModule}
-              heightPx={300}
-              onSelectLocationId={(id) => {
-                setSelectedLocationId(id);
-                navigate('/map');
-              }}
-            />
-          </ChartCard>
+              <span className="text-[11px] text-[#28D7FF]">
+                {isMock ? 'is_mock: true' : 'Verified PostGIS'}
+              </span>
+            </div>
+            <div className="divide-y divide-white/10">
+              {Object.entries(summary.module_statuses).map(([key, mod]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => navigate(MODULE_ROUTES[key])}
+                  className="grid w-full grid-cols-1 items-center gap-3 px-5 py-3.5 text-left transition-colors hover:bg-white/[0.04] sm:grid-cols-12"
+                >
+                  <div className="sm:col-span-5">
+                    <span className="block text-sm font-medium text-[#F4F8FF]">{mod.title}</span>
+                    <span className="mt-0.5 block text-xs text-[#7E95B3]">
+                      {MODULE_PLAIN_EXPLANATIONS[key]}
+                    </span>
+                  </div>
+                  <span className="text-xs font-medium text-[#C8D6E8] sm:col-span-2">{mod.metric}</span>
+                  <span className="sm:col-span-3">
+                    <RiskBadge
+                      level={mod.risk_level}
+                      score={mod.risk_score}
+                      showScore
+                      observationOnly={mod.observation_only}
+                    />
+                  </span>
+                  <span className="flex items-center justify-between gap-2 text-[11px] text-[#7E95B3] sm:col-span-2 sm:justify-end">
+                    <span>res: {mod.spatial_resolution}</span>
+                    <ArrowRight className="h-3.5 w-3.5 text-[#28D7FF]" aria-hidden="true" />
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
 
           <ChartCard
             title="Registered ML Prediction Distribution"
@@ -249,10 +331,10 @@ export default function DashboardPage() {
                 data={risk_distribution}
                 xKey="band"
                 series={[{ dataKey: 'count', name: 'Predictions', color: '#28D7FF' }]}
-                height={300}
+                height={260}
               />
             ) : (
-              <div className="flex h-[300px] flex-col items-center justify-center rounded border border-dashed border-white/10 bg-[#050C1A]/60 px-6 text-center">
+              <div className="flex h-[260px] flex-col items-center justify-center rounded border border-dashed border-white/10 bg-[#050C1A]/60 px-6 text-center">
                 <Cpu className="h-7 w-7 text-[#28D7FF]" aria-hidden="true" />
                 <p className="mt-3 text-sm font-medium text-[#F4F8FF]">
                   ML Inference Pending Member 1 Models
@@ -263,55 +345,6 @@ export default function DashboardPage() {
               </div>
             )}
           </ChartCard>
-        </section>
-      </RevealOnScroll>
-
-      {/* Editorial Module Summary Directory */}
-      <RevealOnScroll delay={100}>
-        <section className="ocean-panel rounded">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-5 py-3.5">
-            <div>
-              <h2 className="text-sm font-medium text-[#F4F8FF]">
-                Risk Module Statuses (Observed Resolution &amp; Latest Metric)
-              </h2>
-              <p className="mt-0.5 text-xs text-[#7E95B3]">
-                Click any water domain to explore verified historical charts and multi-station comparisons.
-              </p>
-            </div>
-            <span className="font-mono text-[11px] text-[#28D7FF]">
-              {isMock ? 'is_mock: true' : 'Verified PostGIS'}
-            </span>
-          </div>
-          <div className="divide-y divide-white/10">
-            {Object.entries(summary.module_statuses).map(([key, mod]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => navigate(MODULE_ROUTES[key])}
-                className="grid w-full grid-cols-1 items-center gap-3 px-5 py-4 text-left transition-colors hover:bg-white/[0.04] sm:grid-cols-12"
-              >
-                <div className="sm:col-span-5">
-                  <span className="block text-sm font-medium text-[#F4F8FF]">{mod.title}</span>
-                  <span className="mt-0.5 block text-xs text-[#7E95B3]">
-                    {MODULE_PLAIN_EXPLANATIONS[key]}
-                  </span>
-                </div>
-                <span className="font-mono text-xs text-[#C8D6E8] sm:col-span-2">{mod.metric}</span>
-                <span className="sm:col-span-3">
-                  <RiskBadge
-                    level={mod.risk_level}
-                    score={mod.risk_score}
-                    showScore
-                    observationOnly={mod.observation_only}
-                  />
-                </span>
-                <span className="flex items-center justify-between gap-2 font-mono text-[11px] text-[#7E95B3] sm:col-span-2 sm:justify-end">
-                  <span>res: {mod.spatial_resolution}</span>
-                  <ArrowRight className="h-3.5 w-3.5 text-[#28D7FF]" aria-hidden="true" />
-                </span>
-              </button>
-            ))}
-          </div>
         </section>
       </RevealOnScroll>
 

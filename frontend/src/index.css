@@ -10,7 +10,7 @@
   body {
     background-color: #040914;
     color: #f4f8ff;
-    font-family: 'Times New Roman', Times, 'Liberation Serif', Georgia, serif;
+    font-family: 'Lato', 'DM Sans', system-ui, -apple-system, sans-serif;
     font-weight: 400;
     letter-spacing: 0.005em;
     line-height: 1.55;
@@ -22,15 +22,22 @@
   h2,
   h3,
   h4 {
-    font-family: 'Times New Roman', Times, 'Liberation Serif', Georgia, serif;
-    letter-spacing: -0.012em;
+    font-family: 'DM Sans', 'Lato', system-ui, -apple-system, sans-serif;
+    letter-spacing: -0.025em;
   }
 
   button,
   input,
   select,
   textarea {
-    font-family: 'Times New Roman', Times, 'Liberation Serif', Georgia, serif;
+    font-family: 'Lato', 'DM Sans', system-ui, -apple-system, sans-serif;
+  }
+
+  code,
+  kbd,
+  pre,
+  samp {
+    font-family: 'DM Sans', 'Lato', system-ui, sans-serif;
   }
 }
 

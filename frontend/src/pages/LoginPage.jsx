@@ -54,22 +54,23 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-[#050C1A] px-4 py-10 text-[#F4F8FF]">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-[#040914] px-4 py-10 text-[#F4F8FF]">
       <div className="mb-6 flex w-full max-w-md items-center justify-between">
         <Link
           to="/dashboard"
-          className="inline-flex items-center gap-1.5 text-xs text-[#A8BCD6] hover:text-[#28D7FF]"
+          className="inline-flex items-center gap-1.5 text-xs text-[#A8BCD6] transition-colors hover:text-[#28D7FF]"
         >
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
           Back to Console
         </Link>
         <div className="flex items-center gap-2">
           <img src={logoUrl} alt="JALNETRA logo" className="h-6 w-6" />
-          <span className="text-sm font-medium tracking-[-0.02em]">JALNETRA®</span>
+          <span className="font-display text-sm font-medium tracking-[-0.02em]">JALNETRA®</span>
         </div>
       </div>
 
-      <div className="ocean-panel w-full max-w-md rounded-lg p-6 shadow-2xl">
+      <div className="editorial-3d-stage w-full max-w-md">
+        <div className="ocean-panel w-full rounded-lg p-6 shadow-2xl">
         {isAuthenticated ? (
           <div className="space-y-4 text-center">
             <ShieldCheck className="mx-auto h-9 w-9 text-emerald-400" aria-hidden="true" />
@@ -178,6 +179,7 @@ export default function LoginPage() {
             </form>
           </>
         )}
+        </div>
       </div>
     </div>
   );

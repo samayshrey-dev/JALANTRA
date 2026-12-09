@@ -17,6 +17,17 @@ vi.mock('recharts', async () => {
   };
 });
 
+vi.mock('react-leaflet', () => ({
+  MapContainer: ({ children }) => <div data-testid="leaflet-map">{children}</div>,
+  TileLayer: () => <div data-testid="leaflet-tiles" />,
+  GeoJSON: () => <div data-testid="leaflet-geojson" />,
+  CircleMarker: ({ children }) => <div data-testid="leaflet-marker">{children}</div>,
+  Tooltip: ({ children }) => <span>{children}</span>,
+  Popup: ({ children }) => <div>{children}</div>,
+  useMap: () => ({ setView: vi.fn(), zoomIn: vi.fn(), zoomOut: vi.fn(), invalidateSize: vi.fn(), getSize: () => ({ x: 600, y: 340 }) }),
+  useMapEvents: () => null,
+}));
+
 function renderWithProviders(ui) {
   return render(
     <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>

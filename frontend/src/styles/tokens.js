@@ -27,12 +27,12 @@ export const DESIGN_TOKENS = {
     gridGap: 'gap-4',
   },
   typography: {
-    display: 'font-normal tracking-[-0.015em] text-[#F4F8FF]',
-    pageHeading: 'text-xl font-normal tracking-[-0.012em] text-[#F4F8FF] sm:text-2xl',
-    sectionHeading: 'text-base font-normal tracking-[-0.008em] text-[#F4F8FF]',
+    display: 'font-display font-medium tracking-[-0.03em] text-[#F4F8FF]',
+    pageHeading: 'font-display text-xl font-medium tracking-[-0.025em] text-[#F4F8FF] sm:text-2xl',
+    sectionHeading: 'font-display text-sm font-medium tracking-[-0.015em] text-[#F4F8FF]',
     body: 'text-sm leading-relaxed text-[#C8D6E8]',
     supporting: 'text-xs leading-relaxed text-[#8DA3C0]',
-    dataLabel: 'text-[11px] font-medium uppercase tracking-[0.12em] text-[#8DA3C0]',
-    metric: 'font-normal tabular-nums tracking-normal text-[#F4F8FF]',
+    dataLabel: 'font-display text-[11px] font-medium uppercase tracking-[0.1em] text-[#8DA3C0]',
+    metric: 'font-display font-medium tabular-nums tracking-[-0.025em] text-[#F4F8FF]',
   },
 };

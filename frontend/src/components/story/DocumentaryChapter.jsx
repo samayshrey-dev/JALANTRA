@@ -196,7 +196,7 @@ export default function DocumentaryChapter({
               )}
 
               {caution && (
-                <p className="relative z-10 mt-4 border-t border-white/[0.09] pt-3 text-[11px] italic leading-relaxed text-[#95ABC7]">
+                <p className="relative z-10 mt-4 border-t border-white/[0.09] pt-3 text-[11px] leading-relaxed text-[#95ABC7]">
                   {caution}
                 </p>
               )}

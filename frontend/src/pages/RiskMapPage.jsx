@@ -31,9 +31,21 @@ export default function RiskMapPage() {
   const navigate = useNavigate();
   const { locations, selectedLocationId, setSelectedLocationId, selectedLocation } = useFilters();
   const [activeModule, setActiveModule] = useState('groundwater');
+  const [overlayLayers, setOverlayLayers] = useState(['rivers']);
   const [mapSearch, setMapSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
   const [drillZoneId, setDrillZoneId] = useState('');
+
+  const visibleModules = useMemo(
+    () => Array.from(new Set([activeModule, ...overlayLayers])),
+    [activeModule, overlayLayers]
+  );
+
+  const toggleOverlay = (layerKey) => {
+    setOverlayLayers((prev) =>
+      prev.includes(layerKey) ? prev.filter((k) => k !== layerKey) : [...prev, layerKey]
+    );
+  };
 
   const { data, loading, error, refetch } = useAsyncData(
     () => dashboardService.getSummary(),
@@ -91,11 +103,10 @@ export default function RiskMapPage() {
                 key={opt.key}
                 type="button"
                 onClick={() => setActiveModule(opt.key)}
-                className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
-                  activeModule === opt.key
-                    ? 'border-[#28D7FF] bg-[#1677FF] text-white'
-                    : 'border-white/15 bg-[#050C1A] text-[#C8D6E8] hover:border-[#28D7FF]/60 hover:text-white'
-                }`}
+                className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${activeModule === opt.key
+                  ? 'border-[#28D7FF] bg-[#1677FF] text-white'
+                  : 'border-white/15 bg-[#050C1A] text-[#C8D6E8] hover:border-[#28D7FF]/60 hover:text-white'
+                  }`}
               >
                 {opt.label}{' '}
                 <span className="font-mono text-[10px] opacity-80">({opt.resolution})</span>
@@ -103,54 +114,81 @@ export default function RiskMapPage() {
             ))}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 border-t border-white/10 pt-3">
-            <Select
-              ariaLabel="Filter by location granularity"
-              value={typeFilter}
-              onChange={setTypeFilter}
-              options={[
-                { value: 'all', label: 'All Granularities' },
-                { value: 'zone', label: 'GCC Zones (15)' },
-                { value: 'ward', label: 'GCC Wards (200)' },
-                { value: 'station', label: 'Monitoring Stations' },
-                { value: 'city', label: 'City Level' },
-              ]}
-            />
-            <Select
-              ariaLabel="Drilldown Zone to Child Wards"
-              value={drillZoneId}
-              searchable
-              onChange={(zId) => {
-                setDrillZoneId(zId);
-                if (zId) {
-                  setActiveModule('flooding');
-                  setTypeFilter('ward');
-                }
-              }}
-              options={zoneOptions}
-            />
-            <div className="w-full sm:w-56">
-              <Input
-                type="search"
-                icon={Search}
-                value={mapSearch}
-                onChange={(e) => setMapSearch(e.target.value)}
-                placeholder="Search ward, zone, station..."
-                aria-label="Search map locations"
+          <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-white/10 pt-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Select
+                ariaLabel="Filter by location granularity"
+                value={typeFilter}
+                onChange={setTypeFilter}
+                options={[
+                  { value: 'all', label: 'All Granularities' },
+                  { value: 'zone', label: 'GCC Zones (15)' },
+                  { value: 'ward', label: 'GCC Wards (200)' },
+                  { value: 'station', label: 'Monitoring Stations' },
+                  { value: 'city', label: 'City Level' },
+                ]}
               />
-            </div>
-            {drillZoneId && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setDrillZoneId('');
-                  setTypeFilter('all');
+              <Select
+                ariaLabel="Drilldown Zone to Child Wards"
+                value={drillZoneId}
+                searchable
+                onChange={(zId) => {
+                  setDrillZoneId(zId);
+                  if (zId) {
+                    setActiveModule('flooding');
+                    setTypeFilter('ward');
+                  }
                 }}
-              >
-                Clear Drilldown
-              </Button>
-            )}
+                options={zoneOptions}
+              />
+              <div className="w-full sm:w-56">
+                <Input
+                  type="search"
+                  icon={Search}
+                  value={mapSearch}
+                  onChange={(e) => setMapSearch(e.target.value)}
+                  placeholder="Search ward, zone, station..."
+                  aria-label="Search map locations"
+                />
+              </div>
+              {drillZoneId && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setDrillZoneId('');
+                    setTypeFilter('all');
+                  }}
+                >
+                  Clear Drilldown
+                </Button>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span className="text-[#7E95B3]">Context Overlays:</span>
+              {[
+                { key: 'rivers', label: 'Rivers' },
+                { key: 'hotspots', label: 'Hotspots' },
+                { key: 'gwr_blocks', label: 'GWR Blocks' },
+              ].map((ov) => {
+                const enabled = overlayLayers.includes(ov.key) || activeModule === ov.key;
+                return (
+                  <button
+                    key={ov.key}
+                    type="button"
+                    onClick={() => toggleOverlay(ov.key)}
+                    className={`rounded border px-2 py-0.5 transition-colors ${
+                      enabled
+                        ? 'border-[#28D7FF]/60 bg-[#28D7FF]/12 text-[#28D7FF]'
+                        : 'border-white/10 text-[#8DA3C0] hover:text-white'
+                    }`}
+                  >
+                    + {ov.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
       </RevealOnScroll>
@@ -160,11 +198,12 @@ export default function RiskMapPage() {
         <div className="space-y-3 lg:col-span-2">
           <ChennaiRiskMap
             activeModule={activeModule}
+            visibleModules={visibleModules}
             locationType={typeFilter}
             parentId={drillZoneId}
             selectedLocation={selectedLocation}
             onSelectLocationId={setSelectedLocationId}
-            heightPx={470}
+            heightPx={540}
           />
 
           {/* Provenance & Provisional Legend */}
@@ -217,9 +256,8 @@ export default function RiskMapPage() {
                 Selected Location
               </span>
               <span
-                className={`font-mono text-[10px] ${
-                  selectedLocation?.is_mock ? 'text-amber-300' : 'text-emerald-300'
-                }`}
+                className={`font-mono text-[10px] ${selectedLocation?.is_mock ? 'text-amber-300' : 'text-emerald-300'
+                  }`}
               >
                 {selectedLocation?.is_mock ? 'MOCK' : 'VERIFIED GIS'}
               </span>
@@ -294,11 +332,10 @@ export default function RiskMapPage() {
                     <button
                       type="button"
                       onClick={() => setSelectedLocationId(loc.id)}
-                      className={`flex w-full items-center justify-between rounded border px-2.5 py-2 text-left text-xs transition-colors ${
-                        loc.id === selectedLocationId
-                          ? 'border-[#28D7FF] bg-[#1677FF]/20 text-[#28D7FF]'
-                          : 'border-white/10 bg-[#050C1A] text-[#C8D6E8] hover:border-[#28D7FF]/40 hover:text-white'
-                      }`}
+                      className={`flex w-full items-center justify-between rounded border px-2.5 py-2 text-left text-xs transition-colors ${loc.id === selectedLocationId
+                        ? 'border-[#28D7FF] bg-[#1677FF]/20 text-[#28D7FF]'
+                        : 'border-white/10 bg-[#050C1A] text-[#C8D6E8] hover:border-[#28D7FF]/40 hover:text-white'
+                        }`}
                     >
                       <span className="flex items-center gap-2 truncate">
                         <MapPin className="h-3.5 w-3.5 shrink-0 text-[#28D7FF]" aria-hidden="true" />
