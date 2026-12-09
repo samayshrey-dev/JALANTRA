@@ -6,10 +6,10 @@
  */
 
 export const MOTION_DURATION = {
-  micro: 0.14,
-  fast: 0.2,
-  base: 0.34,
-  slow: 0.55,
+  micro: 0.12,
+  fast: 0.18,
+  base: 0.24,
+  slow: 0.36,
 };
 
 export const MOTION_EASE = {

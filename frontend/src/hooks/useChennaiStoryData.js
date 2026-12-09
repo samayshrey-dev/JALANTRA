@@ -22,7 +22,7 @@ const STORY_LAYER_SPECS = [
  * Loads live verified Chennai datasets across all 4 water domains and pre-warms
  * the GeoJSON layer cache once on LandingPage mount so scrolling never refetches APIs.
  */
-export function useChennaiStoryData() {
+export function useChennaiStoryData({ preloadGis = false } = {}) {
   const [state, setState] = useState({
     loading: true,
     dashboard: null,
@@ -56,8 +56,10 @@ export function useChennaiStoryData() {
         reportsService.getProvenance().catch(() => null),
       ]);
 
-      // Warm GIS layer cache asynchronously without blocking initial text render
-      mapService.preloadLayers(STORY_LAYER_SPECS).catch(() => {});
+      // Optionally warm GIS layer cache only when requested by console/map views
+      if (preloadGis) {
+        mapService.preloadLayers(STORY_LAYER_SPECS).catch(() => {});
+      }
 
       if (!active) return;
       setState({

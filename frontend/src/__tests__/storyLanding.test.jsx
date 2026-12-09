@@ -1,41 +1,15 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import apiClient from '../services/apiClient';
-import { mapService } from '../services/mapService';
 import { PreferencesProvider } from '../context/PreferencesContext';
 import LandingPage from '../pages/LandingPage';
 import DocumentarySceneMedia from '../components/story/DocumentarySceneMedia';
 import { DOCUMENTARY_MEDIA } from '../data/storyMedia';
 
-const mockFlyTo = vi.fn();
-const mockFlyToBounds = vi.fn();
-
-vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div data-testid="leaflet-map">{children}</div>,
-  TileLayer: () => <div data-testid="leaflet-tiles" />,
-  GeoJSON: ({ data }) => (
-    <div data-testid="leaflet-geojson" data-count={data?.features?.length ?? 0} />
-  ),
-  CircleMarker: ({ children }) => <div data-testid="leaflet-marker">{children}</div>,
-  Popup: ({ children }) => <div>{children}</div>,
-  Tooltip: ({ children }) => <span>{children}</span>,
-  useMap: () => ({
-    flyTo: mockFlyTo,
-    flyToBounds: mockFlyToBounds,
-    setView: vi.fn(),
-    zoomIn: vi.fn(),
-    zoomOut: vi.fn(),
-    invalidateSize: vi.fn(),
-    getZoom: () => 11,
-  }),
-  useMapEvents: () => null,
-}));
-
 function setupLiveStoryMock() {
-  return vi.spyOn(apiClient, 'get').mockImplementation(async (url, config = {}) => {
-    const params = config?.params || {};
+  return vi.spyOn(apiClient, 'get').mockImplementation(async (url) => {
     if (url === '/analytics/dashboard/') {
       return {
         data: {
@@ -164,96 +138,32 @@ function setupLiveStoryMock() {
         },
       };
     }
-    if (url === '/analytics/risk-map/') {
-      if (params.module === 'groundwater') {
-        return {
-          data: {
-            type: 'FeatureCollection',
-            is_mock: false,
-            features: [
-              {
-                type: 'Feature',
-                id: 'gw-st-1',
-                geometry: { type: 'Point', coordinates: [80.2627, 13.0089] },
-                properties: { location_id: 'gw-st-1', name: 'Adayar_1', dataset_source: 'CGWB' },
-              },
-              {
-                type: 'Feature',
-                id: 'gw-st-2',
-                geometry: { type: 'Point', coordinates: [80.245, 12.991] },
-                properties: { location_id: 'gw-st-2', name: 'Taramani', dataset_source: 'CGWB' },
-              },
-            ],
-          },
-        };
-      }
-      if (params.module === 'flooding') {
-        return {
-          data: {
-            type: 'FeatureCollection',
-            is_mock: false,
-            features: [
-              {
-                type: 'Feature',
-                id: 'fl-z13',
-                geometry: {
-                  type: 'Polygon',
-                  coordinates: [
-                    [
-                      [80.22, 12.98],
-                      [80.27, 12.98],
-                      [80.27, 13.02],
-                      [80.22, 13.02],
-                      [80.22, 12.98],
-                    ],
-                  ],
-                },
-                properties: { location_id: 'fl-z13', name: 'Zone 13 Adyar', dataset_source: 'GCC' },
-              },
-            ],
-          },
-        };
-      }
-      return {
-        data: {
-          type: 'FeatureCollection',
-          is_mock: false,
-          features: [
-            {
-              type: 'Feature',
-              id: `feat-${params.module}`,
-              geometry: { type: 'Point', coordinates: [80.24, 13.05] },
-              properties: { location_id: 'wq-st-1', name: 'Chennai Node', dataset_source: 'Verified' },
-            },
-          ],
-        },
-      };
-    }
     return { data: {} };
   });
 }
 
-describe('Phase M3 Documentary + Geospatial Storytelling Landing Page', () => {
+describe('Phase M3 Documentary Storytelling Landing Page (Map-Free Fast Scroll)', () => {
   afterEach(() => {
     globalThis.__JALNETRA_TEST_LIVE_API__ = false;
-    mapService.clearLayerCache();
-    mockFlyTo.mockClear();
-    mockFlyToBounds.mockClear();
     vi.restoreAllMocks();
   });
 
-  it('hydrates all 6 documentary chapters with verified live backend records & camera moves', async () => {
+  it('hydrates all 6 documentary chapters with live backend data and keeps maps exclusively inside console routes', async () => {
     globalThis.__JALNETRA_TEST_LIVE_API__ = true;
-    setupLiveStoryMock();
+    const apiSpy = setupLiveStoryMock();
     const user = userEvent.setup();
 
-    render(
+    const { container } = render(
       <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <PreferencesProvider>
           <LandingPage />
         </PreferencesProvider>
       </MemoryRouter>
     );
+
+    // Ensure no Leaflet map or risk-map GeoJSON payload is rendered/fetched on LandingPage
+    expect(container.querySelector('.leaflet-container')).toBeNull();
+    expect(screen.queryByTestId('leaflet-map')).toBeNull();
 
     // Chapter 00 — Chennai
     expect(
@@ -265,12 +175,13 @@ describe('Phase M3 Documentary + Geospatial Storytelling Landing Page', () => {
     expect(await screen.findByText('329 Chennai sites')).toBeInTheDocument();
     expect(await screen.findByText('8 verified sources')).toBeInTheDocument();
 
-    // Chapter 01 — Groundwater real station & camera flight on station click
+    const riskMapCalls = apiSpy.mock.calls.filter(([url]) => url === '/analytics/risk-map/');
+    expect(riskMapCalls).toHaveLength(0);
+
+    // Chapter 01 — Groundwater real station switch
     expect(await screen.findByText(/Water sits 3\.56 metres below ground level/i)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Taramani' }));
-    await waitFor(() => {
-      expect(mockFlyTo).toHaveBeenCalledWith([12.991, 80.245], 13, expect.any(Object));
-    });
+    expect(await screen.findByText(/Water sits 6\.12 metres below ground level/i)).toBeInTheDocument();
 
     // Chapter 02 — Scarcity all 6 real reservoirs & city-level caveat
     expect(screen.getByText(/stored water currently stands at 35\.9%/i)).toBeInTheDocument();
@@ -288,12 +199,8 @@ describe('Phase M3 Documentary + Geospatial Storytelling Landing Page', () => {
     expect(screen.getByText('56.4 mg/L')).toBeInTheDocument();
     expect(screen.getByText(/never claims drinking water is potable or safe/i)).toBeInTheDocument();
 
-    // Chapter 05 — Unified Chennai interactive basin layer toggles
-    const hotspotsToggle = screen.getByRole('button', { name: /2015\/2020 Hotspots/i });
-    await user.click(hotspotsToggle);
-    expect(hotspotsToggle).toBeInTheDocument();
-
-    // Media provenance & documentary framing notice
+    // Chapter 05 — Unified Console entry point & media attribution
+    expect(screen.getByRole('link', { name: /Open Full Interactive Risk Map/i })).toHaveAttribute('href', '/map');
     expect(screen.getAllByText(/CC BY-SA 4\.0/i).length).toBeGreaterThan(0);
   });
 

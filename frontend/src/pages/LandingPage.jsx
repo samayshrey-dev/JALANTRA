@@ -1,18 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { ArrowRight, Layers, MapPin } from 'lucide-react';
+import { ArrowRight, MapPin } from 'lucide-react';
 import { useChennaiStoryData } from '../hooks/useChennaiStoryData';
 import { usePreferences } from '../context/PreferencesContext';
 import { isReducedMotionPreferred } from '../motion/motionTokens';
-import {
-  CHENNAI_OVERVIEW_BOUNDS,
-  LAYER_STYLE_PALETTE,
-  extractFeatureBounds,
-  findFeatureByLocationId,
-} from '../components/map/mapCamera';
-import ChennaiRiskMap from '../components/map/ChennaiRiskMap';
 import DocumentarySceneMedia from '../components/story/DocumentarySceneMedia';
 import DocumentaryChapter from '../components/story/DocumentaryChapter';
 import { DOCUMENTARY_MEDIA } from '../data/storyMedia';
@@ -20,26 +11,13 @@ import ScrambledText from '../components/effects/ScrambledText';
 import logoUrl from '../assets/logo.svg';
 import { formatDateTime } from '../utils/formatters';
 
-if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
-  gsap.registerPlugin(ScrollTrigger);
-}
-
 const CHAPTERS = [
   { key: 'opening', num: '00', label: 'Chennai' },
   { key: 'groundwater', num: '01', label: 'Groundwater' },
   { key: 'scarcity', num: '02', label: 'Scarcity' },
   { key: 'flooding', num: '03', label: 'Flooding' },
   { key: 'contamination', num: '04', label: 'Quality' },
-  { key: 'overview', num: '05', label: 'Unified' },
-];
-
-const ALL_SYSTEM_LAYERS = [
-  { key: 'flooding', label: 'GCC Zones & Terrain' },
-  { key: 'gwr_blocks', label: 'CGWB GWR Blocks' },
-  { key: 'rivers', label: 'Chennai Waterways' },
-  { key: 'groundwater', label: 'Groundwater Stations' },
-  { key: 'contamination', label: 'Water Quality Stations' },
-  { key: 'hotspots', label: '2015/2020 Hotspots' },
+  { key: 'overview', num: '05', label: 'System' },
 ];
 
 export default function LandingPage() {
@@ -52,30 +30,14 @@ export default function LandingPage() {
   }
   const reducedMotion = isReducedMotionPreferred(prefReduced);
 
-  const story = useChennaiStoryData();
+  // Skip heavy GIS GeoJSON preloading on landing so scroll stays fast and lag-free
+  const story = useChennaiStoryData({ preloadGis: false });
   const storyRootRef = useRef(null);
-  const progressBarRef = useRef(null);
 
   const [activeScene, setActiveScene] = useState('opening');
-  const [activeStageMode, setActiveStageMode] = useState('film');
   const [selectedGwId, setSelectedGwId] = useState('');
   const [selectedWqId, setSelectedWqId] = useState('');
-  const [overviewLayers, setOverviewLayers] = useState([
-    'flooding',
-    'gwr_blocks',
-    'rivers',
-    'groundwater',
-    'contamination',
-    'hotspots',
-  ]);
-  const [layersCacheByModule, setLayersCacheByModule] = useState({});
 
-  const handleLayersLoaded = useCallback(({ layersByModule }) => {
-    if (!layersByModule) return;
-    setLayersCacheByModule((prev) => ({ ...prev, ...layersByModule }));
-  }, []);
-
-  // Verified backend selectors (never fabricated numbers)
   const gwComparisons = story.groundwater?.comparisons || [];
   const featuredGwStation = useMemo(() => {
     if (gwComparisons.length === 0) return null;
@@ -124,68 +86,40 @@ export default function LandingPage() {
     return idx >= 0 ? idx : 0;
   }, [activeScene]);
 
-  // IntersectionObserver for (scene, film/map beat) + GSAP ScrollTrigger scrubbed reading rail
+  const readingProgressPct = Math.round(((activeChapterIndex + 1) / CHAPTERS.length) * 100);
+
+  // Lightweight IntersectionObserver only (no continuous scroll-scrubbing handlers)
   useEffect(() => {
     const root = storyRootRef.current;
-    if (!root) return undefined;
+    if (!root || typeof IntersectionObserver === 'undefined') return undefined;
 
-    let observer = null;
-    if (typeof IntersectionObserver !== 'undefined') {
-      const triggers = root.querySelectorAll('[data-scene-trigger]');
-      observer = new IntersectionObserver(
-        (entries) => {
-          let best = null;
-          for (const entry of entries) {
-            if (entry.isIntersecting) {
-              if (!best || entry.intersectionRatio > best.intersectionRatio) {
-                best = entry;
-              }
+    const nodes = root.querySelectorAll('[data-scene]');
+    const observer = new IntersectionObserver(
+      (entries) => {
+        let best = null;
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            if (!best || entry.intersectionRatio > best.intersectionRatio) {
+              best = entry;
             }
           }
-          if (best) {
-            const nextKey = best.target.getAttribute('data-scene-key');
-            const nextStage = best.target.getAttribute('data-stage-mode');
-            if (nextKey) setActiveScene(nextKey);
-            if (nextStage === 'film' || nextStage === 'map') {
-              setActiveStageMode(nextStage);
-            }
-          }
-        },
-        { threshold: [0.25, 0.55, 0.8], rootMargin: '-12% 0px -22% 0px' }
-      );
-      triggers.forEach((node) => observer.observe(node));
-    }
+        }
+        if (best) {
+          const nextKey = best.target.getAttribute('data-scene');
+          if (nextKey) setActiveScene(nextKey);
+        }
+      },
+      { threshold: [0.3, 0.6], rootMargin: '-10% 0px -20% 0px' }
+    );
+    nodes.forEach((n) => observer.observe(n));
 
-    let gsapCtx = null;
-    if (!reducedMotion && progressBarRef.current) {
-      gsapCtx = gsap.context(() => {
-        gsap.to(progressBarRef.current, {
-          scaleX: 1,
-          ease: 'none',
-          scrollTrigger: {
-            trigger: root,
-            start: 'top top',
-            end: 'bottom bottom',
-            scrub: 0.2,
-          },
-        });
-      }, storyRootRef);
-    }
+    return () => observer.disconnect();
+  }, []);
 
-    return () => {
-      observer?.disconnect();
-      gsapCtx?.revert();
-    };
-  }, [reducedMotion]);
-
-  const scrollToTrigger = useCallback(
-    (sceneKey, stageMode = 'film') => {
+  const jumpToChapter = useCallback(
+    (sceneKey) => {
       setActiveScene(sceneKey);
-      setActiveStageMode(stageMode);
-      const selector = `[data-scene-trigger="${sceneKey}:${stageMode}"]`;
-      const el =
-        storyRootRef.current?.querySelector(selector) ||
-        storyRootRef.current?.querySelector(`[data-scene="${sceneKey}"]`);
+      const el = storyRootRef.current?.querySelector(`[data-scene="${sceneKey}"]`);
       el?.scrollIntoView?.({
         behavior: reducedMotion ? 'auto' : 'smooth',
         block: 'center',
@@ -194,134 +128,14 @@ export default function LandingPage() {
     [reducedMotion]
   );
 
-  // Derive live choreographed map layer/camera state from activeScene
-  const mapSceneState = useMemo(() => {
-    if (activeScene === 'groundwater') {
-      const gwFeats = layersCacheByModule.groundwater?.features || [];
-      const targetFeat = featuredGwStation
-        ? findFeatureByLocationId(gwFeats, featuredGwStation.location_id)
-        : null;
-      const bounds = extractFeatureBounds(targetFeat);
-      return {
-        visibleModules: ['groundwater', 'gwr_blocks'],
-        layerOpacities: { groundwater: 1, gwr_blocks: 0.42 },
-        basemap: 'dark',
-        selectedId: featuredGwStation?.location_id,
-        cameraTarget: bounds
-          ? { center: bounds.center, zoom: 13, duration: 1.15, _scene: `gw-${featuredGwStation?.location_id}` }
-          : { center: [13.035, 80.245], zoom: 12, duration: 1.1, _scene: 'gw-city' },
-      };
-    }
-
-    if (activeScene === 'scarcity') {
-      return {
-        visibleModules: ['scarcity', 'rivers'],
-        layerOpacities: { scarcity: 0.72, rivers: 0.8 },
-        basemap: 'satellite',
-        selectedId: undefined,
-        cameraTarget: {
-          bounds: CHENNAI_OVERVIEW_BOUNDS,
-          maxZoom: 11,
-          duration: 1.2,
-          _scene: 'scarcity-city',
-        },
-      };
-    }
-
-    if (activeScene === 'flooding') {
-      const flFeats = layersCacheByModule.flooding?.features || [];
-      const targetFeat = featuredFloodZone
-        ? findFeatureByLocationId(flFeats, featuredFloodZone.location_id)
-        : null;
-      const bounds = extractFeatureBounds(targetFeat);
-      return {
-        visibleModules: ['flooding', 'rivers', 'hotspots'],
-        layerOpacities: { flooding: 0.82, rivers: 0.9, hotspots: 0.9 },
-        basemap: 'dark',
-        selectedId: featuredFloodZone?.location_id,
-        cameraTarget:
-          bounds && !bounds.isPoint
-            ? { bounds: bounds.bounds, maxZoom: 13, duration: 1.15, _scene: `fl-${featuredFloodZone?.location_id}` }
-            : { bounds: CHENNAI_OVERVIEW_BOUNDS, maxZoom: 12, duration: 1.1, _scene: 'fl-city' },
-      };
-    }
-
-    if (activeScene === 'contamination') {
-      const wqFeats = layersCacheByModule.contamination?.features || [];
-      const targetFeat = featuredWqSample
-        ? findFeatureByLocationId(wqFeats, featuredWqSample.location_id)
-        : null;
-      const bounds = extractFeatureBounds(targetFeat);
-      return {
-        visibleModules: ['contamination', 'rivers'],
-        layerOpacities: { contamination: 1, rivers: 0.55 },
-        basemap: 'dark',
-        selectedId: featuredWqSample?.location_id,
-        cameraTarget: bounds
-          ? { center: bounds.center, zoom: 13, duration: 1.15, _scene: `wq-${featuredWqSample?.location_id}` }
-          : { center: [13.065, 80.235], zoom: 12, duration: 1.1, _scene: 'wq-city' },
-      };
-    }
-
-    if (activeScene === 'overview') {
-      return {
-        visibleModules: overviewLayers.length > 0 ? overviewLayers : ['flooding'],
-        layerOpacities: {
-          flooding: 0.45,
-          gwr_blocks: 0.35,
-          rivers: 0.85,
-          groundwater: 0.95,
-          contamination: 0.95,
-          hotspots: 0.8,
-        },
-        basemap: 'satellite',
-        selectedId: undefined,
-        cameraTarget: {
-          bounds: CHENNAI_OVERVIEW_BOUNDS,
-          maxZoom: 11,
-          duration: 1.25,
-          _scene: 'unified-overview',
-        },
-      };
-    }
-
-    return {
-      visibleModules: ['flooding', 'rivers'],
-      layerOpacities: { flooding: 0.38, rivers: 0.72 },
-      basemap: 'dark',
-      selectedId: undefined,
-      cameraTarget: {
-        bounds: CHENNAI_OVERVIEW_BOUNDS,
-        maxZoom: 11,
-        duration: 1.1,
-        _scene: 'opening-chennai',
-      },
-    };
-  }, [
-    activeScene,
-    featuredGwStation,
-    featuredFloodZone,
-    featuredWqSample,
-    overviewLayers,
-    layersCacheByModule,
-  ]);
-
-  const toggleOverviewLayer = (layerKey) => {
-    setOverviewLayers((prev) =>
-      prev.includes(layerKey)
-        ? prev.filter((k) => k !== layerKey)
-        : [...prev, layerKey]
-    );
-  };
-
   return (
     <div className="min-h-screen bg-[#040914] text-[#F4F8FF]">
-      {/* Fixed Minimal Editorial Navigation Bar */}
-      <header className="fixed inset-x-0 top-0 z-40 border-b border-white/[0.08] bg-[#040914]/82 backdrop-blur-md">
+      {/* Fixed Minimal Editorial Navigation Bar (solid translucent fill for smooth compositing) */}
+      <header className="fixed inset-x-0 top-0 z-40 border-b border-white/[0.08] bg-[#040914]/92">
         <div
-          ref={progressBarRef}
           aria-hidden="true"
-          className="h-[2px] w-full origin-left scale-x-0 bg-[#28D7FF]"
+          className="h-[2px] bg-[#28D7FF] transition-[width] duration-200 ease-out"
+          style={{ width: `${readingProgressPct}%` }}
         />
         <div className="mx-auto flex max-w-[1440px] items-center justify-between px-4 py-3 sm:px-8">
           <div className="flex items-center gap-3">
@@ -343,9 +157,6 @@ export default function LandingPage() {
             <span>/</span>
             <span>05</span>
             <span className="ml-1 uppercase">{CHAPTERS[activeChapterIndex].label}</span>
-            <span className="ml-2 border border-white/10 px-1.5 py-0.5 text-[9px] text-[#9BB0CC]">
-              {activeStageMode === 'map' ? 'GEO-PROOF' : 'DOCUMENTARY'}
-            </span>
           </div>
 
           <div className="flex items-center gap-3">
@@ -364,7 +175,7 @@ export default function LandingPage() {
             </Link>
             <Link
               to="/dashboard"
-              className="inline-flex items-center gap-1.5 border border-[#28D7FF]/50 bg-[#28D7FF]/12 px-3.5 py-1.5 text-xs font-medium text-[#F4F8FF] transition-colors duration-150 hover:bg-[#28D7FF]/22"
+              className="inline-flex items-center gap-1.5 border border-[#28D7FF]/55 bg-[#28D7FF]/12 px-3.5 py-1.5 text-xs font-medium text-[#F4F8FF] transition-colors duration-150 hover:bg-[#28D7FF]/22"
             >
               <span>Launch Console</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -373,65 +184,32 @@ export default function LandingPage() {
         </div>
       </header>
 
-      {/* Main Six-Chapter Documentary + Geospatial Story Container */}
+      {/* Six-Chapter Documentary Storytelling Experience (Maps live inside Console /map & modules) */}
       <main ref={storyRootRef} className="relative">
-        {/* Desktop Sticky Visual Stage: Crossfades Documentary Film <-> Live Chennai Map */}
-        <div className="hidden lg:sticky lg:top-0 lg:z-0 lg:block lg:h-screen lg:w-full lg:overflow-hidden">
-          {/* Layer 0: Single Persistent Choreographed Chennai GIS Map */}
-          <div
-            aria-label="Interactive Chennai water intelligence map"
-            className={`absolute inset-0 transition-opacity duration-700 ease-out ${activeStageMode === 'map' ? 'opacity-100' : 'opacity-25'
-              }`}
-          >
-            <ChennaiRiskMap
-              visibleModules={mapSceneState.visibleModules}
-              layerOpacities={mapSceneState.layerOpacities}
-              focusBasemap={mapSceneState.basemap}
-              selectedLocation={mapSceneState.selectedId}
-              cameraTarget={mapSceneState.cameraTarget}
-              autoFocusSelected={false}
-              allowDataModeSwitch={false}
-              hideControls={activeStageMode !== 'map'}
-              heightPx={null}
-              heightClass="h-full w-full"
-              onLayersLoaded={handleLayersLoaded}
-            />
-            {/* Soft left edge gradient so foreground real-data rail reads effortlessly over the map */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 left-0 w-[34rem] bg-gradient-to-r from-[#040914] via-[#040914]/82 to-transparent"
-            />
-          </div>
-
-          {/* Layer 1: Smooth crossfading Documentary Film Stack (lazy + preloads immediate next scene without display:none blocking) */}
-          <div
-            className={`pointer-events-none absolute inset-0 transition-opacity duration-700 ease-out ${activeStageMode === 'film' ? 'opacity-100' : 'opacity-0'
-              }`}
-          >
-            {CHAPTERS.map((chap, idx) => {
-              const chapMedia = DOCUMENTARY_MEDIA[chap.key];
-              if (!chapMedia) return null;
-              const isCurrent = chap.key === activeScene;
-              const isImmediateNext = idx === activeChapterIndex + 1;
-              if (!isCurrent && !isImmediateNext) return null;
-              return (
-                <div
-                  key={chap.key}
-                  className={`absolute inset-0 transition-opacity duration-700 ease-out ${
-                    isCurrent ? 'z-10 opacity-100' : 'z-0 opacity-0'
-                  }`}
-                >
-                  <DocumentarySceneMedia
-                    media={chapMedia}
-                    isActive={isCurrent && activeStageMode === 'film'}
-                    isNext={isImmediateNext}
-                    isDataRevealed={activeStageMode === 'map'}
-                    reducedMotion={reducedMotion}
-                  />
-                </div>
-              );
-            })}
-          </div>
+        {/* Desktop Sticky Documentary Video Backdrop (active + immediate next preloaded cleanly) */}
+        <div className="pointer-events-none hidden lg:sticky lg:top-0 lg:z-0 lg:block lg:h-screen lg:w-full lg:overflow-hidden">
+          {CHAPTERS.map((chap, idx) => {
+            const chapMedia = DOCUMENTARY_MEDIA[chap.key];
+            if (!chapMedia) return null;
+            const isCurrent = chap.key === activeScene;
+            const isImmediateNext = idx === activeChapterIndex + 1;
+            if (!isCurrent && !isImmediateNext) return null;
+            return (
+              <div
+                key={chap.key}
+                className={`absolute inset-0 transition-opacity duration-300 ease-out ${
+                  isCurrent ? 'z-10 opacity-100' : 'z-0 opacity-0'
+                }`}
+              >
+                <DocumentarySceneMedia
+                  media={chapMedia}
+                  isActive={isCurrent}
+                  isNext={isImmediateNext}
+                  reducedMotion={reducedMotion}
+                />
+              </div>
+            );
+          })}
         </div>
 
         {/* Right Minimal Chapter Navigation Rail (Desktop lg+) */}
@@ -445,28 +223,30 @@ export default function LandingPage() {
               <button
                 key={chap.key}
                 type="button"
-                onClick={() => scrollToTrigger(chap.key, 'film')}
+                onClick={() => jumpToChapter(chap.key)}
                 title={`${chap.num} · ${chap.label}`}
                 aria-current={active ? 'step' : undefined}
-                className={`group flex items-center justify-end gap-2 text-[10px] tracking-[0.14em] transition-opacity duration-150 ${active ? 'opacity-100 text-[#F4F8FF]' : 'opacity-50 text-[#8DA3C0] hover:opacity-90'
-                  }`}
+                className={`group flex items-center justify-end gap-2 text-[10px] tracking-[0.14em] transition-opacity duration-150 ${
+                  active ? 'opacity-100 text-[#F4F8FF]' : 'opacity-50 text-[#8DA3C0] hover:opacity-90'
+                }`}
               >
                 <span className="hidden uppercase group-hover:inline xl:inline">
                   {chap.label}
                 </span>
                 <span
-                  className={`h-2 w-2 rounded-full border transition-colors ${active
-                    ? 'border-[#28D7FF] bg-[#28D7FF]'
-                    : 'border-white/35 bg-transparent'
-                    }`}
+                  className={`h-2 w-2 rounded-full border transition-colors ${
+                    active
+                      ? 'border-[#28D7FF] bg-[#28D7FF]'
+                      : 'border-white/35 bg-transparent'
+                  }`}
                 />
               </button>
             );
           })}
         </nav>
 
-        {/* Scrolling Narrative Column overlapping sticky desktop stage (pointer-events-none preserves right-half live map interaction) */}
-        <div className="relative z-10 mx-auto max-w-[1440px] pt-14 lg:pointer-events-none lg:-mt-[100vh] lg:pt-0">
+        {/* Smooth Scrolling Narrative Flow overlapping sticky documentary backdrop */}
+        <div className="relative z-10 mx-auto max-w-[1440px] pt-14 lg:-mt-[100vh] lg:pt-0">
           {/* CHAPTER 00 — CHENNAI */}
           <DocumentaryChapter
             chapterId="opening"
@@ -478,20 +258,17 @@ export default function LandingPage() {
             media={DOCUMENTARY_MEDIA.opening}
             isActiveScene={activeScene === 'opening'}
             isNextScene={false}
-            activeStageMode={activeStageMode}
             reducedMotion={reducedMotion}
             isMock={Boolean(story.dashboard?.is_mock)}
             isOfflineFallback={isOfflineFallback}
-            onInspectMap={(id) => scrollToTrigger(id, 'map')}
-            onReturnToFilm={(id) => scrollToTrigger(id, 'film')}
-            onJumpNext={() => scrollToTrigger('groundwater', 'film')}
+            onJumpNext={() => jumpToChapter('groundwater')}
             heroSlot={
               <p className="mt-2 font-mono text-[11px] uppercase tracking-[0.24em] text-[#28D7FF]">
                 <ScrambledText>WATER IS OUR FUTURE.</ScrambledText>
               </p>
             }
-            scienceTitle="Verified Geography, Not Fabricated Models"
-            scienceExplanation="Every figure in this walkthrough comes directly from PostGIS station measurements, Greater Chennai Corporation ward geometry, and agency water archives—keeping historical telemetry separate from future ML predictions."
+            scienceTitle="Verified Telemetry, Honest Spatial Resolution"
+            scienceExplanation="Every reading across JALNETRA originates from PostGIS monitoring inventories, Greater Chennai Corporation ward polygons, and government hydrological records—while interactive GIS layers live inside the operational console."
             facts={[
               {
                 label: 'Verified Entities',
@@ -510,9 +287,10 @@ export default function LandingPage() {
                 value: 'EPSG:4326 · Metric EPSG:32644',
               },
             ]}
-            caution="Documentary clips establish real visual context only; all mapped shapes and numerical records derive strictly from verified database inventories."
+            caution="Documentary clips establish visual context only; explore interactive PostGIS layers inside the GIS Risk Map console."
             consoleLink="/dashboard"
             consoleLabel="Open Executive Overview"
+            mapLink="/map"
           />
 
           {/* CHAPTER 01 — GROUNDWATER DEPLETION */}
@@ -525,13 +303,10 @@ export default function LandingPage() {
             media={DOCUMENTARY_MEDIA.groundwater}
             isActiveScene={activeScene === 'groundwater'}
             isNextScene={activeScene === 'opening'}
-            activeStageMode={activeStageMode}
             reducedMotion={reducedMotion}
             isMock={Boolean(story.groundwater?.is_mock)}
             isOfflineFallback={isOfflineFallback}
-            onInspectMap={(id) => scrollToTrigger(id, 'map')}
-            onReturnToFilm={(id) => scrollToTrigger(id, 'film')}
-            onJumpNext={() => scrollToTrigger('scarcity', 'film')}
+            onJumpNext={() => jumpToChapter('scarcity')}
             scienceTitle={
               featuredGwStation?.location_name
                 ? `${featuredGwStation.location_name}: Station Observation`
@@ -546,7 +321,7 @@ export default function LandingPage() {
               gwComparisons.length > 0 ? (
                 <div className="space-y-2">
                   <p className="text-[10px] uppercase tracking-[0.1em] text-[#7E96B5]">
-                    Inspect verified CGWB station ({gwComparisons.length})
+                    Compare verified CGWB stations ({gwComparisons.length})
                   </p>
                   <div className="flex flex-wrap gap-1.5">
                     {gwComparisons.slice(0, 6).map((st) => {
@@ -555,14 +330,12 @@ export default function LandingPage() {
                         <button
                           key={st.location_id}
                           type="button"
-                          onClick={() => {
-                            setSelectedGwId(st.location_id);
-                            scrollToTrigger('groundwater', 'map');
-                          }}
-                          className={`border px-2 py-1 text-[11px] transition-colors duration-150 ${active
-                            ? 'border-[#28D7FF] bg-[#28D7FF]/12 text-[#F4F8FF]'
-                            : 'border-white/15 text-[#9BB0CC] hover:border-white/35 hover:text-white'
-                            }`}
+                          onClick={() => setSelectedGwId(st.location_id)}
+                          className={`border px-2 py-1 text-[11px] transition-colors duration-150 ${
+                            active
+                              ? 'border-[#28D7FF] bg-[#28D7FF]/12 text-[#F4F8FF]'
+                              : 'border-white/15 text-[#9BB0CC] hover:border-white/35 hover:text-white'
+                          }`}
                         >
                           {st.location_name}
                         </button>
@@ -585,8 +358,8 @@ export default function LandingPage() {
                 value:
                   featuredGwStation?.net_change_m != null
                     ? `${featuredGwStation.net_change_m > 0 ? '+' : ''}${Number(
-                      featuredGwStation.net_change_m
-                    ).toFixed(2)} m`
+                        featuredGwStation.net_change_m
+                      ).toFixed(2)} m`
                     : '—',
               },
               {
@@ -594,8 +367,8 @@ export default function LandingPage() {
                 value:
                   featuredGwStation?.latest_recorded_at || featuredGwStation?.latest_date
                     ? formatDateTime(
-                      featuredGwStation.latest_recorded_at || featuredGwStation.latest_date
-                    ).split(',')[0]
+                        featuredGwStation.latest_recorded_at || featuredGwStation.latest_date
+                      ).split(',')[0]
                     : '—',
               },
               {
@@ -606,6 +379,7 @@ export default function LandingPage() {
             caution="Station-level historical telemetry across 1,334 verified CGWB records. Future aquifer forecasts remain disabled until validated ML integration."
             consoleLink="/groundwater"
             consoleLabel="Explore Groundwater Telemetry"
+            mapLink="/map"
           />
 
           {/* CHAPTER 02 — WATER SCARCITY */}
@@ -618,19 +392,16 @@ export default function LandingPage() {
             media={DOCUMENTARY_MEDIA.scarcity}
             isActiveScene={activeScene === 'scarcity'}
             isNextScene={activeScene === 'groundwater'}
-            activeStageMode={activeStageMode}
             reducedMotion={reducedMotion}
             isMock={Boolean(story.reservoirs?.is_mock)}
             isOfflineFallback={isOfflineFallback}
-            onInspectMap={(id) => scrollToTrigger(id, 'map')}
-            onReturnToFilm={(id) => scrollToTrigger(id, 'film')}
-            onJumpNext={() => scrollToTrigger('flooding', 'film')}
+            onJumpNext={() => jumpToChapter('flooding')}
             scienceTitle="Combined Six-Reservoir Capacity & Outflow"
             scienceExplanation={
               reservoirSummary.storage_pct != null
                 ? `Across all ${reservoirSummary.reservoir_count ?? 6} monitored reservoirs, stored water currently stands at ${Number(
-                  reservoirSummary.storage_pct
-                ).toFixed(1)}% of total ${Number(reservoirSummary.total_capacity_mcft || 0).toLocaleString()} mcft full capacity.`
+                    reservoirSummary.storage_pct
+                  ).toFixed(1)}% of total ${Number(reservoirSummary.total_capacity_mcft || 0).toLocaleString()} mcft full capacity.`
                 : 'Combined storage compares live reservoir volume against full design capacity across the six-reservoir metropolitan network.'
             }
             selectorSlot={
@@ -682,6 +453,7 @@ export default function LandingPage() {
             caution="Strictly city/six-reservoir resolution. Household ward-level water demand is never fabricated."
             consoleLink="/scarcity"
             consoleLabel="Inspect Reservoir Balance"
+            mapLink="/map"
           />
 
           {/* CHAPTER 03 — URBAN FLOODING */}
@@ -694,13 +466,10 @@ export default function LandingPage() {
             media={DOCUMENTARY_MEDIA.flooding}
             isActiveScene={activeScene === 'flooding'}
             isNextScene={activeScene === 'scarcity'}
-            activeStageMode={activeStageMode}
             reducedMotion={reducedMotion}
             isMock={Boolean(story.flooding?.is_mock)}
             isOfflineFallback={isOfflineFallback}
-            onInspectMap={(id) => scrollToTrigger(id, 'map')}
-            onReturnToFilm={(id) => scrollToTrigger(id, 'film')}
-            onJumpNext={() => scrollToTrigger('contamination', 'film')}
+            onJumpNext={() => jumpToChapter('contamination')}
             scienceTitle={
               featuredFloodZone?.location_name
                 ? `${featuredFloodZone.location_name}: Terrain & Drainage Profile`
@@ -740,6 +509,7 @@ export default function LandingPage() {
             caution="Static susceptibility mapping only — depicts terrain and historical drainage factors, never live storm forecasts or probability predictions."
             consoleLink="/flooding"
             consoleLabel="Inspect Susceptibility Layers"
+            mapLink="/map"
           />
 
           {/* CHAPTER 04 — WATER CONTAMINATION */}
@@ -752,13 +522,10 @@ export default function LandingPage() {
             media={DOCUMENTARY_MEDIA.contamination}
             isActiveScene={activeScene === 'contamination'}
             isNextScene={activeScene === 'flooding'}
-            activeStageMode={activeStageMode}
             reducedMotion={reducedMotion}
             isMock={Boolean(story.contamination?.is_mock)}
             isOfflineFallback={isOfflineFallback}
-            onInspectMap={(id) => scrollToTrigger(id, 'map')}
-            onReturnToFilm={(id) => scrollToTrigger(id, 'film')}
-            onJumpNext={() => scrollToTrigger('overview', 'map')}
+            onJumpNext={() => jumpToChapter('overview')}
             scienceTitle={
               featuredWqSample?.location_name
                 ? `${featuredWqSample.location_name}: Station Screening`
@@ -810,8 +577,8 @@ export default function LandingPage() {
                 value:
                   featuredWqSample?.sampled_at || featuredWqSample?.recorded_at
                     ? formatDateTime(
-                      featuredWqSample.sampled_at || featuredWqSample.recorded_at
-                    ).split(',')[0]
+                        featuredWqSample.sampled_at || featuredWqSample.recorded_at
+                      ).split(',')[0]
                     : '—',
               },
               {
@@ -822,58 +589,24 @@ export default function LandingPage() {
             caution="Indicator screening only — never claims drinking water is potable or safe without certified microbiological and laboratory testing."
             consoleLink="/contamination"
             consoleLabel="Open Quality & Screening"
+            mapLink="/map"
           />
 
           {/* CHAPTER 05 — UNIFIED CHENNAI */}
           <DocumentaryChapter
             chapterId="overview"
             indexLabel="05"
-            domainLabel="Unified Basin View · Four Modules"
+            domainLabel="Unified System · Operational Workspace"
             problemTitle="All four urban water pressures share one hydro-geographic basin."
-            problemLine="Zooming out unites groundwater wells, six metropolitan reservoirs, terrain flood corridors, and quality stations on a single honest coordinate plane."
+            problemLine="Step into the operational console to inspect every verified PostGIS ward polygon, station trend, flood hotspot, screening alert, and dataset export interactively."
             media={DOCUMENTARY_MEDIA.overview}
             isActiveScene={activeScene === 'overview'}
             isNextScene={activeScene === 'contamination'}
-            activeStageMode={activeStageMode}
             reducedMotion={reducedMotion}
             isMock={Boolean(story.dashboard?.is_mock)}
             isOfflineFallback={isOfflineFallback}
-            onInspectMap={(id) => scrollToTrigger(id, 'map')}
-            onReturnToFilm={(id) => scrollToTrigger(id, 'film')}
-            scienceTitle="Explore Connected PostGIS Layers"
-            scienceExplanation="Toggle each verified basin layer directly on the Chennai canvas or launch the full operational workspace for pagination, RBAC alert triage, and CSV/JSON historical exports."
-            selectorSlot={
-              <div className="space-y-2">
-                <p className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wider text-[#7E96B5]">
-                  <Layers className="h-3 w-3 text-[#28D7FF]" aria-hidden="true" />
-                  <span>Toggle Verified Basin Layers</span>
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {ALL_SYSTEM_LAYERS.map((layer) => {
-                    const active = overviewLayers.includes(layer.key);
-                    const colorHex = LAYER_STYLE_PALETTE[layer.key]?.stroke || '#28D7FF';
-                    return (
-                      <button
-                        key={layer.key}
-                        type="button"
-                        onClick={() => toggleOverviewLayer(layer.key)}
-                        className={`inline-flex items-center gap-1.5 border px-2 py-1 text-[11px] transition-colors duration-150 ${active
-                          ? 'border-white/30 bg-white/[0.08] text-[#F4F8FF]'
-                          : 'border-white/10 text-[#7E96B5] hover:text-white'
-                          }`}
-                      >
-                        <span
-                          className="h-2 w-2 rounded-full"
-                          style={{ backgroundColor: active ? colorHex : '#3B4C63' }}
-                          aria-hidden="true"
-                        />
-                        <span>{layer.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            }
+            scienceTitle="Ready in the JALNETRA Operational Console"
+            scienceExplanation="Interactive multi-layer Leaflet maps, zone-to-ward drilldowns, role-guarded alert acknowledgment workflows, and historical CSV/JSON exports live inside the workspace."
             facts={[
               {
                 label: 'Spatial Entities',
@@ -895,50 +628,9 @@ export default function LandingPage() {
             caution="Every dataset carries explicit source attribution, date, licence, and spatial scale inside the Reports & Provenance console."
             consoleLink="/map"
             consoleLabel="Open Full Interactive Risk Map"
+            mapLink="/dashboard"
           />
         </div>
-
-        {/* Mobile Interactive Basin Map Section (< lg only — avoids pinned mobile scroll lock) */}
-        <section
-          aria-label="Mobile interactive Chennai basin map"
-          className="border-t border-white/[0.08] bg-[#040914] px-4 py-10 lg:hidden"
-        >
-          <div className="mb-4 flex items-center justify-between gap-2">
-            <div>
-              <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#28D7FF]">
-                Interactive PostGIS Canvas
-              </p>
-              <h2 className="text-lg font-normal text-[#F4F8FF]">
-                Explore Chennai Basin Layers
-              </h2>
-            </div>
-            <Link
-              to="/map"
-              className="text-xs font-medium text-[#28D7FF] hover:underline"
-            >
-              Fullscreen Map
-            </Link>
-          </div>
-          <div className="h-[52vh] min-h-[320px] overflow-hidden border border-white/15">
-            <ChennaiRiskMap
-              visibleModules={overviewLayers}
-              layerOpacities={{
-                flooding: 0.45,
-                gwr_blocks: 0.35,
-                rivers: 0.85,
-                groundwater: 0.95,
-                contamination: 0.95,
-                hotspots: 0.8,
-              }}
-              focusBasemap="dark"
-              cameraTarget={mapSceneState.cameraTarget}
-              autoFocusSelected={false}
-              allowDataModeSwitch={false}
-              heightPx={null}
-              heightClass="h-full w-full"
-            />
-          </div>
-        </section>
       </main>
 
       <footer className="relative z-20 border-t border-white/[0.09] bg-[#040914] px-4 py-8 text-xs text-[#8DA3C0] sm:px-8">
@@ -952,7 +644,10 @@ export default function LandingPage() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-4">
-            <Link to="/dashboard" className="text-[#28D7FF] hover:underline">
+            <Link to="/map" className="text-[#28D7FF] hover:underline">
+              GIS Risk Map
+            </Link>
+            <Link to="/dashboard" className="hover:text-white">
               Executive Overview
             </Link>
             <Link to="/alerts" className="hover:text-white">
