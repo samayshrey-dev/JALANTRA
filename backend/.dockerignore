@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+staticfiles/
+.env
+.env.*
+!.env.example
