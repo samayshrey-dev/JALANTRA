@@ -169,38 +169,38 @@ describe('Phase M3 Documentary Storytelling Landing Page (Map-Free Fast Scroll)'
     expect(
       await screen.findByRole('heading', {
         level: 1,
-        name: /Understand Chennai’s water systems through its geography/i,
+        name: /See how water shapes daily life across Chennai/i,
       })
     ).toBeInTheDocument();
-    expect(await screen.findByText('329 Chennai sites')).toBeInTheDocument();
-    expect(await screen.findByText('8 verified sources')).toBeInTheDocument();
+    expect((await screen.findAllByText('329 sites')).length).toBeGreaterThan(0);
+    expect(await screen.findByText('8 sources')).toBeInTheDocument();
 
     const riskMapCalls = apiSpy.mock.calls.filter(([url]) => url === '/analytics/risk-map/');
     expect(riskMapCalls).toHaveLength(0);
 
     // Chapter 01 — Groundwater real station switch
-    expect(await screen.findByText(/Water sits 3\.56 metres below ground level/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Water sits 3\.56 metres underground at Adayar_1/i)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Taramani' }));
-    expect(await screen.findByText(/Water sits 6\.12 metres below ground level/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Water sits 6\.12 metres underground at Taramani/i)).toBeInTheDocument();
 
     // Chapter 02 — Scarcity all 6 real reservoirs & city-level caveat
-    expect(screen.getByText(/stored water currently stands at 35\.9%/i)).toBeInTheDocument();
+    expect(screen.getByText(/Together, the 6 main lakes are 35\.9% full/i)).toBeInTheDocument();
     expect(screen.getByText('POONDI')).toBeInTheDocument();
     expect(screen.getByText('CHEMBARAMBAKKAM')).toBeInTheDocument();
-    expect(screen.getByText(/six-reservoir resolution/i)).toBeInTheDocument();
+    expect(screen.getByText(/Tracked for the whole city across its 6 reservoirs/i)).toBeInTheDocument();
 
     // Chapter 03 — Flooding static susceptibility disclaimer
-    expect(screen.getByText(/Zone 13 Adyar: Terrain & Drainage Profile/i)).toBeInTheDocument();
-    expect(screen.getByText(/Static susceptibility mapping only/i)).toBeInTheDocument();
+    expect(screen.getByText(/Zone 13 Adyar: Flood Exposure/i)).toBeInTheDocument();
+    expect(screen.getByText(/this is NOT a live rain or storm forecast/i)).toBeInTheDocument();
 
     // Chapter 04 — Contamination station readings & potability boundary
-    expect(screen.getByText(/Velachery Monitoring Station: Station Screening/i)).toBeInTheDocument();
+    expect(screen.getByText(/Velachery Monitoring Station: Test Reading/i)).toBeInTheDocument();
     expect(screen.getByText('1120 mg/L')).toBeInTheDocument();
     expect(screen.getByText('56.4 mg/L')).toBeInTheDocument();
-    expect(screen.getByText(/never claims drinking water is potable or safe/i)).toBeInTheDocument();
+    expect(screen.getByText(/never proves water is safe to drink without full certified/i)).toBeInTheDocument();
 
     // Chapter 05 — Unified Console entry point & media attribution
-    expect(screen.getByRole('link', { name: /Open Full Interactive Risk Map/i })).toHaveAttribute('href', '/map');
+    expect(screen.getByRole('link', { name: /Open Interactive Chennai Map/i })).toHaveAttribute('href', '/map');
     expect(screen.getAllByText(/CC BY-SA 4\.0/i).length).toBeGreaterThan(0);
   });
 

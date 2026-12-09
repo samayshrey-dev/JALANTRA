@@ -165,7 +165,7 @@ export default function LandingPage() {
               className="hidden items-center gap-1.5 px-2 py-1.5 text-xs font-medium text-[#9BB0CC] transition-colors duration-150 hover:text-white sm:inline-flex"
             >
               <MapPin className="h-3.5 w-3.5 text-[#28D7FF]" aria-hidden="true" />
-              <span>GIS Map</span>
+              <span>Chennai Map</span>
             </Link>
             <Link
               to="/login"
@@ -249,9 +249,9 @@ export default function LandingPage() {
             chapterId="opening"
             headingAs="h1"
             indexLabel="00"
-            domainLabel="Chennai Study Basin"
-            problemTitle="Understand Chennai’s water systems through its geography."
-            problemLine="Bounded by the Bay of Bengal and dependent on monsoon catchment across the Palar and Kosasthalaiyar basins, Chennai alternates between acute storage deficits and urban drainage inundation."
+            domainLabel="Chennai Water Overview"
+            problemTitle="See how water shapes daily life across Chennai."
+            problemLine="Chennai sits by the coast and depends on seasonal monsoon rains. Dry months strain drinking supplies and wells, while heavy storms quickly flood low-lying streets."
             media={DOCUMENTARY_MEDIA.opening}
             isActiveScene={activeScene === 'opening'}
             isNextScene={false}
@@ -264,29 +264,29 @@ export default function LandingPage() {
                 <ScrambledText>WATER IS OUR FUTURE.</ScrambledText>
               </p>
             }
-            scienceTitle="Verified Telemetry, Honest Spatial Resolution"
-            scienceExplanation="Every reading across JALNETRA originates from PostGIS monitoring inventories, Greater Chennai Corporation ward polygons, and government hydrological records—while interactive GIS layers live inside the operational console."
+            scienceTitle="Real City Records at a Glance"
+            scienceExplanation="Every figure shown here comes straight from official Indian water agencies and Greater Chennai city records—nothing is guessed or made up."
             facts={[
               {
-                label: 'Verified Entities',
-                value: monitoredCount != null ? `${monitoredCount} Chennai sites` : 'Loading...',
+                label: 'Places Tracked',
+                value: monitoredCount != null ? `${monitoredCount} sites` : 'Loading...',
               },
               {
-                label: 'Administrative Grid',
-                value: '200 GCC wards · 15 zones',
+                label: 'City Areas',
+                value: '200 wards · 15 zones',
               },
               {
-                label: 'Dataset Registry',
-                value: datasetCount != null ? `${datasetCount} verified sources` : '8 provenances',
+                label: 'Official Datasets',
+                value: datasetCount != null ? `${datasetCount} sources` : '8 sources',
               },
               {
-                label: 'Spatial Exchange',
-                value: 'EPSG:4326 · Metric EPSG:32644',
+                label: 'Interactive Map',
+                value: 'Ready in Console',
               },
             ]}
-            caution="Documentary clips establish visual context only; explore interactive PostGIS layers inside the GIS Risk Map console."
+            caution="Videos show real-world context only; explore interactive city maps anytime inside the console."
             consoleLink="/dashboard"
-            consoleLabel="Open Executive Overview"
+            consoleLabel="Explore Overview"
             mapLink="/map"
           />
 
@@ -294,9 +294,9 @@ export default function LandingPage() {
           <DocumentaryChapter
             chapterId="groundwater"
             indexLabel="01"
-            domainLabel="Groundwater Depletion · CGWB Stations"
-            problemTitle="Beneath the pavement, aquifer depth drops station by station."
-            problemLine="Shallow coastal aquifers sustain neighbourhoods when surface supply tightens, leaving behind falling static water tables measurable only through periodic well observations."
+            domainLabel="Groundwater · Well Monitoring"
+            problemTitle="Underground water is slowly sinking deeper."
+            problemLine="When lakes and piped supply run low, neighbourhoods pump water from underground borewells—pulling hidden water tables deeper beneath the soil."
             media={DOCUMENTARY_MEDIA.groundwater}
             isActiveScene={activeScene === 'groundwater'}
             isNextScene={activeScene === 'opening'}
@@ -306,19 +306,19 @@ export default function LandingPage() {
             onJumpNext={() => jumpToChapter('scarcity')}
             scienceTitle={
               featuredGwStation?.location_name
-                ? `${featuredGwStation.location_name}: Station Observation`
-                : 'How Groundwater Depth (m bgl) Works'
+                ? `${featuredGwStation.location_name}: Well Level`
+                : 'How Underground Water Depth Works'
             }
             scienceExplanation={
               featuredGwStation?.latest_depth_m != null
-                ? `Water sits ${Number(featuredGwStation.latest_depth_m).toFixed(2)} metres below ground level (m bgl) at ${featuredGwStation.location_name}. Larger m bgl figures indicate water rests deeper beneath the surface.`
-                : 'Depth is measured in metres below ground level (m bgl). Larger numbers indicate water rests deeper beneath the surface.'
+                ? `Water sits ${Number(featuredGwStation.latest_depth_m).toFixed(2)} metres underground at ${featuredGwStation.location_name}. A larger number means the water has dropped deeper and is harder to reach.`
+                : 'Depth measures how many metres below ground the water sits. Larger numbers mean water rests deeper underground.'
             }
             selectorSlot={
               gwComparisons.length > 0 ? (
                 <div className="space-y-2">
                   <p className="text-[10px] uppercase tracking-[0.1em] text-[#7E96B5]">
-                    Compare verified CGWB stations ({gwComparisons.length})
+                    Pick a monitoring well ({gwComparisons.length})
                   </p>
                   <div className="flex flex-wrap gap-1.5">
                     {gwComparisons.slice(0, 6).map((st) => {
@@ -343,14 +343,14 @@ export default function LandingPage() {
             }
             facts={[
               {
-                label: 'Measured Depth',
+                label: 'Water Depth',
                 value:
                   featuredGwStation?.latest_depth_m != null
-                    ? `${Number(featuredGwStation.latest_depth_m).toFixed(2)} m bgl`
+                    ? `${Number(featuredGwStation.latest_depth_m).toFixed(2)} m underground`
                     : '—',
               },
               {
-                label: 'Net Observed Shift',
+                label: 'Observed Change',
                 value:
                   featuredGwStation?.net_change_m != null
                     ? `${featuredGwStation.net_change_m > 0 ? '+' : ''}${Number(
@@ -359,7 +359,7 @@ export default function LandingPage() {
                     : '—',
               },
               {
-                label: 'Recorded Date',
+                label: 'Last Checked',
                 value:
                   featuredGwStation?.latest_recorded_at || featuredGwStation?.latest_date
                     ? formatDateTime(
@@ -368,13 +368,13 @@ export default function LandingPage() {
                     : '—',
               },
               {
-                label: 'Source & Resolution',
-                value: `station · ${story.groundwater?.data_source || 'CGWB'}`,
+                label: 'Source',
+                value: story.groundwater?.data_source || 'CGWB',
               },
             ]}
-            caution="Station-level historical telemetry across 1,334 verified CGWB records. Future aquifer forecasts remain disabled until validated ML integration."
+            caution="Based on 1,334 real well readings. Future depth forecasts await trained prediction models."
             consoleLink="/groundwater"
-            consoleLabel="Explore Groundwater Telemetry"
+            consoleLabel="See Well Trends"
             mapLink="/map"
           />
 
@@ -382,9 +382,9 @@ export default function LandingPage() {
           <DocumentaryChapter
             chapterId="scarcity"
             indexLabel="02"
-            domainLabel="City Reservoir Balance · CMWSSB"
-            problemTitle="Six surface reservoirs anchor Chennai’s public supply."
-            problemLine="Chembarambakkam, Red Hills, Poondi, Cholavaram, Kannankottai, and Veeranam buffer the city between northeast monsoons—making combined storage a metropolitan signal, not a ward-level metric."
+            domainLabel="Water Supply · Six City Lakes"
+            problemTitle="Six main lakes hold Chennai’s drinking water."
+            problemLine="Between rainy seasons, the entire city depends on six major reservoirs. Tracking how full they are tells us if Chennai has enough water stored for daily needs."
             media={DOCUMENTARY_MEDIA.scarcity}
             isActiveScene={activeScene === 'scarcity'}
             isNextScene={activeScene === 'groundwater'}
@@ -392,19 +392,19 @@ export default function LandingPage() {
             isMock={Boolean(story.reservoirs?.is_mock)}
             isOfflineFallback={isOfflineFallback}
             onJumpNext={() => jumpToChapter('flooding')}
-            scienceTitle="Combined Six-Reservoir Capacity & Outflow"
+            scienceTitle="How Full Chennai’s Six Lakes Are"
             scienceExplanation={
               reservoirSummary.storage_pct != null
-                ? `Across all ${reservoirSummary.reservoir_count ?? 6} monitored reservoirs, stored water currently stands at ${Number(
+                ? `Together, the ${reservoirSummary.reservoir_count ?? 6} main lakes are ${Number(
                   reservoirSummary.storage_pct
-                ).toFixed(1)}% of total ${Number(reservoirSummary.total_capacity_mcft || 0).toLocaleString()} mcft full capacity.`
-                : 'Combined storage compares live reservoir volume against full design capacity across the six-reservoir metropolitan network.'
+                ).toFixed(1)}% full—storing water for homes and businesses across the city.`
+                : 'Combined storage compares the water inside all six lakes against their total capacity.'
             }
             selectorSlot={
               reservoirsList.length > 0 ? (
                 <div className="space-y-1.5">
                   <p className="text-[10px] uppercase tracking-[0.1em] text-[#7E96B5]">
-                    Verified CMWSSB Reservoirs ({reservoirsList.length})
+                    Six City Reservoirs ({reservoirsList.length})
                   </p>
                   <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px]">
                     {reservoirsList.slice(0, 6).map((res) => (
@@ -421,7 +421,7 @@ export default function LandingPage() {
             }
             facts={[
               {
-                label: 'Combined Storage',
+                label: 'Water Stored Now',
                 value:
                   reservoirSummary.total_storage_mcft != null
                     ? `${Number(reservoirSummary.total_storage_mcft).toLocaleString()} mcft`
@@ -431,24 +431,24 @@ export default function LandingPage() {
                 label: 'Combined Fill',
                 value:
                   reservoirSummary.storage_pct != null
-                    ? `${Number(reservoirSummary.storage_pct).toFixed(1)}%`
+                    ? `${Number(reservoirSummary.storage_pct).toFixed(1)}% full`
                     : '—',
               },
               {
-                label: 'Observed Outflow',
+                label: 'Daily Supply Outflow',
                 value:
                   reservoirSummary.total_outflow_mld != null
                     ? `${Number(reservoirSummary.total_outflow_mld).toLocaleString()} MLD`
                     : '—',
               },
               {
-                label: 'Scale & Agency',
-                value: `city/six-reservoir · ${story.reservoirs?.data_source || 'CMWSSB'}`,
+                label: 'Source & Scale',
+                value: `Citywide · ${story.reservoirs?.data_source || 'CMWSSB'}`,
               },
             ]}
-            caution="Strictly city/six-reservoir resolution. Household ward-level water demand is never fabricated."
+            caution="Tracked for the whole city across its 6 reservoirs—street-level demand is never guessed."
             consoleLink="/scarcity"
-            consoleLabel="Inspect Reservoir Balance"
+            consoleLabel="Check Water Supply"
             mapLink="/map"
           />
 
@@ -456,9 +456,9 @@ export default function LandingPage() {
           <DocumentaryChapter
             chapterId="flooding"
             indexLabel="03"
-            domainLabel="Static Flood Susceptibility · GCC & CFLOWS"
-            problemTitle="Low elevation and choked drainage converge during monsoon cloudbursts."
-            problemLine="Coastal plains across Greater Chennai flatten toward the Adyar, Cooum, and Buckingham corridors, concentrating runoff wherever drainage capacity and terrain depression overlap."
+            domainLabel="Urban Flooding · Land & Drains"
+            problemTitle="Flat low ground and tight drains make streets flood faster."
+            problemLine="During heavy monsoon rains, water pools quickly in low neighbourhoods—especially where roads sit near sea level and storm drains struggle to clear runoff."
             media={DOCUMENTARY_MEDIA.flooding}
             isActiveScene={activeScene === 'flooding'}
             isNextScene={activeScene === 'scarcity'}
@@ -468,43 +468,43 @@ export default function LandingPage() {
             onJumpNext={() => jumpToChapter('contamination')}
             scienceTitle={
               featuredFloodZone?.location_name
-                ? `${featuredFloodZone.location_name}: Terrain & Drainage Profile`
-                : 'Terrain & Stormwater Drainage Factors'
+                ? `${featuredFloodZone.location_name}: Flood Exposure`
+                : 'Why Some Neighbourhoods Flood Easily'
             }
-            scienceExplanation="Susceptibility overlays FABDEM terrain elevation, GCC stormwater drain lengths, CFLOWS hazard footprints, and recorded 2015/2020 flood hotspots to locate structurally vulnerable corridors."
+            scienceExplanation="This compares land height, street drain coverage, flood hazard maps, and locations where water pooled during the 2015 and 2020 floods."
             facts={[
               {
-                label: 'Zone Mean Elevation',
+                label: 'Land Height',
                 value:
                   featuredFloodZone?.elevation_m != null
-                    ? `${Number(featuredFloodZone.elevation_m).toFixed(1)} m`
+                    ? `${Number(featuredFloodZone.elevation_m).toFixed(1)} m above sea`
                     : '—',
               },
               {
-                label: 'CFLOWS Overlap',
+                label: 'High-Risk Area',
                 value:
                   featuredFloodZone?.cflows_hazard_overlap_pct != null
-                    ? `${Number(featuredFloodZone.cflows_hazard_overlap_pct).toFixed(1)}% area`
+                    ? `${Number(featuredFloodZone.cflows_hazard_overlap_pct).toFixed(1)}% of zone`
                     : '—',
               },
               {
-                label: 'SWD Drain Density',
+                label: 'Storm Drains',
                 value:
                   featuredFloodZone?.drainage_density_km_per_sq_km != null
                     ? `${Number(featuredFloodZone.drainage_density_km_per_sq_km).toFixed(2)} km/km²`
                     : '—',
               },
               {
-                label: '2015/2020 Hotspots',
+                label: 'Past Flood Spots',
                 value:
                   featuredFloodZone?.historical_hotspot_count != null
-                    ? `${featuredFloodZone.historical_hotspot_count} recorded sites`
+                    ? `${featuredFloodZone.historical_hotspot_count} spots (2015/20)`
                     : '—',
               },
             ]}
-            caution="Static susceptibility mapping only — depicts terrain and historical drainage factors, never live storm forecasts or probability predictions."
+            caution="Shows where land and drains are vulnerable—this is NOT a live rain or storm forecast."
             consoleLink="/flooding"
-            consoleLabel="Inspect Susceptibility Layers"
+            consoleLabel="See Flood-Prone Areas"
             mapLink="/map"
           />
 
@@ -512,9 +512,9 @@ export default function LandingPage() {
           <DocumentaryChapter
             chapterId="contamination"
             indexLabel="04"
-            domainLabel="Water Quality Monitoring · TN SW GW & CPCB"
-            problemTitle="Salinity and nitrate pressure accumulate silently in coastal aquifers."
-            problemLine="Seawater intrusion along the Bay of Bengal coast and urban wastewater percolation leave measurable chemical fingerprints captured only at verified sampling stations."
+            domainLabel="Water Quality · Testing Stations"
+            problemTitle="Salts and waste can quietly spoil underground and river water."
+            problemLine="Along the coast and busy city waterways, salty seawater and untreated runoff can mix into groundwater and rivers—making regular testing essential for public health."
             media={DOCUMENTARY_MEDIA.contamination}
             isActiveScene={activeScene === 'contamination'}
             isNextScene={activeScene === 'flooding'}
@@ -524,10 +524,10 @@ export default function LandingPage() {
             onJumpNext={() => jumpToChapter('overview')}
             scienceTitle={
               featuredWqSample?.location_name
-                ? `${featuredWqSample.location_name}: Station Screening`
-                : 'Station Parameter Readings'
+                ? `${featuredWqSample.location_name}: Test Reading`
+                : 'Recent Water Quality Tests'
             }
-            scienceExplanation="Measurements compare observed Total Dissolved Solids (TDS, mg/L) and Nitrate (mg/L) directly against BIS IS 10500 / CPCB screening thresholds at each station’s true coordinate."
+            scienceExplanation="Readings check dissolved salts (TDS) and nitrates from runoff against official Indian drinking-water benchmarks at each test station."
             selectorSlot={
               wqSamples.length > 1 ? (
                 <div>
@@ -535,7 +535,7 @@ export default function LandingPage() {
                     htmlFor="story-wq-station"
                     className="block text-[10px] uppercase tracking-[0.1em] text-[#7E96B5]"
                   >
-                    Inspect water-quality sample ({wqSamples.length} loaded)
+                    Pick a test location ({wqSamples.length} shown)
                   </label>
                   <select
                     id="story-wq-station"
@@ -546,7 +546,7 @@ export default function LandingPage() {
                     {wqSamples.slice(0, 12).map((smp, idx) => (
                       <option key={`${smp.location_id}-${idx}`} value={smp.location_id}>
                         {smp.location_name} (
-                        {smp.tds_mg_l != null ? `TDS ${Math.round(smp.tds_mg_l)} mg/L` : 'Sample'})
+                        {smp.tds_mg_l != null ? `Salts ${Math.round(smp.tds_mg_l)} mg/L` : 'Sample'})
                       </option>
                     ))}
                   </select>
@@ -555,21 +555,21 @@ export default function LandingPage() {
             }
             facts={[
               {
-                label: 'Observed TDS',
+                label: 'Dissolved Salts (TDS)',
                 value:
                   featuredWqSample?.tds_mg_l != null
                     ? `${Number(featuredWqSample.tds_mg_l).toFixed(0)} mg/L`
                     : '—',
               },
               {
-                label: 'Observed Nitrate',
+                label: 'Nitrate Level',
                 value:
                   featuredWqSample?.nitrate_mg_l != null
                     ? `${Number(featuredWqSample.nitrate_mg_l).toFixed(1)} mg/L`
                     : '—',
               },
               {
-                label: 'Sampled On',
+                label: 'Tested On',
                 value:
                   featuredWqSample?.sampled_at || featuredWqSample?.recorded_at
                     ? formatDateTime(
@@ -578,13 +578,13 @@ export default function LandingPage() {
                     : '—',
               },
               {
-                label: 'Source & Scale',
-                value: `station · ${story.contamination?.data_source || 'TN SW GW / CPCB'}`,
+                label: 'Data Source',
+                value: story.contamination?.data_source || 'TN SW GW / CPCB',
               },
             ]}
-            caution="Indicator screening only — never claims drinking water is potable or safe without certified microbiological and laboratory testing."
+            caution="Early screening indicators only—never proves water is safe to drink without full certified laboratory testing."
             consoleLink="/contamination"
-            consoleLabel="Open Quality & Screening"
+            consoleLabel="See Water Quality"
             mapLink="/map"
           />
 
@@ -592,38 +592,38 @@ export default function LandingPage() {
           <DocumentaryChapter
             chapterId="overview"
             indexLabel="05"
-            domainLabel="Unified System · Operational Workspace"
-            problemTitle="All four urban water pressures share one hydro-geographic basin."
-            problemLine="Step into the operational console to inspect every verified PostGIS ward polygon, station trend, flood hotspot, screening alert, and dataset export interactively."
+            domainLabel="The Full Picture · Workspace"
+            problemTitle="All four water challenges connect across the city."
+            problemLine="When city lakes run low, groundwater is pumped faster. When monsoon storms hit flat streets, drainage matters most. Open the full workspace to explore the interactive map and records."
             media={DOCUMENTARY_MEDIA.overview}
             isActiveScene={activeScene === 'overview'}
             isNextScene={activeScene === 'contamination'}
             reducedMotion={reducedMotion}
             isMock={Boolean(story.dashboard?.is_mock)}
             isOfflineFallback={isOfflineFallback}
-            scienceTitle="Ready in the JALNETRA Operational Console"
-            scienceExplanation="Interactive multi-layer Leaflet maps, zone-to-ward drilldowns, role-guarded alert acknowledgment workflows, and historical CSV/JSON exports live inside the workspace."
+            scienceTitle="Everything Ready in the Console"
+            scienceExplanation="Explore interactive Chennai maps, compare neighbourhoods side by side, track water warnings, and download verified official datasets."
             facts={[
               {
-                label: 'Spatial Entities',
-                value: monitoredCount != null ? `${monitoredCount} verified` : '—',
+                label: 'Places Tracked',
+                value: monitoredCount != null ? `${monitoredCount} sites` : '—',
               },
               {
-                label: 'Screening Alerts',
-                value: alertTotalCount != null ? `${alertTotalCount} BIS alerts` : '—',
+                label: 'Active Warnings',
+                value: alertTotalCount != null ? `${alertTotalCount} alerts` : '—',
               },
               {
-                label: 'Provenance Records',
+                label: 'Official Sources',
                 value: datasetCount != null ? `${datasetCount} datasets` : '—',
               },
               {
-                label: 'ML Inference',
-                value: 'Isolated (Awaiting Phase 5)',
+                label: 'AI Forecasting',
+                value: 'Coming Soon',
               },
             ]}
-            caution="Every dataset carries explicit source attribution, date, licence, and spatial scale inside the Reports & Provenance console."
+            caution="Every dataset lists its source agency, date, and licence inside the Reports & Exports page."
             consoleLink="/map"
-            consoleLabel="Open Full Interactive Risk Map"
+            consoleLabel="Open Interactive Chennai Map"
             mapLink="/dashboard"
           />
         </div>
@@ -636,21 +636,21 @@ export default function LandingPage() {
               JALNETRA — Chennai Urban Water Intelligence
             </p>
             <p>
-              Verified PostGIS &amp; official agency datasets (EPSG:4326 exchange). Documentary video scenes provide visual context only.
+              Built on verified official Indian water datasets. Background videos set visual context only.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-4">
             <Link to="/map" className="text-[#28D7FF] hover:underline">
-              GIS Risk Map
+              Chennai Map
             </Link>
             <Link to="/dashboard" className="hover:text-white">
-              Executive Overview
+              Overview
             </Link>
             <Link to="/alerts" className="hover:text-white">
-              Alerts Queue
+              Warnings Queue
             </Link>
             <Link to="/reports" className="hover:text-white">
-              Provenance &amp; Exports
+              Data Sources &amp; Downloads
             </Link>
           </div>
         </div>

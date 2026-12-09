@@ -68,10 +68,10 @@ export default function DocumentaryChapter({
   }, []);
 
   const provenanceBadge = isOfflineFallback
-    ? { text: 'OFFLINE MOCK FALLBACK', cls: 'text-amber-300 border-amber-400/35 bg-amber-500/10' }
+    ? { text: 'DEMO DATA (OFFLINE)', cls: 'text-amber-300 border-amber-400/35 bg-amber-500/10' }
     : isMock
-      ? { text: 'DEMO / MOCK', cls: 'text-amber-300 border-amber-400/35 bg-amber-500/10' }
-      : { text: 'VERIFIED POSTGIS', cls: 'text-emerald-300 border-emerald-400/35 bg-emerald-500/10' };
+      ? { text: 'SAMPLE DATA', cls: 'text-amber-300 border-amber-400/35 bg-amber-500/10' }
+      : { text: 'VERIFIED DATA', cls: 'text-emerald-300 border-emerald-400/35 bg-emerald-500/10' };
 
   return (
     <section
@@ -130,7 +130,7 @@ export default function DocumentaryChapter({
                 className="inline-flex items-center gap-1.5 border border-white/20 bg-[#040914]/82 px-3.5 py-2 text-xs font-medium tracking-[0.04em] text-[#D8E5F5] shadow-[0_8px_20px_rgba(1,6,18,0.55)] transition-all duration-150 hover:-translate-y-0.5 hover:border-white/40 hover:text-white"
               >
                 <MapPin className="h-3.5 w-3.5 text-[#28D7FF]" aria-hidden="true" />
-                <span>Inspect in GIS Console</span>
+                <span>View on Chennai Map</span>
               </Link>
 
               {onJumpNext && (
@@ -157,7 +157,7 @@ export default function DocumentaryChapter({
               <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.12] pb-3">
                 <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.16em] text-[#9EB4D0]">
                   <Compass className="h-3.5 w-3.5 text-[#28D7FF]" aria-hidden="true" />
-                  <span>{indexLabel} · Measured Evidence</span>
+                  <span>{indexLabel} · Key Numbers</span>
                 </div>
                 <span
                   className={`border px-2 py-0.5 text-[10px] tracking-[0.12em] ${provenanceBadge.cls}`}
