@@ -928,21 +928,21 @@ export function GlobalBlobCursor() {
         material="chrome"
         color="#62B6C9"
         blend="normal"
-        size={140}
+        size={40}
         morph={0}
         morphSpeed={0.4}
         depth={1}
-        trail={16}
-        lag={0.55}
+        trail={12}
+        lag={0.45}
         goo={1}
         stretch={0.6}
         wobble={1}
         drip={0}
         shine={1}
         splash
-        splashCount={6}
+        splashCount={5}
         splashSpeed={0.5}
-        splashSize={0.5}
+        splashSize={0.45}
         splashGravity={0}
         regrow={0.5}
         shadow={false}
