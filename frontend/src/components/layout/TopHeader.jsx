@@ -10,15 +10,15 @@ import { usePreferences } from '../../context/PreferencesContext';
 import { useToast } from '../../context/ToastContext';
 
 const ROUTE_TITLES = {
-  '/dashboard': 'Executive Overview',
-  '/map': 'Live Spatial Map',
-  '/groundwater': 'Groundwater Analytics',
-  '/scarcity': 'Water Scarcity',
-  '/flooding': 'Flood Susceptibility',
-  '/contamination': 'Water Quality',
-  '/alerts': 'Alert Center',
-  '/reports': 'Reports & Exports',
-  '/settings': 'Settings',
+  '/dashboard': 'Chennai Water Overview',
+  '/map': 'Spatial Risk Map',
+  '/groundwater': 'Groundwater Across Chennai',
+  '/scarcity': "Understanding Chennai's Water Supply",
+  '/flooding': 'Understanding Urban Flood Risk',
+  '/contamination': 'Understanding Water Quality',
+  '/alerts': 'Water Monitoring Alerts',
+  '/reports': 'Reports and Insights',
+  '/settings': 'Platform Settings',
   '/account': 'Account & Preferences',
   '/admin/users': 'User & Role Administration',
 };
@@ -101,25 +101,25 @@ export default function TopHeader({ onMenuOpen }) {
   return (
     <header
       ref={headerRef}
-      className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-white/10 bg-[#050C1A]/85 px-4 backdrop-blur-xl sm:px-8"
+      className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-white/10 bg-[#071725]/92 px-4 backdrop-blur-sm sm:px-8"
     >
       <div className="flex items-center gap-3">
         <button
           type="button"
           onClick={onMenuOpen}
           aria-label="Open navigation menu"
-          className="rounded border border-white/10 bg-[#0B172C] p-1.5 text-[#A5B5C8] hover:border-white/25 hover:text-white lg:hidden"
+          className="rounded-sm border border-white/15 bg-[#102A3A] p-1.5 text-[#A6AFB5] hover:border-white/30 hover:text-white lg:hidden"
         >
           <Menu className="h-4 w-4" />
         </button>
 
-        <h2 className="text-sm font-medium tracking-[-0.02em] text-[#F4F8FC] sm:text-base">
+        <h2 className="font-display text-sm font-medium tracking-[-0.02em] text-white sm:text-base">
           {pageTitle}
         </h2>
 
-        <span className="hidden items-center gap-1.5 rounded-full border border-white/10 bg-[#0B172C] px-3 py-1 text-xs text-[#A5B5C8] md:inline-flex">
-          <MapPin className="h-3.5 w-3.5 text-[#42C7E8]" aria-hidden="true" />
-          <span className="text-[#E2ECFA]">
+        <span className="hidden items-center gap-1.5 rounded-sm border border-white/12 bg-[#102A3A] px-3 py-1 text-xs text-[#A6AFB5] md:inline-flex">
+          <MapPin className="h-3.5 w-3.5 text-[#62B6C9]" aria-hidden="true" />
+          <span className="text-[#F4F1EA]">
             {studyCity}, {studyRegion}
           </span>
         </span>
@@ -145,12 +145,12 @@ export default function TopHeader({ onMenuOpen }) {
               setSearchOpen(true);
             }}
             placeholder="Jump to location or page..."
-            className="w-48 rounded-full border border-white/10 bg-[#0B172C] py-1.5 pl-8 pr-3 text-xs text-[#F4F8FC] placeholder:text-[#6B84A3] transition-all focus:w-64 focus:border-[#42C7E8]/60 focus:outline-none"
+            className="w-48 rounded-sm border border-white/15 bg-[#102A3A] py-1.5 pl-8 pr-3 text-xs text-white placeholder:text-[#A6AFB5] transition-all focus:w-64 focus:border-[#62B6C9] focus:outline-none"
           />
 
           <AnimatePresence>
             {searchOpen && (
-              <MotionPopover className="absolute right-0 top-full z-40 mt-2 w-80 rounded-lg border border-white/15 bg-[#071224] p-2 shadow-2xl">
+              <MotionPopover className="absolute right-0 top-full z-40 mt-2 w-80 rounded-sm border border-white/15 bg-[#102A3A] p-2 shadow-2xl">
                 <p className="px-2 py-1 text-[10px] font-medium uppercase tracking-wider text-[#7E96B5]">
                   Chennai Reference Locations
                 </p>
@@ -217,11 +217,11 @@ export default function TopHeader({ onMenuOpen }) {
               setProfileOpen(false);
               setSearchOpen(false);
             }}
-            className="relative rounded-full border border-white/10 bg-[#0B172C] p-2 text-[#A5B5C8] hover:border-white/25 hover:text-white"
+            className="relative rounded-sm border border-white/15 bg-[#102A3A] p-2 text-[#A6AFB5] hover:border-white/30 hover:text-white"
           >
             <Bell className="h-4 w-4" />
             {activeCount > 0 && (
-              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-600 px-1 font-mono text-[10px] font-semibold text-white">
+              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-sm bg-rose-600 px-1 font-mono text-[10px] font-semibold text-white">
                 {activeCount}
               </span>
             )}
@@ -229,21 +229,21 @@ export default function TopHeader({ onMenuOpen }) {
 
           <AnimatePresence>
             {notifOpen && (
-              <MotionPopover className="absolute right-0 top-full z-40 mt-2 w-80 rounded-lg border border-white/15 bg-[#071224] p-3 shadow-2xl">
+              <MotionPopover className="absolute right-0 top-full z-40 mt-2 w-80 rounded-sm border border-white/15 bg-[#102A3A] p-3 shadow-2xl">
                 <div className="flex items-center justify-between border-b border-white/10 pb-2">
-                  <span className="text-xs font-medium text-[#F4F8FC]">
+                  <span className="text-xs font-medium text-white">
                     Active Notifications ({activeCount})
                   </span>
                   <Link
                     to="/alerts"
                     onClick={() => setNotifOpen(false)}
-                    className="text-xs font-medium text-[#42C7E8] hover:underline"
+                    className="text-xs font-medium text-[#62B6C9] hover:underline"
                   >
                     Open Queue
                   </Link>
                 </div>
                 {activeAlerts.length === 0 ? (
-                  <p className="py-4 text-center text-xs text-[#7E96B5]">
+                  <p className="py-4 text-center text-xs text-[#A6AFB5]">
                     No active alerts remaining.
                   </p>
                 ) : (
@@ -251,11 +251,11 @@ export default function TopHeader({ onMenuOpen }) {
                     {activeAlerts.slice(0, 3).map((alert) => (
                       <li
                         key={alert.id}
-                        className="rounded border border-white/10 bg-[#050C1A] p-2.5 text-xs"
+                        className="rounded-sm border border-white/10 bg-[#071725] p-2.5 text-xs"
                       >
-                        <p className="font-medium text-[#F4F8FC]">{alert.title}</p>
+                        <p className="font-medium text-white">{alert.title}</p>
                         <div className="mt-1.5 flex items-center justify-between">
-                          <span className="font-mono text-[10px] uppercase text-[#7E96B5]">
+                          <span className="font-mono text-[10px] uppercase text-[#A6AFB5]">
                             {alert.module} · {alert.severity}
                           </span>
                           {canWriteOperational && (
@@ -269,7 +269,7 @@ export default function TopHeader({ onMenuOpen }) {
                                   tone: 'success',
                                 });
                               }}
-                              className="text-xs font-medium text-[#42C7E8] hover:underline"
+                              className="text-xs font-medium text-[#62B6C9] hover:underline"
                             >
                               Acknowledge
                             </button>
@@ -294,21 +294,21 @@ export default function TopHeader({ onMenuOpen }) {
               setNotifOpen(false);
               setSearchOpen(false);
             }}
-            className="flex items-center gap-2 rounded-full border border-white/10 bg-[#0B172C] px-3 py-1.5 hover:border-white/25"
+            className="flex items-center gap-2 rounded-sm border border-white/15 bg-[#102A3A] px-3 py-1.5 hover:border-white/30"
           >
-            <User className="h-3.5 w-3.5 text-[#42C7E8]" aria-hidden="true" />
+            <User className="h-3.5 w-3.5 text-[#62B6C9]" aria-hidden="true" />
             <div className="hidden text-left leading-tight md:block">
-              <span className="block text-xs font-medium text-[#F4F8FC]">{headerName}</span>
+              <span className="block text-xs font-medium text-white">{headerName}</span>
             </div>
-            <ChevronDown className="hidden h-3 w-3 text-[#7E96B5] md:block" aria-hidden="true" />
+            <ChevronDown className="hidden h-3 w-3 text-[#A6AFB5] md:block" aria-hidden="true" />
           </button>
 
           <AnimatePresence>
             {profileOpen && (
-              <MotionPopover className="absolute right-0 top-full z-40 mt-2 w-60 rounded-lg border border-white/15 bg-[#071224] p-2 shadow-2xl">
+              <MotionPopover className="absolute right-0 top-full z-40 mt-2 w-60 rounded-sm border border-white/15 bg-[#102A3A] p-2 shadow-2xl">
                 <div className="border-b border-white/10 px-2.5 py-2">
-                  <p className="text-xs font-medium text-[#F4F8FC]">{headerName}</p>
-                  <p className="font-mono text-[11px] uppercase text-[#42C7E8]">{headerRole}</p>
+                  <p className="text-xs font-medium text-white">{headerName}</p>
+                  <p className="font-mono text-[11px] uppercase text-[#62B6C9]">{headerRole}</p>
                 </div>
                 <div className="mt-1 space-y-0.5 text-xs">
                   <Link

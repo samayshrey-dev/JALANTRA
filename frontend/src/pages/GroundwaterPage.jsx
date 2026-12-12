@@ -6,7 +6,7 @@ import { useToast } from '../context/ToastContext';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { usePrediction } from '../hooks/usePrediction';
 import { groundwaterService } from '../services/groundwaterService';
-import PageHeader from '../components/common/PageHeader';
+import DomainIntroBanner from '../components/common/DomainIntroBanner';
 import LocationSelector from '../components/common/LocationSelector';
 import KpiCard from '../components/common/KpiCard';
 import ChartCard from '../components/common/ChartCard';
@@ -21,6 +21,7 @@ import Input from '../components/ui/Input';
 import Button from '../components/ui/Button';
 import DataTable from '../components/ui/DataTable';
 import DomainMapStage from '../components/map/DomainMapStage';
+import { VERIFIED_PHOTOS } from '../data/storyMedia';
 
 const RANGE_OPTIONS = [
   { key: '1y', label: '1Y' },
@@ -29,7 +30,7 @@ const RANGE_OPTIONS = [
   { key: 'all', label: 'All' },
 ];
 
-const SERIES_COLORS = ['#28D7FF', '#1677FF', '#FBBF24', '#34D399'];
+const SERIES_COLORS = ['#62B6C9', '#31566B', '#D8A338', '#2E9E6B'];
 
 export default function GroundwaterPage() {
   const { selectedLocationId, setSelectedLocationId, selectedLocation, dateRange, setDateRange } = useFilters();
@@ -130,7 +131,7 @@ export default function GroundwaterPage() {
       key: 'latest_depth_m',
       label: 'Latest (m bgl)',
       sortable: true,
-      render: (r) => <span className="font-mono text-[#F4F8FF]">{r.latest_depth_m}</span>,
+      render: (r) => <span className="font-mono text-white">{r.latest_depth_m}</span>,
     },
     {
       key: 'min_depth_m',
@@ -142,7 +143,7 @@ export default function GroundwaterPage() {
       key: 'median_depth_m',
       label: 'Median (m)',
       sortable: true,
-      render: (r) => <span className="font-mono text-[#28D7FF]">{r.median_depth_m ?? '—'}</span>,
+      render: (r) => <span className="font-mono text-[#62B6C9]">{r.median_depth_m ?? '—'}</span>,
     },
     {
       key: 'max_depth_m',
@@ -180,35 +181,37 @@ export default function GroundwaterPage() {
       key: 'record_count',
       label: 'Readings',
       sortable: true,
-      render: (r) => <span className="font-mono text-[#A8BCD6]">{r.record_count ?? '—'}</span>,
+      render: (r) => <span className="font-mono text-[#A6AFB5]">{r.record_count ?? '—'}</span>,
     },
   ];
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Groundwater Depletion Analytics"
-        subtitle="Station-level CGWB depth measurements (m bgl), historical statistics, and paired 2021–2025 rainfall correlation (zero extrapolated forecasts)."
+      <DomainIntroBanner
+        eyebrow="CGWB Monitoring Network"
+        title="Groundwater Across Chennai"
+        description="Explore recorded groundwater measurements and understand how levels change across monitoring locations."
         badge={`Unit: m bgl · res: ${data?.spatial_resolution || 'station'}`}
-        breadcrumbs={[
-          { label: 'JALNETRA', to: '/' },
-          { label: 'Intelligence' },
-          { label: 'Groundwater' },
+        photo={VERIFIED_PHOTOS.groundwaterWell}
+        metaItems={[
+          { label: 'Latest Depth', value: data.latest_depth_m != null ? `${data.latest_depth_m} m bgl` : '—' },
+          { label: 'Stations Loaded', value: String(stats.station_count ?? comparisons.length) },
+          { label: 'Source', value: data.provenance?.source || 'CGWB via NWIC' },
         ]}
         actions={
           <div className="flex flex-wrap items-end gap-3">
             <div className="flex flex-col gap-1">
-              <span className="text-[11px] font-medium text-[#C8D6E8]">Observation Window</span>
-              <div className="inline-flex rounded-lg border border-white/15 bg-[#050C1A] p-0.5" role="group" aria-label="Groundwater timeframe filter">
+              <span className="text-[11px] font-medium text-[#A6AFB5]">Observation Window</span>
+              <div className="inline-flex rounded-sm border border-white/15 bg-[#071725] p-0.5" role="group" aria-label="Groundwater timeframe filter">
                 {RANGE_OPTIONS.map((opt) => (
                   <button
                     key={opt.key}
                     type="button"
                     onClick={() => setDateRange(opt.key)}
-                    className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                    className={`rounded-sm px-2.5 py-1.5 text-xs font-medium transition-colors ${
                       dateRange === opt.key
-                        ? 'bg-[#1677FF] text-white'
-                        : 'text-[#A8BCD6] hover:text-white'
+                        ? 'bg-[#31566B] text-white'
+                        : 'text-[#A6AFB5] hover:text-white'
                     }`}
                   >
                     {opt.label}

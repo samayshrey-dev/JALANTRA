@@ -6,7 +6,7 @@ import { useToast } from '../context/ToastContext';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { usePrediction } from '../hooks/usePrediction';
 import { scarcityService } from '../services/scarcityService';
-import PageHeader from '../components/common/PageHeader';
+import DomainIntroBanner from '../components/common/DomainIntroBanner';
 import LocationSelector from '../components/common/LocationSelector';
 import DomainDisclaimer from '../components/common/DomainDisclaimer';
 import KpiCard from '../components/common/KpiCard';
@@ -20,6 +20,7 @@ import Input from '../components/ui/Input';
 import Button from '../components/ui/Button';
 import DataTable from '../components/ui/DataTable';
 import DomainMapStage from '../components/map/DomainMapStage';
+import { VERIFIED_PHOTOS } from '../data/storyMedia';
 
 export default function ScarcityPage() {
   const { selectedLocationId, setSelectedLocationId, selectedLocation } = useFilters();
@@ -78,7 +79,7 @@ export default function ScarcityPage() {
       key: 'storage_mcft',
       label: 'Current Storage (mcft)',
       sortable: true,
-      render: (r) => <span className="font-mono text-[#F4F8FF]">{r.storage_mcft}</span>,
+      render: (r) => <span className="font-mono text-white">{r.storage_mcft}</span>,
     },
     {
       key: 'full_capacity_mcft',
@@ -91,7 +92,7 @@ export default function ScarcityPage() {
       label: '% Full',
       sortable: true,
       render: (r) => (
-        <span className={`font-mono ${r.storage_pct < 25 ? 'text-amber-300' : 'text-[#28D7FF]'}`}>
+        <span className={`font-mono ${r.storage_pct < 25 ? 'text-amber-300' : 'text-[#62B6C9]'}`}>
           {r.storage_pct}%
         </span>
       ),
@@ -154,14 +155,16 @@ export default function ScarcityPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Chennai City Water Supply & Scarcity Analytics"
-        subtitle="CMWSSB six-reservoir live storage, WTP installed capacity vs. city demand benchmark (MLD) — strictly at city resolution."
+      <DomainIntroBanner
+        eyebrow="CMWSSB Six-Reservoir Network"
+        title="Understanding Chennai's Water Supply"
+        description="Explore the city's major reservoirs and the information available about their water levels."
         badge={`Unit: MLD · res: ${assess.spatial_resolution || 'city'}`}
-        breadcrumbs={[
-          { label: 'JALNETRA', to: '/' },
-          { label: 'Intelligence' },
-          { label: 'Water Scarcity' },
+        photo={VERIFIED_PHOTOS.reservoir}
+        metaItems={[
+          { label: 'Reservoirs Tracked', value: `${resSummary.reservoir_count ?? 6} metropolitan lakes` },
+          { label: 'Combined Storage', value: resSummary.storage_pct != null ? `${resSummary.storage_pct}%` : '—' },
+          { label: 'Source', value: 'CMWSSB Records' },
         ]}
         actions={<LocationSelector filterModule="scarcity" />}
       />
@@ -237,8 +240,8 @@ export default function ScarcityPage() {
                 xKey="reservoir"
                 yUnit="mcft"
                 series={[
-                  { dataKey: 'storage_mcft', name: 'Current Storage (mcft)', color: '#28D7FF' },
-                  { dataKey: 'full_capacity_mcft', name: 'Full Capacity (mcft)', color: '#1E3A5F' },
+                  { dataKey: 'storage_mcft', name: 'Current Storage (mcft)', color: '#62B6C9' },
+                  { dataKey: 'full_capacity_mcft', name: 'Full Capacity (mcft)', color: '#31566B' },
                 ]}
               />
             </ChartCard>
@@ -254,8 +257,8 @@ export default function ScarcityPage() {
                 xKey="reservoir"
                 yUnit="MLD"
                 series={[
-                  { dataKey: 'outflow_mld', name: 'Outflow (MLD)', color: '#34D399' },
-                  { dataKey: 'storage_pct', name: 'Storage (%)', color: '#FBBF24' },
+                  { dataKey: 'outflow_mld', name: 'Outflow (MLD)', color: '#2E9E6B' },
+                  { dataKey: 'storage_pct', name: 'Storage (%)', color: '#D8A338' },
                 ]}
               />
             </ChartCard>

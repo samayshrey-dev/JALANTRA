@@ -35,39 +35,39 @@ export default function AlertCard({
   const sourceBadge = SOURCE_TYPE_META[alert.source_type] || (alert.is_mock ? SOURCE_TYPE_META.demo_fixture : null);
 
   return (
-    <article className="ocean-panel rounded-lg p-4 transition-colors hover:border-white/25">
+    <article className="ocean-panel rounded-sm p-4 transition-colors hover:border-white/25">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <RiskBadge level={alert.severity === 'warning' ? 'moderate' : alert.severity} />
-          <span className="rounded bg-[#050C1A] px-2 py-0.5 font-mono text-[10px] uppercase text-[#28D7FF]">
+          <span className="rounded-sm bg-[#071725] px-2 py-0.5 font-mono text-[10px] uppercase text-[#62B6C9]">
             {alert.module}
           </span>
-          <span className={`rounded border px-2 py-0.5 font-mono text-[10px] uppercase ${statusClass}`}>
+          <span className={`rounded-sm border px-2 py-0.5 font-mono text-[10px] uppercase ${statusClass}`}>
             {alert.status}
           </span>
           <span
-            className={`rounded border px-1.5 py-0.5 font-mono text-[10px] ${
+            className={`rounded-sm border px-1.5 py-0.5 font-mono text-[10px] ${
               alert.is_mock
-                ? 'border-amber-400/30 bg-amber-500/10 text-amber-300'
-                : 'border-emerald-400/30 bg-emerald-500/10 text-emerald-300'
+                ? 'border-amber-400/30 bg-amber-500/10 text-amber-200'
+                : 'border-[#62B6C9]/35 bg-[#071725] text-[#62B6C9]'
             }`}
           >
             {alert.is_mock ? 'Mock' : 'Verified DB'}
           </span>
           {sourceBadge && !compact && (
-            <span className={`rounded border px-1.5 py-0.5 font-mono text-[10px] ${sourceBadge.cls}`}>
+            <span className={`rounded-sm border px-1.5 py-0.5 font-mono text-[10px] ${sourceBadge.cls}`}>
               {sourceBadge.label}
             </span>
           )}
         </div>
-        <span className="flex items-center gap-1 text-[11px] text-[#7E96B5]">
+        <span className="flex items-center gap-1 text-[11px] text-[#A6AFB5]">
           <Clock className="h-3 w-3" aria-hidden="true" />
           {formatDateTime(alert.created_at)}
         </span>
       </div>
 
-      <h3 className="mt-2.5 text-sm font-medium text-[#F4F8FF]">{alert.title}</h3>
-      {!compact && <p className="mt-1 text-xs leading-relaxed text-[#A8BCD6]">{alert.message}</p>}
+      <h3 className="mt-2.5 text-sm font-medium text-white">{alert.title}</h3>
+      {!compact && <p className="mt-1 text-xs leading-relaxed text-[#A6AFB5]">{alert.message}</p>}
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-2.5 text-xs">
         <div className="flex flex-wrap items-center gap-2 text-[#7E96B5]">

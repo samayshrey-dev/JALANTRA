@@ -63,7 +63,7 @@ describe('ScarcityPage and ReportsPage flows', () => {
     renderWithProviders(<ReportsPage />);
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: /Analytical Reports/i })
+      await screen.findByRole('heading', { level: 1, name: /Reports and Insights/i })
     ).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /filter report by module/i }));

@@ -37,19 +37,19 @@ describe('Landing page & BranchedMenu console navigation', () => {
     // Enter Dashboard at /dashboard
     await user.click(screen.getAllByRole('link', { name: /open dashboard/i })[0]);
     expect(
-      await screen.findByRole('heading', { level: 1, name: /Chennai Urban Water Overview/i })
+      await screen.findByRole('heading', { level: 1, name: /Chennai Water Overview/i })
     ).toBeInTheDocument();
 
     const sidebar = screen.getByRole('complementary', { name: /primary navigation/i });
     const routeChecks = [
       { label: 'Risk Map', heading: /Chennai Spatial Risk Map/i },
-      { label: 'Groundwater', heading: /Groundwater Depletion Analytics/i },
-      { label: 'Water Scarcity', heading: /Scarcity Analytics/i },
-      { label: 'Flood Intelligence', heading: /Urban Flood Susceptibility Analytics/i },
-      { label: 'Water Quality', heading: /Water Quality & Contamination Analytics/i },
-      { label: 'Alerts', heading: /Alert & Screening Queue/i },
-      { label: 'Reports', heading: /Analytical Reports & Provenance Export/i },
-      { label: 'Settings', heading: /System Configuration & Preferences/i },
+      { label: 'Groundwater', heading: /Groundwater Across Chennai/i },
+      { label: 'Water Scarcity', heading: /Understanding Chennai's Water Supply/i },
+      { label: 'Flood Intelligence', heading: /Understanding Urban Flood Risk/i },
+      { label: 'Water Quality', heading: /Understanding Water Quality/i },
+      { label: 'Alerts', heading: /Water Monitoring Alerts/i },
+      { label: 'Reports', heading: /Reports and Insights/i },
+      { label: 'Settings', heading: /Platform Settings/i },
     ];
 
     for (const item of routeChecks) {

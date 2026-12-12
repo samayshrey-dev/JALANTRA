@@ -228,8 +228,8 @@ export default function AlertsPage() {
     <div className="space-y-6">
       <PageHeader
         eyebrow="Screening Alerts & Audit Trail"
-        title="Alert & Screening Queue"
-        subtitle="Track BIS IS 10500:2012 station exceedance alerts and validated ML warning thresholds with immutable operator transition logs."
+        title="Water Monitoring Alerts"
+        subtitle="Review observations that may need further attention across groundwater, supply, drainage and water-quality records."
         badges={[
           { label: `${statusCounts.active} Active`, variant: 'critical' },
           { label: `${statusCounts.acknowledged} Acknowledged`, variant: 'warning' },

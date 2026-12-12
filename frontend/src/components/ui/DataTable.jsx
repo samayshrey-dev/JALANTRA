@@ -54,9 +54,9 @@ export default function DataTable({
 
   return (
     <div className="space-y-3">
-      <div className="overflow-x-auto rounded-lg border border-white/10 bg-[#050C1A]/80">
+      <div className="overflow-x-auto rounded-sm border border-white/12 bg-[#071725]">
         <table className="w-full text-left text-xs">
-          <thead className="border-b border-white/10 bg-[#081529] text-[11px] font-medium uppercase tracking-wider text-[#7E96B5]">
+          <thead className="border-b border-white/12 bg-[#102A3A] text-[11px] font-medium uppercase tracking-wider text-[#A6AFB5]">
             <tr>
               {columns.map((col) => (
                 <th key={col.key} className="px-3.5 py-2.5 font-medium">
@@ -64,7 +64,7 @@ export default function DataTable({
                     <button
                       type="button"
                       onClick={() => toggleSort(col.key)}
-                      className="inline-flex items-center gap-1 hover:text-[#F4F8FF]"
+                      className="inline-flex items-center gap-1 hover:text-white"
                     >
                       <span>{col.label}</span>
                       <ArrowDownUp className="h-3 w-3 opacity-70" aria-hidden="true" />
@@ -80,10 +80,10 @@ export default function DataTable({
             {visibleRows.map((row, idx) => (
               <tr
                 key={row[rowKey] ?? idx}
-                className="transition-colors hover:bg-white/[0.03]"
+                className="transition-colors hover:bg-[#102A3A]/55"
               >
                 {columns.map((col) => (
-                  <td key={col.key} className={`${cellPad} text-[#D4E2F4]`}>
+                  <td key={col.key} className={`${cellPad} text-[#F4F1EA]`}>
                     {col.render ? col.render(row) : row[col.key] ?? '—'}
                   </td>
                 ))}
@@ -94,7 +94,7 @@ export default function DataTable({
       </div>
 
       {totalPages > 1 && (
-        <div className="flex items-center justify-between text-xs text-[#7E96B5]">
+        <div className="flex items-center justify-between text-xs text-[#A6AFB5]">
           <span className="font-mono text-[11px]">
             Page {safePage} of {totalPages} ({sortedRows.length} records)
           </span>
@@ -104,7 +104,7 @@ export default function DataTable({
               disabled={safePage <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               aria-label="Previous page"
-              className="rounded border border-white/15 bg-[#081529] p-1.5 hover:border-[#28D7FF]/60 disabled:opacity-40"
+              className="rounded-sm border border-white/15 bg-[#102A3A] p-1.5 hover:border-[#62B6C9] disabled:opacity-40"
             >
               <ChevronLeft className="h-3.5 w-3.5" />
             </button>
@@ -113,7 +113,7 @@ export default function DataTable({
               disabled={safePage >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               aria-label="Next page"
-              className="rounded border border-white/15 bg-[#081529] p-1.5 hover:border-[#28D7FF]/60 disabled:opacity-40"
+              className="rounded-sm border border-white/15 bg-[#102A3A] p-1.5 hover:border-[#62B6C9] disabled:opacity-40"
             >
               <ChevronRight className="h-3.5 w-3.5" />
             </button>

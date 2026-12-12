@@ -54,31 +54,31 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-[#040914] px-4 py-10 text-[#F4F8FF]">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-[#071725] px-4 py-10 text-white">
       <div className="mb-6 flex w-full max-w-md items-center justify-between">
         <Link
           to="/dashboard"
-          className="inline-flex items-center gap-1.5 text-xs text-[#A8BCD6] transition-colors hover:text-[#28D7FF]"
+          className="inline-flex items-center gap-1.5 text-xs text-[#A6AFB5] transition-colors hover:text-[#62B6C9]"
         >
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
           Back to Console
         </Link>
         <div className="flex items-center gap-2">
           <img src={logoUrl} alt="JALNETRA logo" className="h-6 w-6" />
-          <span className="font-display text-sm font-medium tracking-[-0.02em]">JALNETRA®</span>
+          <span className="font-display text-sm font-medium tracking-[0.06em]">JALNETRA</span>
         </div>
       </div>
 
-      <div className="editorial-3d-stage w-full max-w-md">
-        <div className="ocean-panel w-full rounded-lg p-6 shadow-2xl">
+      <div className="w-full max-w-md">
+        <div className="ocean-panel w-full rounded-sm p-6">
         {isAuthenticated ? (
           <div className="space-y-4 text-center">
-            <ShieldCheck className="mx-auto h-9 w-9 text-emerald-400" aria-hidden="true" />
-            <h1 className="text-lg font-medium text-[#F4F8FF]">
+            <ShieldCheck className="mx-auto h-9 w-9 text-[#62B6C9]" aria-hidden="true" />
+            <h1 className="font-display text-lg font-medium text-white">
               Signed in as {user.username}
             </h1>
-            <p className="text-xs text-[#A8BCD6]">
-              Active role: <span className="font-mono text-[#28D7FF]">{user.role}</span>
+            <p className="text-xs text-[#A6AFB5]">
+              Active role: <span className="font-mono text-[#62B6C9]">{user.role}</span>
             </p>
             <Button variant="primary" className="w-full" onClick={() => navigate(returnTo)}>
               Continue to Console
@@ -86,15 +86,15 @@ export default function LoginPage() {
           </div>
         ) : (
           <>
-            <div className="mb-5 flex gap-2 rounded-lg border border-white/10 bg-[#050C1A] p-1">
+            <div className="mb-5 flex gap-2 rounded-sm border border-white/12 bg-[#071725] p-1">
               <button
                 type="button"
                 onClick={() => {
                   setMode('login');
                   setErrorMsg('');
                 }}
-                className={`flex flex-1 items-center justify-center gap-1.5 rounded-md py-2 text-xs font-medium transition-colors ${
-                  mode === 'login' ? 'bg-[#1677FF] text-white' : 'text-[#A8BCD6] hover:text-white'
+                className={`flex flex-1 items-center justify-center gap-1.5 rounded-sm py-2 text-xs font-medium transition-colors ${
+                  mode === 'login' ? 'bg-[#31566B] text-white' : 'text-[#A6AFB5] hover:text-white'
                 }`}
               >
                 <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
@@ -106,8 +106,8 @@ export default function LoginPage() {
                   setMode('register');
                   setErrorMsg('');
                 }}
-                className={`flex flex-1 items-center justify-center gap-1.5 rounded-md py-2 text-xs font-medium transition-colors ${
-                  mode === 'register' ? 'bg-[#1677FF] text-white' : 'text-[#A8BCD6] hover:text-white'
+                className={`flex flex-1 items-center justify-center gap-1.5 rounded-sm py-2 text-xs font-medium transition-colors ${
+                  mode === 'register' ? 'bg-[#31566B] text-white' : 'text-[#A6AFB5] hover:text-white'
                 }`}
               >
                 <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -116,7 +116,7 @@ export default function LoginPage() {
             </div>
 
             <div className="mb-4">
-              <h1 className="text-xl font-normal tracking-[-0.02em] text-[#F4F8FF]">
+              <h1 className="font-display text-xl font-normal tracking-[-0.02em] text-white">
                 {mode === 'login' ? 'Operator Sign In' : 'Create Read-Only Viewer Account'}
               </h1>
               <p className="mt-1 text-xs text-[#A8BCD6]">

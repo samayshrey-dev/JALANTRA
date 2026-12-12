@@ -125,7 +125,7 @@ export default function ReportsPage() {
       label: 'Module',
       sortable: true,
       render: (r) => (
-        <span className="inline-flex items-center gap-1.5 font-mono uppercase text-[#28D7FF]">
+        <span className="inline-flex items-center gap-1.5 font-mono uppercase text-[#62B6C9]">
           <FileBarChart2 className="h-3.5 w-3.5" aria-hidden="true" />
           {r.module}
         </span>
@@ -141,23 +141,23 @@ export default function ReportsPage() {
       key: 'observation_date',
       label: 'Observed Date',
       sortable: true,
-      render: (r) => <span className="font-mono text-[#A8BCD6]">{r.observation_date}</span>,
+      render: (r) => <span className="font-mono text-[#A6AFB5]">{r.observation_date}</span>,
     },
     {
       key: 'metric_summary',
       label: 'Observed Metric',
-      render: (r) => <span className="font-mono font-medium text-[#F4F8FF]">{r.metric_summary}</span>,
+      render: (r) => <span className="font-mono font-medium text-white">{r.metric_summary}</span>,
     },
     {
       key: 'dataset_source',
       label: 'Source Organization',
       sortable: true,
-      render: (r) => <span className="text-xs text-[#C8D6E8]">{r.dataset_source}</span>,
+      render: (r) => <span className="text-xs text-[#F4F1EA]">{r.dataset_source}</span>,
     },
     {
       key: 'licence',
       label: 'Licence',
-      render: (r) => <span className="font-mono text-[10px] text-[#7E95B3]">{r.licence}</span>,
+      render: (r) => <span className="font-mono text-[10px] text-[#A6AFB5]">{r.licence}</span>,
     },
   ];
 
@@ -167,7 +167,7 @@ export default function ReportsPage() {
       label: 'Module',
       sortable: true,
       render: (r) => (
-        <span className="inline-flex items-center gap-1.5 font-mono uppercase text-[#28D7FF]">
+        <span className="inline-flex items-center gap-1.5 font-mono uppercase text-[#62B6C9]">
           <FileBarChart2 className="h-3.5 w-3.5" aria-hidden="true" />
           {r.module}
         </span>
@@ -189,7 +189,7 @@ export default function ReportsPage() {
       label: 'Predicted Output',
       sortable: true,
       render: (r) => (
-        <span className="font-mono font-medium text-[#F4F8FF]">
+        <span className="font-mono font-medium text-white">
           {formatUnitValue(r.predicted_value, r.unit)}
         </span>
       ),
@@ -209,15 +209,15 @@ export default function ReportsPage() {
       key: 'created_at',
       label: 'Generated',
       sortable: true,
-      render: (r) => <span className="text-[#A8BCD6]">{formatDateTime(r.created_at)}</span>,
+      render: (r) => <span className="text-[#A6AFB5]">{formatDateTime(r.created_at)}</span>,
     },
   ];
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Analytical Reports & Provenance Export"
-        subtitle="Verified Chennai historical observations separated cleanly from registered ML predictions, backed by full DatasetSource provenance."
+        title="Reports and Insights"
+        subtitle="Explore and export verified Chennai historical observations separated cleanly from ML predictions, with full DatasetSource provenance."
         badge="Chennai · CSV / JSON"
         breadcrumbs={[{ label: 'JALNETRA', to: '/' }, { label: 'Operations' }, { label: 'Reports' }]}
         actions={

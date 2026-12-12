@@ -9,8 +9,8 @@ export default function RiskBadge({
 }) {
   if (observationOnly || (level == null && (score == null || Number.isNaN(score)))) {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded border border-white/15 bg-[#0B172C] px-2 py-0.5 text-xs font-medium text-[#A8BCD6]">
-        <span className="h-1.5 w-1.5 rounded-full bg-[#28D7FF]" aria-hidden="true" />
+      <span className="inline-flex items-center gap-1.5 rounded-sm border border-white/15 bg-[#071725] px-2 py-0.5 text-xs font-medium text-[#A6AFB5]">
+        <span className="h-1.5 w-1.5 rounded-full bg-[#62B6C9]" aria-hidden="true" />
         <span>{observationLabel}</span>
       </span>
     );
@@ -22,7 +22,7 @@ export default function RiskBadge({
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-xs font-medium tabular-nums ${style.badgeClass}`}
+      className={`inline-flex items-center gap-1.5 rounded-sm border px-2 py-0.5 text-xs font-medium tabular-nums ${style.badgeClass}`}
     >
       <span className={`h-1.5 w-1.5 rounded-full ${style.dotClass}`} aria-hidden="true" />
       <span>{style.label}</span>

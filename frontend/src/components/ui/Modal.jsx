@@ -30,7 +30,7 @@ export default function Modal({
           initial="initial"
           animate="animate"
           exit="exit"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#02060E]/80 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#071725]/85 p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
           aria-label={title}
@@ -41,25 +41,25 @@ export default function Modal({
             initial="initial"
             animate="animate"
             exit="exit"
-            className={`w-full ${maxWidth} rounded-lg border border-white/15 bg-[#071326] p-5 shadow-2xl`}
+            className={`w-full ${maxWidth} rounded-sm border border-white/15 bg-[#102A3A] p-5 shadow-2xl`}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-3">
               <div>
-                <h3 className="text-base font-medium tracking-[-0.02em] text-[#F4F8FF]">{title}</h3>
-                {subtitle && <p className="mt-0.5 text-xs text-[#8DA3C0]">{subtitle}</p>}
+                <h3 className="font-display text-base font-medium tracking-[-0.02em] text-white">{title}</h3>
+                {subtitle && <p className="mt-0.5 text-xs text-[#A6AFB5]">{subtitle}</p>}
               </div>
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="Close modal"
-                className="rounded p-1 text-[#8DA3C0] transition-colors duration-150 hover:bg-white/5 hover:text-white"
+                className="rounded-sm p-1 text-[#A6AFB5] transition-colors duration-150 hover:bg-white/5 hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="py-4 text-xs text-[#C8D6E8]">{children}</div>
+            <div className="py-4 text-xs text-[#F4F1EA]">{children}</div>
 
             {footer && (
               <div className="flex items-center justify-end gap-2 border-t border-white/10 pt-3">

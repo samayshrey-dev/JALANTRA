@@ -92,10 +92,10 @@ export default function RiskMapPage() {
 
       {/* Layer Selector + Drilldown + Type Filter + Search */}
       <RevealOnScroll>
-        <div className="ocean-panel flex flex-col gap-3 rounded p-4">
+        <div className="ocean-panel flex flex-col gap-3 rounded-sm p-4">
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Risk map layer selector">
-            <span className="flex items-center gap-1.5 text-xs font-medium text-[#A8BCD6]">
-              <Layers className="h-3.5 w-3.5 text-[#28D7FF]" aria-hidden="true" />
+            <span className="flex items-center gap-1.5 text-xs font-medium text-[#A6AFB5]">
+              <Layers className="h-3.5 w-3.5 text-[#62B6C9]" aria-hidden="true" />
               Layer:
             </span>
             {MODULE_OPTIONS.map((opt) => (
@@ -103,9 +103,9 @@ export default function RiskMapPage() {
                 key={opt.key}
                 type="button"
                 onClick={() => setActiveModule(opt.key)}
-                className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${activeModule === opt.key
-                  ? 'border-[#28D7FF] bg-[#1677FF] text-white'
-                  : 'border-white/15 bg-[#050C1A] text-[#C8D6E8] hover:border-[#28D7FF]/60 hover:text-white'
+                className={`rounded-sm border px-3 py-1.5 text-xs font-medium transition-colors ${activeModule === opt.key
+                  ? 'border-[#62B6C9] bg-[#31566B] text-white'
+                  : 'border-white/15 bg-[#071725] text-[#A6AFB5] hover:border-[#62B6C9]/60 hover:text-white'
                   }`}
               >
                 {opt.label}{' '}
@@ -166,7 +166,7 @@ export default function RiskMapPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-              <span className="text-[#7E95B3]">Context Overlays:</span>
+              <span className="text-[#A6AFB5]">Context Overlays:</span>
               {[
                 { key: 'rivers', label: 'Rivers' },
                 { key: 'hotspots', label: 'Hotspots' },
@@ -178,10 +178,10 @@ export default function RiskMapPage() {
                     key={ov.key}
                     type="button"
                     onClick={() => toggleOverlay(ov.key)}
-                    className={`rounded border px-2 py-0.5 transition-colors ${
+                    className={`rounded-sm border px-2.5 py-0.5 transition-colors ${
                       enabled
-                        ? 'border-[#28D7FF]/60 bg-[#28D7FF]/12 text-[#28D7FF]'
-                        : 'border-white/10 text-[#8DA3C0] hover:text-white'
+                        ? 'border-[#62B6C9] bg-[#31566B] text-white'
+                        : 'border-white/15 bg-[#071725] text-[#A6AFB5] hover:text-white'
                     }`}
                   >
                     + {ov.label}
@@ -203,42 +203,42 @@ export default function RiskMapPage() {
             parentId={drillZoneId}
             selectedLocation={selectedLocation}
             onSelectLocationId={setSelectedLocationId}
-            heightPx={540}
+            heightPx={560}
           />
 
           {/* Provenance & Provisional Legend */}
-          <div className="ocean-panel rounded p-4">
+          <div className="ocean-panel rounded-sm p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
-                <span className="text-xs font-medium text-[#F4F8FF]">
+                <span className="text-xs font-medium text-white">
                   ML Prediction Display Tiers (0.00–1.00)
                 </span>
                 <Tooltip content={PROVISIONAL_THRESHOLD_NOTICE}>
                   <button
                     type="button"
                     aria-label="About provisional risk legend"
-                    className="text-[#7E95B3] hover:text-[#28D7FF]"
+                    className="text-[#A6AFB5] hover:text-[#62B6C9]"
                   >
                     <Info className="h-3.5 w-3.5" />
                   </button>
                 </Tooltip>
               </div>
-              <span className="text-[11px] text-[#7E95B3]">
-                Unscored verified observations show blue PostGIS outlines (`EPSG:4326`)
+              <span className="text-[11px] text-[#A6AFB5]">
+                Verified observations render as clean outlines (`EPSG:4326`)
               </span>
             </div>
             <div className="mt-2.5 flex flex-wrap gap-4">
               {PROVISIONAL_RISK_BANDS.map((band) => {
                 const style = RISK_STYLES[band.key];
                 return (
-                  <div key={band.key} className="flex items-center gap-1.5 text-xs text-[#C8D6E8]">
+                  <div key={band.key} className="flex items-center gap-1.5 text-xs text-[#F4F1EA]">
                     <span
                       className="h-2.5 w-2.5 rounded-sm"
                       style={{ backgroundColor: style.hex }}
                       aria-hidden="true"
                     />
                     <span className="font-medium">{band.label}</span>
-                    <span className="font-mono text-[11px] text-[#7E95B3]">
+                    <span className="font-mono text-[11px] text-[#A6AFB5]">
                       ({band.min.toFixed(2)}–{band.max.toFixed(2)})
                     </span>
                   </div>
@@ -250,13 +250,13 @@ export default function RiskMapPage() {
 
         {/* Selected Location Inspector + Location List */}
         <aside className="space-y-4">
-          <div className="ocean-panel rounded p-4">
+          <div className="ocean-panel rounded-sm p-4">
             <div className="flex items-center justify-between border-b border-white/10 pb-2">
-              <span className="text-[11px] font-medium uppercase tracking-wider text-[#28D7FF]">
+              <span className="text-[11px] font-medium uppercase tracking-wider text-[#62B6C9]">
                 Selected Location
               </span>
               <span
-                className={`font-mono text-[10px] ${selectedLocation?.is_mock ? 'text-amber-300' : 'text-emerald-300'
+                className={`font-mono text-[10px] ${selectedLocation?.is_mock ? 'text-amber-200' : 'text-[#62B6C9]'
                   }`}
               >
                 {selectedLocation?.is_mock ? 'MOCK' : 'VERIFIED GIS'}
@@ -265,41 +265,36 @@ export default function RiskMapPage() {
 
             {selectedLocation ? (
               <div className="mt-3 space-y-3">
-                <h3 className="text-sm font-medium text-[#F4F8FF]">
+                <h3 className="font-display text-base font-medium text-white">
                   {selectedLocation.name}
                 </h3>
                 <dl className="grid grid-cols-2 gap-2.5 text-xs">
                   <div>
-                    <dt className="text-[#7E95B3]">Code</dt>
-                    <dd className="font-mono text-[#F4F8FF]">{selectedLocation.code}</dd>
+                    <dt className="text-[#A6AFB5]">Code</dt>
+                    <dd className="font-mono text-white">{selectedLocation.code}</dd>
                   </div>
                   <div>
-                    <dt className="text-[#7E95B3]">Granularity</dt>
-                    <dd className="font-mono text-[#F4F8FF]">{selectedLocation.location_type}</dd>
+                    <dt className="text-[#A6AFB5]">Granularity</dt>
+                    <dd className="font-mono text-white">{selectedLocation.location_type}</dd>
                   </div>
                   <div>
-                    <dt className="text-[#7E95B3]">Elevation</dt>
-                    <dd className="font-mono text-[#F4F8FF]">
+                    <dt className="text-[#A6AFB5]">Elevation</dt>
+                    <dd className="font-mono text-white">
                       {selectedLocation.elevation_m !== null && selectedLocation.elevation_m !== undefined
                         ? `${selectedLocation.elevation_m} m MSL`
                         : '—'}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-[#7E95B3]">Module Status</dt>
-                    <dd className="mt-0.5">
-                      <RiskBadge
-                        level={activeModuleInfo.risk_level}
-                        score={activeModuleInfo.risk_score}
-                        showScore
-                        observationOnly={activeModuleInfo.observation_only}
-                      />
+                    <dt className="text-[#A6AFB5]">Measured Metric</dt>
+                    <dd className="mt-0.5 text-white">
+                      {activeModuleInfo?.metric || 'Observed Inventory'}
                     </dd>
                   </div>
                 </dl>
                 {selectedLocation.data_source && (
-                  <p className="border-t border-white/10 pt-2 font-mono text-[10px] text-[#7E95B3]">
-                    Source: {selectedLocation.data_source} ({selectedLocation.dataset_date || 'Archived'})
+                  <p className="border-t border-white/10 pt-2 text-[11px] text-[#A6AFB5]">
+                    Source: {selectedLocation.data_source} · Date: {selectedLocation.dataset_date || 'Archived'}
                   </p>
                 )}
                 <Button
@@ -313,16 +308,16 @@ export default function RiskMapPage() {
                 </Button>
               </div>
             ) : (
-              <p className="mt-2 text-xs text-[#7E95B3]">Select a pin or list item below to inspect.</p>
+              <p className="mt-2 text-xs text-[#A6AFB5]">Select a pin or list item below to inspect.</p>
             )}
           </div>
 
-          <div className="ocean-panel rounded p-4">
-            <h3 className="mb-2.5 text-xs font-medium uppercase tracking-wider text-[#7E95B3]">
+          <div className="ocean-panel rounded-sm p-4">
+            <h3 className="mb-2.5 text-xs font-medium uppercase tracking-wider text-[#A6AFB5]">
               Locations ({matchingLocations.length})
             </h3>
             {matchingLocations.length === 0 ? (
-              <p className="py-4 text-center text-xs text-[#7E95B3]">
+              <p className="py-4 text-center text-xs text-[#A6AFB5]">
                 No locations match the current filter.
               </p>
             ) : (
@@ -332,16 +327,16 @@ export default function RiskMapPage() {
                     <button
                       type="button"
                       onClick={() => setSelectedLocationId(loc.id)}
-                      className={`flex w-full items-center justify-between rounded border px-2.5 py-2 text-left text-xs transition-colors ${loc.id === selectedLocationId
-                        ? 'border-[#28D7FF] bg-[#1677FF]/20 text-[#28D7FF]'
-                        : 'border-white/10 bg-[#050C1A] text-[#C8D6E8] hover:border-[#28D7FF]/40 hover:text-white'
+                      className={`flex w-full items-center justify-between rounded-sm border px-2.5 py-2 text-left text-xs transition-colors ${loc.id === selectedLocationId
+                        ? 'border-[#62B6C9] bg-[#31566B] text-white'
+                        : 'border-white/10 bg-[#071725] text-[#F4F1EA] hover:border-[#62B6C9]/50 hover:text-white'
                         }`}
                     >
                       <span className="flex items-center gap-2 truncate">
-                        <MapPin className="h-3.5 w-3.5 shrink-0 text-[#28D7FF]" aria-hidden="true" />
+                        <MapPin className="h-3.5 w-3.5 shrink-0 text-[#62B6C9]" aria-hidden="true" />
                         <span className="truncate">{loc.name}</span>
                       </span>
-                      <span className="ml-2 shrink-0 font-mono text-[10px] text-[#7E95B3]">
+                      <span className="ml-2 shrink-0 font-mono text-[10px] text-[#A6AFB5]">
                         {loc.location_type}
                       </span>
                     </button>

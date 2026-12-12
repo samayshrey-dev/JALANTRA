@@ -67,13 +67,13 @@ export default function Select({
         aria-expanded={open}
         aria-controls={listboxId}
         onClick={() => setOpen((prev) => !prev)}
-        className="flex min-w-[180px] items-center justify-between gap-2 rounded-lg border border-white/15 bg-[#050C1A] px-3 py-2 text-left text-xs text-[#F4F8FF] transition-colors hover:border-white/30 focus:border-[#28D7FF]/70 focus:outline-none focus:ring-1 focus:ring-[#28D7FF]/40 disabled:cursor-not-allowed disabled:opacity-60"
+        className="flex min-w-[180px] items-center justify-between gap-2 rounded-sm border border-white/15 bg-[#071725] px-3 py-2 text-left text-xs text-white transition-colors hover:border-white/30 focus:border-[#62B6C9] focus:outline-none focus:ring-1 focus:ring-[#62B6C9]/40 disabled:cursor-not-allowed disabled:opacity-60"
       >
         <span className="truncate">
-          {selected ? selected.label : <span className="text-[#647A96]">{placeholder}</span>}
+          {selected ? selected.label : <span className="text-[#A6AFB5]">{placeholder}</span>}
         </span>
         <ChevronDown
-          className={`h-3.5 w-3.5 shrink-0 text-[#7E96B5] transition-transform duration-150 ${open ? 'rotate-180 text-[#28D7FF]' : ''
+          className={`h-3.5 w-3.5 shrink-0 text-[#A6AFB5] transition-transform duration-150 ${open ? 'rotate-180 text-[#62B6C9]' : ''
             }`}
           aria-hidden="true"
         />
@@ -81,23 +81,23 @@ export default function Select({
 
       <AnimatePresence>
         {open && (
-          <MotionPopover className="absolute left-0 top-full z-30 mt-1 w-full min-w-[230px] rounded-lg border border-white/15 bg-[#071326] p-1 shadow-2xl">
+          <MotionPopover className="absolute left-0 top-full z-30 mt-1 w-full min-w-[230px] rounded-sm border border-white/15 bg-[#102A3A] p-1 shadow-xl">
             {searchable && options.length > 6 && (
               <div className="relative border-b border-white/10 p-1.5">
-                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#7E96B5]" />
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#A6AFB5]" />
                 <input
                   type="search"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   placeholder={searchPlaceholder}
                   aria-label={searchPlaceholder}
-                  className="w-full rounded border border-white/10 bg-[#040914] py-1 pl-7 pr-2 text-xs text-[#F4F8FF] placeholder:text-[#647A96] focus:border-[#28D7FF] focus:outline-none"
+                  className="w-full rounded-sm border border-white/10 bg-[#071725] py-1 pl-7 pr-2 text-xs text-white placeholder:text-[#A6AFB5] focus:border-[#62B6C9] focus:outline-none"
                 />
               </div>
             )}
             <ul id={listboxId} role="listbox" className="max-h-60 overflow-y-auto py-0.5">
               {visibleOptions.length === 0 ? (
-                <li className="px-3 py-2 text-center text-[11px] text-[#7E96B5]">
+                <li className="px-3 py-2 text-center text-[11px] text-[#A6AFB5]">
                   No matching options.
                 </li>
               ) : (
@@ -112,10 +112,10 @@ export default function Select({
                           setOpen(false);
                           setSearchTerm('');
                         }}
-                        className={`flex w-full items-center justify-between gap-2 rounded px-2.5 py-2 text-left text-xs transition-colors duration-150 ${
+                        className={`flex w-full items-center justify-between gap-2 rounded-sm px-2.5 py-2 text-left text-xs transition-colors duration-150 ${
                           isSelected
-                            ? 'bg-[#1677FF]/20 font-medium text-[#28D7FF]'
-                            : 'text-[#C8D6E8] hover:bg-white/5 hover:text-white'
+                            ? 'bg-[#31566B] font-medium text-white'
+                            : 'text-[#F4F1EA] hover:bg-white/5 hover:text-white'
                         }`}
                       >
                         <span className="truncate">{opt.label}</span>

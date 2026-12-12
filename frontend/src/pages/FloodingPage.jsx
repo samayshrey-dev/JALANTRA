@@ -6,7 +6,7 @@ import { useToast } from '../context/ToastContext';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { usePrediction } from '../hooks/usePrediction';
 import { floodService } from '../services/floodService';
-import PageHeader from '../components/common/PageHeader';
+import DomainIntroBanner from '../components/common/DomainIntroBanner';
 import LocationSelector from '../components/common/LocationSelector';
 import DomainDisclaimer from '../components/common/DomainDisclaimer';
 import KpiCard from '../components/common/KpiCard';
@@ -22,6 +22,7 @@ import DataTable from '../components/ui/DataTable';
 import Accordion from '../components/ui/Accordion';
 import Input from '../components/ui/Input';
 import Button from '../components/ui/Button';
+import { VERIFIED_PHOTOS } from '../data/storyMedia';
 
 export default function FloodingPage() {
   const { selectedLocationId, selectedLocation, setSelectedLocationId } = useFilters();
@@ -101,13 +102,13 @@ export default function FloodingPage() {
         key: 'elevation_m',
         label: 'Elevation (m MSL)',
         sortable: true,
-        render: (r) => <span className="font-mono text-[#F4F8FF]">{r.elevation_m ?? '—'}</span>,
+        render: (r) => <span className="font-mono text-white">{r.elevation_m ?? '—'}</span>,
       },
       {
         key: 'drainage_density_km_per_sq_km',
         label: 'SWD Density (km/km²)',
         sortable: true,
-        render: (r) => <span className="font-mono text-[#28D7FF]">{r.drainage_density_km_per_sq_km ?? '—'}</span>,
+        render: (r) => <span className="font-mono text-[#62B6C9]">{r.drainage_density_km_per_sq_km ?? '—'}</span>,
       },
       {
         key: 'drainage_capacity_index',
@@ -120,7 +121,7 @@ export default function FloodingPage() {
         label: 'CFLOWS Overlap (%)',
         sortable: true,
         render: (r) => (
-          <span className={`font-mono ${(r.cflows_hazard_overlap_pct || 0) >= 15 ? 'text-amber-300' : 'text-[#C8D6E8]'}`}>
+          <span className={`font-mono ${(r.cflows_hazard_overlap_pct || 0) >= 15 ? 'text-amber-300' : 'text-[#F4F1EA]'}`}>
             {r.cflows_hazard_overlap_pct !== null && r.cflows_hazard_overlap_pct !== undefined
               ? `${r.cflows_hazard_overlap_pct}%`
               : '—'}
@@ -131,33 +132,35 @@ export default function FloodingPage() {
         key: 'historical_hotspot_count',
         label: '2015/20 Hotspots',
         sortable: true,
-        render: (r) => <span className="font-mono text-orange-300">{r.historical_hotspot_count ?? '—'}</span>,
+        render: (r) => <span className="font-mono text-amber-200">{r.historical_hotspot_count ?? '—'}</span>,
       },
     ];
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Urban Flood Susceptibility Analytics"
-        subtitle="Static terrain elevation (FABDEM), GCC stormwater drain density, CFLOWS hazard overlap, and 2015/2020 inundation hotspot counts."
+      <DomainIntroBanner
+        eyebrow="Terrain, Drainage & CFLOWS Geography"
+        title="Understanding Urban Flood Risk"
+        description="Explore how Chennai's landscape, drainage and water bodies relate to areas exposed to flooding."
         badge={`Static Susceptibility · res: ${data?.resolution || resolution}`}
-        breadcrumbs={[
-          { label: 'JALNETRA', to: '/' },
-          { label: 'Intelligence' },
-          { label: 'Flood Intelligence' },
+        photo={VERIFIED_PHOTOS.flooding}
+        metaItems={[
+          { label: 'Units Analyzed', value: String(summary.unit_count ?? factors.length) },
+          { label: 'Stormwater Segments', value: '10,308 GCC lines' },
+          { label: 'Historical Archives', value: '2015 & 2020 hotspots' },
         ]}
         actions={
           <div className="flex flex-wrap items-end gap-3">
             <div className="flex flex-col gap-1">
-              <span className="text-[11px] font-medium text-[#C8D6E8]">Spatial Granularity</span>
-              <div className="inline-flex rounded-lg border border-white/15 bg-[#050C1A] p-0.5" role="group" aria-label="Flood spatial resolution">
+              <span className="text-[11px] font-medium text-[#A6AFB5]">Spatial Granularity</span>
+              <div className="inline-flex rounded-sm border border-white/15 bg-[#071725] p-0.5" role="group" aria-label="Flood spatial resolution">
                 <button
                   type="button"
                   onClick={() => {
                     setResolution('zone');
                     setFilterByLocation(false);
                   }}
-                  className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${resolution === 'zone' ? 'bg-[#1677FF] text-white' : 'text-[#A8BCD6] hover:text-white'
+                  className={`rounded-sm px-2.5 py-1.5 text-xs font-medium transition-colors ${resolution === 'zone' ? 'bg-[#31566B] text-white' : 'text-[#A6AFB5] hover:text-white'
                     }`}
                 >
                   GCC Zones (15)
@@ -168,7 +171,7 @@ export default function FloodingPage() {
                     setResolution('ward');
                     setFilterByLocation(false);
                   }}
-                  className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${resolution === 'ward' ? 'bg-[#1677FF] text-white' : 'text-[#A8BCD6] hover:text-white'
+                  className={`rounded-sm px-2.5 py-1.5 text-xs font-medium transition-colors ${resolution === 'ward' ? 'bg-[#31566B] text-white' : 'text-[#A6AFB5] hover:text-white'
                     }`}
                 >
                   GCC Wards (200)
@@ -271,7 +274,7 @@ export default function FloodingPage() {
                 type="bar"
                 data={distribution}
                 xKey="band"
-                series={[{ dataKey: 'zones', name: resolution === 'ward' ? 'Wards' : 'Zones', color: '#1677FF' }]}
+                series={[{ dataKey: 'zones', name: resolution === 'ward' ? 'Wards' : 'Zones', color: '#62B6C9' }]}
               />
             </ChartCard>
 
@@ -286,8 +289,8 @@ export default function FloodingPage() {
                   data={factors}
                   xKey="location_name"
                   series={[
-                    { dataKey: 'rainfall_mm', name: 'Rainfall (mm)', color: '#0EA5E9' },
-                    { dataKey: 'impervious_surface_pct', name: 'Impervious (%)', color: '#D97706' },
+                    { dataKey: 'rainfall_mm', name: 'Rainfall (mm)', color: '#62B6C9' },
+                    { dataKey: 'impervious_surface_pct', name: 'Impervious (%)', color: '#D8A338' },
                   ]}
                 />
               </ChartCard>
@@ -302,8 +305,8 @@ export default function FloodingPage() {
                   data={topHazardChartRows}
                   xKey="location_name"
                   series={[
-                    { dataKey: 'cflows_hazard_overlap_pct', name: 'CFLOWS Overlap (%)', color: '#F97316' },
-                    { dataKey: 'drainage_density_km_per_sq_km', name: 'SWD Density (km/km²)', color: '#28D7FF' },
+                    { dataKey: 'cflows_hazard_overlap_pct', name: 'CFLOWS Overlap (%)', color: '#D8A338' },
+                    { dataKey: 'drainage_density_km_per_sq_km', name: 'SWD Density (km/km²)', color: '#62B6C9' },
                   ]}
                 />
               </ChartCard>

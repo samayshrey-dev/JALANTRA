@@ -30,12 +30,12 @@ export default function AppShell({ children }) {
 
   return (
     <div
-      className={`flex min-h-screen bg-[#040914] text-[#F4F8FF] ${prefs.reducedMotion ? 'reduce-motion' : ''
+      className={`flex min-h-screen bg-[#071725] text-white ${prefs.reducedMotion ? 'reduce-motion' : ''
         }`}
     >
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded focus:bg-[#1677FF] focus:px-3 focus:py-2 focus:text-xs focus:font-medium focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-sm focus:bg-[#62B6C9] focus:px-3 focus:py-2 focus:text-xs focus:font-medium focus:text-[#071725]"
       >
         Skip to main content
       </a>
@@ -44,17 +44,17 @@ export default function AppShell({ children }) {
       <div className="relative flex min-w-0 flex-1 flex-col">
         <TopHeader onMenuOpen={() => setSidebarOpen(true)} />
 
-        <main id="main-content" className="mx-auto w-full max-w-[1340px] flex-1 space-y-6 px-4 py-6 sm:px-8">
+        <main id="main-content" className="mx-auto w-full max-w-[1360px] flex-1 space-y-6 px-4 py-6 sm:px-8">
           <MockDataBanner />
           {children}
         </main>
 
-        <footer className="border-t border-white/[0.08] bg-[#040914] px-4 py-3.5 text-xs text-[#7E96B5] sm:px-8">
-          <div className="mx-auto flex max-w-[1340px] flex-wrap items-center justify-between gap-2">
+        <footer className="border-t border-white/10 bg-[#071725] px-4 py-3.5 text-xs text-[#A6AFB5] sm:px-8">
+          <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-2">
             <span>
-              JALNETRA® · Chennai, Tamil Nadu (GCC Reference) · Provisional 0.00–1.00 ML Risk Scale
+              JALNETRA · Chennai Urban Water Observatory · Datasets: CGWB, CMWSSB, GCC, TN SW GW &amp; CPCB
             </span>
-            <span className="font-mono text-[11px] text-[#7E96B5]">{modeLabel}</span>
+            <span className="font-mono text-[11px] text-[#A6AFB5]">{modeLabel}</span>
           </div>
         </footer>
       </div>

@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, Info } from 'lucide-react';
 import { useFilters } from '../context/FilterContext';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { contaminationService } from '../services/contaminationService';
-import PageHeader from '../components/common/PageHeader';
+import DomainIntroBanner from '../components/common/DomainIntroBanner';
 import LocationSelector from '../components/common/LocationSelector';
 import DomainDisclaimer from '../components/common/DomainDisclaimer';
 import KpiCard from '../components/common/KpiCard';
@@ -18,6 +18,7 @@ import Tabs from '../components/ui/Tabs';
 import Button from '../components/ui/Button';
 import Tooltip from '../components/ui/Tooltip';
 import DomainMapStage from '../components/map/DomainMapStage';
+import { VERIFIED_PHOTOS } from '../data/storyMedia';
 import { formatDateTime } from '../utils/formatters';
 
 const SOURCE_OPTIONS = [
@@ -27,12 +28,12 @@ const SOURCE_OPTIONS = [
 ];
 
 const PARAM_OPTIONS = [
-  { value: 'tds_mg_l', label: 'TDS (mg/L)', unit: 'mg/L' },
-  { value: 'nitrate_mg_l', label: 'Nitrate NO3 (mg/L)', unit: 'mg/L' },
-  { value: 'ph', label: 'pH', unit: 'pH' },
-  { value: 'turbidity_ntu', label: 'Turbidity (NTU)', unit: 'NTU' },
-  { value: 'dissolved_oxygen_mg_l', label: 'Dissolved Oxygen (mg/L)', unit: 'mg/L' },
-  { value: 'fecal_coliform_cfu', label: 'Fecal Coliform (MPN/100mL)', unit: 'MPN' },
+  { value: 'tds_mg_l', label: 'TDS (mg/L)', unit: 'mg/L', hint: 'Total dissolved minerals and salts in water.' },
+  { value: 'nitrate_mg_l', label: 'Nitrate NO3 (mg/L)', unit: 'mg/L', hint: 'Nitrogen compound from runoff or wastewater seepage.' },
+  { value: 'ph', label: 'pH', unit: 'pH', hint: 'Acidity or alkalinity balance on the 0–14 scale.' },
+  { value: 'turbidity_ntu', label: 'Turbidity (NTU)', unit: 'NTU', hint: 'Cloudiness caused by suspended silt or particles.' },
+  { value: 'dissolved_oxygen_mg_l', label: 'Dissolved Oxygen (mg/L)', unit: 'mg/L', hint: 'Oxygen available in surface rivers to sustain aquatic life.' },
+  { value: 'fecal_coliform_cfu', label: 'Fecal Coliform (MPN/100mL)', unit: 'MPN', hint: 'Biological indicator measured in surface river surveys.' },
 ];
 
 const EXCEEDANCE_LABELS = {
@@ -90,7 +91,7 @@ export default function ContaminationPage() {
       key: 'sampled_at',
       label: 'Sampled At',
       sortable: true,
-      render: (s) => <span className="text-[#A8BCD6]">{formatDateTime(s.sampled_at)}</span>,
+      render: (s) => <span className="text-[#A6AFB5]">{formatDateTime(s.sampled_at)}</span>,
     },
     { key: 'ph', label: 'pH', sortable: true, render: (s) => <span className="font-mono">{s.ph ?? '—'}</span> },
     {
@@ -123,14 +124,14 @@ export default function ContaminationPage() {
       render: (s) => {
         const flags = s.bis_reference_exceedances || [];
         if (flags.length === 0) {
-          return <span className="font-mono text-[10px] text-[#7E95B3]">Within checked limits</span>;
+          return <span className="font-mono text-[10px] text-[#A6AFB5]">Within checked limits</span>;
         }
         return (
           <div className="flex flex-wrap gap-1">
             {flags.map((flag) => (
               <span
                 key={flag}
-                className="rounded border border-amber-400/30 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[10px] text-amber-300"
+                className="rounded-sm border border-[#D8A338]/40 bg-[#D8A338]/10 px-1.5 py-0.5 font-mono text-[10px] text-[#F4F1EA]"
               >
                 {EXCEEDANCE_LABELS[flag] || flag}
               </span>
@@ -144,9 +145,9 @@ export default function ContaminationPage() {
       label: 'Evidence Scope',
       render: (s) => (
         <span
-          className={`rounded border px-1.5 py-0.5 font-mono text-[10px] ${s.is_mock
-            ? 'border-amber-400/30 bg-amber-500/15 text-amber-300'
-            : 'border-white/15 bg-[#050C1A] text-[#C8D6E8]'
+          className={`rounded-sm border px-1.5 py-0.5 font-mono text-[10px] ${s.is_mock
+            ? 'border-amber-400/35 bg-amber-500/10 text-amber-200'
+            : 'border-white/15 bg-[#071725] text-[#F4F1EA]'
             }`}
         >
           {s.is_mock
@@ -166,7 +167,7 @@ export default function ContaminationPage() {
       key: 'sample_count',
       label: 'Samples',
       sortable: true,
-      render: (st) => <span className="font-mono text-[#28D7FF]">{st.sample_count}</span>,
+      render: (st) => <span className="font-mono text-[#62B6C9]">{st.sample_count}</span>,
     },
     {
       key: 'min',
@@ -179,7 +180,7 @@ export default function ContaminationPage() {
       key: 'median',
       label: `${activeParamMeta.label} Median`,
       render: (st) => (
-        <span className="font-mono font-medium text-[#28D7FF]">
+        <span className="font-mono font-medium text-[#62B6C9]">
           {st.parameters?.[focusParam]?.median ?? '—'}
         </span>
       ),
@@ -195,7 +196,7 @@ export default function ContaminationPage() {
       key: 'latest',
       label: 'Latest',
       render: (st) => (
-        <span className="font-mono text-[#F4F8FF]">
+        <span className="font-mono text-white">
           {st.parameters?.[focusParam]?.latest ?? '—'}
         </span>
       ),
@@ -204,20 +205,22 @@ export default function ContaminationPage() {
       key: 'latest_sample',
       label: 'Latest Sample Date',
       sortable: true,
-      render: (st) => <span className="font-mono text-[11px] text-[#7E95B3]">{st.latest_sample}</span>,
+      render: (st) => <span className="font-mono text-[11px] text-[#A6AFB5]">{st.latest_sample}</span>,
     },
   ];
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Water Quality & Contamination Analytics"
-        subtitle="Station-level physicochemical and biological measurements across TN SW GW and CPCB NWMP monitoring stations."
+      <DomainIntroBanner
+        eyebrow="TN SW GW & CPCB Sampling Network"
+        title="Understanding Water Quality"
+        description={`Explore recorded water-quality measurements from monitoring locations across Chennai. Focus parameter: ${activeParamMeta.label} — ${activeParamMeta.hint}`}
         badge={`res: station · ${isMock ? 'Mock Adapter' : 'Evidence-Backed'}`}
-        breadcrumbs={[
-          { label: 'JALNETRA', to: '/' },
-          { label: 'Intelligence' },
-          { label: 'Water Quality' },
+        photo={VERIFIED_PHOTOS.waterLab}
+        metaItems={[
+          { label: 'Records Matched', value: String(totalCount) },
+          { label: 'Active Reference', value: 'BIS 10500 / CPCB' },
+          { label: 'Evidence Policy', value: 'Screening only' },
         ]}
         actions={
           <div className="flex flex-wrap items-end gap-2.5">
