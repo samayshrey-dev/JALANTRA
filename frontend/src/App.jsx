@@ -5,6 +5,7 @@ import { ToastProvider } from './context/ToastContext';
 import { FilterProvider } from './context/FilterContext';
 import { AlertProvider } from './context/AlertContext';
 import { JalnetraMotionConfig } from './motion/MotionPrimitives';
+import { GlobalBlobCursor } from './components/effects/BlobCursor';
 import AppRoutes from './routes/AppRoutes';
 
 export default function App() {
@@ -16,6 +17,7 @@ export default function App() {
             <ToastProvider>
               <FilterProvider>
                 <AlertProvider>
+                  <GlobalBlobCursor />
                   <AppRoutes />
                 </AlertProvider>
               </FilterProvider>
