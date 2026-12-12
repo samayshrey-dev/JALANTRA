@@ -4,13 +4,12 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useChennaiStoryData } from '../hooks/useChennaiStoryData';
 import { usePreferences } from '../context/PreferencesContext';
 import { isReducedMotionPreferred } from '../motion/motionTokens';
-import { DOCUMENTARY_MEDIA } from '../data/storyMedia';
 import LandingNav from '../components/landing/LandingNav';
 import HeroSection from '../components/landing/HeroSection';
 import BigPictureSection from '../components/landing/BigPictureSection';
 import FourChallengesSection from '../components/landing/FourChallengesSection';
+import StoryChaptersSection from '../components/landing/StoryChaptersSection';
 import ExploreMapSection from '../components/landing/ExploreMapSection';
-import ExploreCardsSection from '../components/landing/ExploreCardsSection';
 import HowItWorksSection from '../components/landing/HowItWorksSection';
 import DataComparisonSection from '../components/landing/DataComparisonSection';
 import ChennaiGlanceSection from '../components/landing/ChennaiGlanceSection';
@@ -33,20 +32,19 @@ export default function LandingPage() {
 
   const story = useChennaiStoryData({ preloadGis: false });
   const mainRef = useRef(null);
-  const [readingProgressPct, setReadingProgressPct] = useState(8);
+  const [readingProgressPct, setReadingProgressPct] = useState(6);
 
-  // Subtle ScrollTrigger reading indicator (GPU/state throttled only via step changes)
   useEffect(() => {
     const root = mainRef.current;
     if (!root || reducedMotion || typeof ScrollTrigger === 'undefined') return undefined;
 
-    let lastStep = 8;
+    let lastStep = 6;
     const trigger = ScrollTrigger.create({
       trigger: root,
       start: 'top top',
       end: 'bottom bottom',
       onUpdate: (self) => {
-        const nextPct = Math.max(8, Math.round(self.progress * 100));
+        const nextPct = Math.max(6, Math.round(self.progress * 100));
         if (Math.abs(nextPct - lastStep) >= 3 || nextPct === 100) {
           lastStep = nextPct;
           setReadingProgressPct(nextPct);
@@ -69,7 +67,7 @@ export default function LandingPage() {
   );
 
   return (
-    <div className="min-h-screen bg-[#050C1A] text-[#F4F8FC]">
+    <div className="min-h-screen bg-[#071725] text-white">
       <LandingNav
         onScrollToSection={scrollToSection}
         readingProgressPct={readingProgressPct}
@@ -77,23 +75,25 @@ export default function LandingPage() {
 
       <main ref={mainRef}>
         <HeroSection
-          media={DOCUMENTARY_MEDIA.opening}
           reducedMotion={reducedMotion}
           onExploreChennai={() => scrollToSection('explore-map')}
-          onDiscover={() => scrollToSection('big-picture')}
+          onDiscover={() => scrollToSection('story-city')}
         />
 
-        <BigPictureSection onSelectTheme={scrollToSection} />
+        <BigPictureSection
+          onSelectTheme={scrollToSection}
+          reducedMotion={reducedMotion}
+        />
 
-        <FourChallengesSection story={story} reducedMotion={reducedMotion} />
+        <FourChallengesSection story={story} />
+
+        <StoryChaptersSection story={story} reducedMotion={reducedMotion} />
 
         <ExploreMapSection story={story} />
 
-        <ExploreCardsSection />
+        <DataComparisonSection story={story} />
 
         <HowItWorksSection />
-
-        <DataComparisonSection story={story} />
 
         <ChennaiGlanceSection story={story} />
 

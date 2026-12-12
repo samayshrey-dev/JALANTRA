@@ -196,69 +196,82 @@ describe('JALNETRA Cinematic 11-Section Storytelling Landing Page', () => {
       </MemoryRouter>
     );
 
-    // Section 01 — Cinematic Hero
+    // Opening Hero
     expect(
       await screen.findByRole('heading', {
         level: 1,
         name: /Understanding Chennai's Water Challenges\./i,
       })
     ).toBeInTheDocument();
-    expect(screen.getByText(/See how water, weather and the city connect\./i)).toBeInTheDocument();
+    expect(screen.getByText(/See how water, weather and the city connect/i)).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /Explore Chennai/i }).length).toBeGreaterThan(0);
 
-    // Section 02 — Big Picture
+    // Story 1 — The City (#F4F1EA)
     expect(
-      screen.getByRole('heading', { level: 2, name: /One city\. Four water challenges\./i })
+      screen.getByRole('heading', { level: 2, name: /Every city has a relationship with water\./i })
     ).toBeInTheDocument();
 
-    // Section 03 — Four Water Challenges with real backend records
-    expect(screen.getByRole('heading', { level: 3, name: /What lies beneath\./i })).toBeInTheDocument();
-    expect(await screen.findByText(/3\.56 m below ground/i)).toBeInTheDocument();
+    // The Four Water Challenges — Strict 4-Card Section
+    expect(
+      screen.getByRole('heading', { level: 2, name: /Four water challenges shaping Chennai\./i })
+    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'Beneath the Surface' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'Our Water Supply' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'When Water Rises' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: "What's in Our Water?" })).toBeInTheDocument();
+
+    // Stories 2-5 with interactive station records and authentic guardrails
+    expect(
+      screen.getByRole('heading', {
+        level: 3,
+        name: /Much of Chennai's water lies beneath our feet\./i,
+      })
+    ).toBeInTheDocument();
+    expect(screen.getAllByText(/3\.56 m below ground/i).length).toBeGreaterThan(0);
     await user.click(screen.getByRole('button', { name: 'Taramani' }));
     expect(await screen.findByText(/6\.12 m below ground/i)).toBeInTheDocument();
 
     expect(
-      screen.getByRole('heading', { level: 3, name: /Understanding our water supply\./i })
+      screen.getByRole('heading', { level: 3, name: /Every drop has a journey\./i })
     ).toBeInTheDocument();
     expect(screen.getByText('POONDI')).toBeInTheDocument();
     expect(screen.getByText('CHEMBARAMBAKKAM')).toBeInTheDocument();
 
     expect(
-      screen.getByRole('heading', { level: 3, name: /When the city meets heavy rain\./i })
+      screen.getByRole('heading', { level: 3, name: /Rain changes the way a city moves\./i })
     ).toBeInTheDocument();
-    expect(screen.getByText(/NOT live rain or flood forecasting/i)).toBeInTheDocument();
+    expect(screen.getByText(/not a real-time rainfall or flood forecast/i)).toBeInTheDocument();
 
-    expect(screen.getByRole('heading', { level: 3, name: /What's in the water\?/i })).toBeInTheDocument();
-    expect(screen.getByText(/1120 mg\/L \(Ref: 500\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/never confirms drinking-water safety/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', {
+        level: 3,
+        name: /Water is not just about how much we have\./i,
+      })
+    ).toBeInTheDocument();
+    expect(screen.getAllByText(/1120 mg\/L TDS/i).length).toBeGreaterThan(0);
+    expect(screen.getByText(/never certify drinking-water potability/i)).toBeInTheDocument();
 
-    // Section 04 — Interactive Chennai Map
-    expect(screen.getByRole('heading', { level: 2, name: /Explore Chennai\./i })).toBeInTheDocument();
+    // Story 6 — Bringing It Together: Interactive Chennai Map
+    expect(
+      screen.getByRole('heading', { level: 2, name: /One city\. A clearer picture\./i })
+    ).toBeInTheDocument();
     expect(screen.getByTestId('leaflet-map')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Open Full Map/i })).toHaveAttribute('href', '/map');
 
-    // Section 05 — What Would You Like to Explore?
+    // Comparison Slider
     expect(
-      screen.getByRole('heading', { level: 2, name: /What would you like to explore\?/i })
+      screen.getByRole('heading', { level: 2, name: /See how Chennai's datasets overlap\./i })
     ).toBeInTheDocument();
+    const slider = screen.getByRole('slider', { name: /Compare Chennai environmental data layers/i });
+    fireEvent.change(slider, { target: { value: '70' } });
+    expect(screen.getByText((_, node) => node?.textContent === 'Comparison blend: 70% / 30%')).toBeInTheDocument();
 
-    // Section 06 — How JALNETRA Works
+    // How JALNETRA Works, Chennai at a Glance, Provenance, About, Final CTA
     expect(
       screen.getByRole('heading', { level: 2, name: /From information to understanding\./i })
     ).toBeInTheDocument();
-    expect(screen.getByText('Collect')).toBeInTheDocument();
-
-    // Section 07 — Comparison Slider
     expect(
-      screen.getByRole('heading', { level: 2, name: /See what the data reveals\./i })
-    ).toBeInTheDocument();
-    const slider = screen.getByRole('slider', { name: /Slide to compare Chennai water datasets/i });
-    fireEvent.change(slider, { target: { value: '70' } });
-    expect(screen.getByText(/Comparison split: 70% \/ 30%/i)).toBeInTheDocument();
-
-    // Section 08, 09, 10, 11
-    expect(
-      screen.getByRole('heading', { level: 2, name: /A closer look at Chennai\./i })
+      screen.getByRole('heading', { level: 2, name: /Measured records, clearly stated\./i })
     ).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { level: 2, name: /Built on real information\./i })
@@ -274,7 +287,7 @@ describe('JALNETRA Cinematic 11-Section Storytelling Landing Page', () => {
   it('lazy-mounts documentary video sources and falls back cleanly on playback error or reduced motion', () => {
     const { container, rerender } = render(
       <DocumentarySceneMedia
-        media={DOCUMENTARY_MEDIA.groundwater}
+        media={DOCUMENTARY_MEDIA.opening}
         isActive
         isNext={false}
         reducedMotion={false}
@@ -286,7 +299,7 @@ describe('JALNETRA Cinematic 11-Section Storytelling Landing Page', () => {
 
     fireEvent.error(activeVideo);
     expect(container.querySelector('video')).toBeNull();
-    expect(screen.getByAltText(DOCUMENTARY_MEDIA.groundwater.title)).toBeInTheDocument();
+    expect(screen.getByAltText(DOCUMENTARY_MEDIA.opening.title)).toBeInTheDocument();
 
     rerender(
       <DocumentarySceneMedia

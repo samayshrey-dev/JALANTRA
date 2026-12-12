@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, Compass } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { MotionReveal } from '../../motion/MotionPrimitives';
-import heroChennaiImg from '../../assets/images/hero-chennai-water.jpg';
+import { VERIFIED_PHOTOS } from '../../data/storyMedia';
 import logoUrl from '../../assets/logo.svg';
 
 export default function FinalCtaSection({ onExploreChennai }) {
@@ -11,30 +11,30 @@ export default function FinalCtaSection({ onExploreChennai }) {
       <section
         id="final-cta"
         aria-labelledby="final-cta-heading"
-        className="relative overflow-hidden border-t border-white/[0.08] bg-[#071224] py-28 lg:py-36"
+        className="relative overflow-hidden border-t border-white/10 bg-[#102A3A] py-28 text-white lg:py-36"
       >
         <div className="pointer-events-none absolute inset-0 z-0">
           <img
-            src={heroChennaiImg}
-            alt="Chennai shoreline and reservoirs"
+            src={VERIFIED_PHOTOS.reservoir.src}
+            alt={VERIFIED_PHOTOS.reservoir.alt}
             loading="lazy"
-            className="h-full w-full object-cover opacity-25"
+            className="h-full w-full object-cover opacity-35"
           />
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-t from-[#050C1A] via-[#050C1A]/80 to-[#071224]/90"
+            className="absolute inset-0 bg-[#071725]/70"
           />
         </div>
 
-        <div className="relative z-10 mx-auto max-w-[1440px] px-4 text-center sm:px-8">
+        <div className="relative z-10 mx-auto max-w-[1360px] px-5 text-center sm:px-10">
           <MotionReveal className="mx-auto max-w-3xl">
             <h2
               id="final-cta-heading"
-              className="font-display text-3xl font-normal tracking-[-0.03em] text-[#F4F8FC] sm:text-5xl lg:text-6xl"
+              className="font-display text-3xl font-normal tracking-[-0.025em] text-white sm:text-5xl lg:text-[3.5rem]"
             >
               Chennai&apos;s water story is still unfolding.
             </h2>
-            <p className="mt-5 text-base text-[#A5B5C8] sm:text-lg">
+            <p className="mt-5 text-base text-[#F4F1EA]/90 sm:text-lg">
               Explore the information. Understand the challenges. See the bigger picture.
             </p>
 
@@ -42,61 +42,73 @@ export default function FinalCtaSection({ onExploreChennai }) {
               <button
                 type="button"
                 onClick={onExploreChennai}
-                className="inline-flex items-center gap-2 rounded-sm bg-[#168BCE] px-6 py-3 text-sm font-medium text-[#F4F8FC] transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#1a9be3]"
+                className="inline-flex items-center gap-2 rounded-sm bg-[#62B6C9] px-6 py-3 text-sm font-medium text-[#071725] transition-colors hover:bg-[#7bc5d6]"
               >
-                <Compass className="h-4 w-4" aria-hidden="true" />
                 <span>Explore Chennai</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </button>
 
               <Link
                 to="/dashboard"
-                className="inline-flex items-center gap-2 rounded-sm border border-[#42C7E8]/55 bg-[#050C1A]/85 px-6 py-3 text-sm font-medium text-[#F4F8FC] transition-all duration-150 hover:-translate-y-0.5 hover:border-[#42C7E8]"
+                className="inline-flex items-center gap-2 rounded-sm border border-white/30 bg-[#071725]/75 px-6 py-3 text-sm font-medium text-white transition-colors hover:border-white"
               >
                 <span>Open Dashboard</span>
-                <ArrowRight className="h-4 w-4 text-[#42C7E8]" aria-hidden="true" />
               </Link>
             </div>
           </MotionReveal>
         </div>
       </section>
 
-      {/* RESTRAINED FOOTER */}
-      <footer className="border-t border-white/[0.08] bg-[#050C1A] px-4 py-10 text-xs text-[#A5B5C8] sm:px-8">
-        <div className="mx-auto flex max-w-[1440px] flex-col justify-between gap-6 sm:flex-row sm:items-center">
-          <div className="flex items-start gap-3">
-            <img src={logoUrl} alt="JALNETRA" className="mt-0.5 h-6 w-6 shrink-0" />
+      {/* EDITORIAL FOOTER */}
+      <footer className="border-t border-white/10 bg-[#071725] px-5 py-12 text-xs text-[#A6AFB5] sm:px-10">
+        <div className="mx-auto grid max-w-[1360px] gap-8 lg:grid-cols-12 lg:items-start">
+          <div className="flex items-start gap-3.5 lg:col-span-5">
+            <img src={logoUrl} alt="JALNETRA" className="mt-0.5 h-7 w-7 shrink-0" />
             <div>
-              <p className="font-display text-sm font-medium text-[#F4F8FC]">
+              <p className="font-display text-sm font-medium text-white">
                 JALNETRA · India Water Intelligence Initiative
               </p>
-              <p className="mt-1 text-xs text-[#A5B5C8]">
-                Chennai Urban Water Intelligence Platform · Real datasets sourced from CGWB, CMWSSB, GCC, TN SW GW &amp; CPCB.
+              <p className="mt-1.5 max-w-md leading-relaxed text-[#A6AFB5]">
+                Chennai Urban Water Observatory presenting verified records on groundwater depth, six-reservoir water supply, urban flood susceptibility and water quality.
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-5">
-            <Link to="/map" className="text-[#42C7E8] hover:underline">
-              Full Map
-            </Link>
-            <Link to="/groundwater" className="hover:text-[#F4F8FC]">
-              Groundwater
-            </Link>
-            <Link to="/scarcity" className="hover:text-[#F4F8FC]">
-              Water Supply
-            </Link>
-            <Link to="/flooding" className="hover:text-[#F4F8FC]">
-              Flooding
-            </Link>
-            <Link to="/contamination" className="hover:text-[#F4F8FC]">
-              Water Quality
-            </Link>
-            <Link to="/alerts" className="hover:text-[#F4F8FC]">
-              Alerts
-            </Link>
-            <Link to="/reports" className="hover:text-[#F4F8FC]">
-              Reports
-            </Link>
+          <div className="lg:col-span-4">
+            <p className="font-medium text-white">Navigation</p>
+            <div className="mt-2.5 flex flex-wrap gap-x-5 gap-y-2">
+              <Link to="/map" className="text-[#62B6C9] hover:underline">
+                Explore Map
+              </Link>
+              <Link to="/groundwater" className="hover:text-white">
+                Groundwater
+              </Link>
+              <Link to="/scarcity" className="hover:text-white">
+                Water Supply
+              </Link>
+              <Link to="/flooding" className="hover:text-white">
+                Flooding
+              </Link>
+              <Link to="/contamination" className="hover:text-white">
+                Water Quality
+              </Link>
+              <Link to="/alerts" className="hover:text-white">
+                Alerts
+              </Link>
+              <Link to="/reports" className="hover:text-white">
+                Reports
+              </Link>
+            </div>
+          </div>
+
+          <div className="lg:col-span-3">
+            <p className="font-medium text-white">Data Sources &amp; Media</p>
+            <p className="mt-2.5 leading-relaxed text-[#A6AFB5]">
+              Datasets: CGWB, CMWSSB, GCC, TN SW GW, CPCB, FABDEM, CFLOWS. Photographs: Wikimedia Commons (CC BY-SA, GODL-India, Public domain).
+            </p>
+            <p className="mt-2 text-[11px] text-[#A6AFB5]/80">
+              © 2026 JALNETRA · Chennai Study Area
+            </p>
           </div>
         </div>
       </footer>

@@ -1,102 +1,118 @@
-import heroChennaiPoster from '../assets/images/hero-chennai-water.jpg';
-import groundwaterPoster from '../assets/images/module-groundwater.jpg';
-import scarcityFloodPoster from '../assets/images/module-scarcity-flood.jpg';
-import contaminationPoster from '../assets/images/module-water-quality.jpg';
+import chennaiCoastAerial from '../assets/photos/chennai-coast-aerial.jpg';
+import chennaiShoreline from '../assets/photos/chennai-shoreline.jpg';
+import chembarambakkamReservoir from '../assets/photos/chembarambakkam-reservoir.jpg';
+import chennaiFlood2015 from '../assets/photos/chennai-flood-2015.jpg';
+import tamilnaduWell from '../assets/photos/tamilnadu-well.jpg';
+import waterLabTesting from '../assets/photos/water-lab-testing.jpg';
 
 /**
- * Verified documentary video and fallback poster manifest for the JALNETRA M3 landing chapters.
+ * Verified documentary photographs & video fallback manifest for JALNETRA.
  *
- * Every external video URL below was verified directly via Wikimedia Commons API + HTTP HEAD 200
- * checks (video/webm, compact 480p VP9 transcodes or native WebM).
+ * Every photograph here is an authentic documentary photograph from Wikimedia Commons
+ * verified via MediaWiki API and inspected visually before bundling.
  *
  * SCIENTIFIC INTEGRITY:
- * Documentary footage provides editorial visual context only. It does NOT represent live Chennai
- * sensor streams, current storm events, or real-time contamination alerts.
+ * Documentary photographs and video establish visual and geographic context only.
+ * They do not depict live sensor streams or current storm events.
  */
+export const VERIFIED_PHOTOS = {
+  coastAerial: {
+    src: chennaiCoastAerial,
+    alt: 'Aerial twilight photograph of Marina Beach and Chennai coastline',
+    caption: 'Marina Beach & Chennai coastline · Saiphani02 (CC BY-SA 4.0)',
+  },
+  shoreline: {
+    src: chennaiShoreline,
+    alt: 'Elevated view of Marina Beach shoreline and coastal Chennai cityscape from Lighthouse',
+    caption: 'Chennai coastal belt · KARTY JazZ (CC BY-SA 4.0)',
+  },
+  groundwaterWell: {
+    src: tamilnaduWell,
+    alt: 'Traditional stone-lined groundwater well in Tamil Nadu with extraction frame',
+    caption: 'Stone groundwater well, Tamil Nadu · Thamizhpparithi Maari (CC BY-SA 3.0)',
+  },
+  reservoir: {
+    src: chembarambakkamReservoir,
+    alt: 'Aerial photograph of Chembarambakkam Lake reservoir near Chennai',
+    caption: 'Chembarambakkam Reservoir, Chennai · Timothy A. Gonsalves (CC BY-SA 4.0)',
+  },
+  flooding: {
+    src: chennaiFlood2015,
+    alt: 'Aerial documentary photograph of the December 2015 urban floods in Chennai',
+    caption: 'Chennai urban flooding (2015) · Indian Air Force (GODL-India)',
+  },
+  waterLab: {
+    src: waterLabTesting,
+    alt: 'Laboratory water-quality coagulation jar testing apparatus',
+    caption: 'Water quality laboratory bench · USEPA (Public domain)',
+  },
+};
+
 export const DOCUMENTARY_MEDIA = {
   opening: {
     id: 'opening',
     title: "Chennai — bird's-eye coastal & urban view",
     src: 'https://upload.wikimedia.org/wikipedia/commons/transcoded/3/3b/Chennai_-_bird%27s-eye_view.ogv/Chennai_-_bird%27s-eye_view.ogv.480p.vp9.webm',
     mime: 'video/webm',
-    poster: heroChennaiPoster,
+    poster: chennaiCoastAerial,
     license: 'CC BY-SA 4.0',
-    attribution: 'SlowPhoton · Wikimedia Commons',
+    attribution: 'SlowPhoton & Saiphani02 · Wikimedia Commons',
     sourceUrl: 'https://commons.wikimedia.org/wiki/File:Chennai_-_bird%27s-eye_view.ogv',
-    durationSec: 14,
-    approxSizeMb: 1.7,
-    contextNote:
-      'Aerial footage of Chennai for geographic orientation only — not live telemetry.',
+    contextNote: 'Chennai coastal aerial orientation — not live telemetry.',
   },
   groundwater: {
     id: 'groundwater',
-    title: 'Indian agricultural tube-well extraction (2023)',
-    src: 'https://upload.wikimedia.org/wikipedia/commons/transcoded/c/ca/Video_of_a_tube-well_in_Chugawan_village%2C_Moga_tehsil%2C_Moga_district%2C_Punjab%2C_India%2C_19_April_2023.webm/Video_of_a_tube-well_in_Chugawan_village%2C_Moga_tehsil%2C_Moga_district%2C_Punjab%2C_India%2C_19_April_2023.webm.480p.vp9.webm',
-    mime: 'video/webm',
-    poster: groundwaterPoster,
-    license: 'CC BY-SA 4.0',
-    attribution: 'MaplesyrupSushi · Wikimedia Commons',
-    sourceUrl:
-      'https://commons.wikimedia.org/wiki/File:Video_of_a_tube-well_in_Chugawan_village,_Moga_tehsil,_Moga_district,_Punjab,_India,_19_April_2023.webm',
-    durationSec: 21,
-    approxSizeMb: 2.7,
-    contextNote:
-      'Documentary visual context (tube-well extraction in India) — depth figures below come from verified Chennai CGWB monitoring stations.',
+    title: 'Tamil Nadu open groundwater well extraction',
+    src: null,
+    mime: 'image/jpeg',
+    poster: tamilnaduWell,
+    license: 'CC BY-SA 3.0',
+    attribution: 'Thamizhpparithi Maari · Wikimedia Commons',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:A_traditional_tool_to_drawn_water_from_a_well_1.JPG',
+    contextNote: 'Regional groundwater well context — station depths originate from CGWB records.',
   },
   scarcity: {
     id: 'scarcity',
-    title: 'Reservoir water drawdown scene',
-    src: 'https://upload.wikimedia.org/wikipedia/commons/transcoded/6/62/Magic_Reservoir_ID.webm/Magic_Reservoir_ID.webm.480p.vp9.webm',
-    mime: 'video/webm',
-    poster: scarcityFloodPoster,
-    license: 'CC BY-SA 3.0',
-    attribution: 'Fredlyfish4 · Wikimedia Commons',
-    sourceUrl: 'https://commons.wikimedia.org/wiki/File:Magic_Reservoir_ID.webm',
-    durationSec: 30,
-    approxSizeMb: 3.8,
-    contextNote:
-      'Documentary reservoir visual context — storage, capacity, and outflow metrics are verified Chennai six-reservoir CMWSSB records.',
+    title: 'Chembarambakkam Reservoir, Chennai',
+    src: null,
+    mime: 'image/jpeg',
+    poster: chembarambakkamReservoir,
+    license: 'CC BY-SA 4.0',
+    attribution: 'Timothy A. Gonsalves · Wikimedia Commons',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:East_Chembarambakkam_Lake_SE_Aerial_Jul25_A7CR_06036.jpg',
+    contextNote: 'Chembarambakkam Lake, Chennai — supply volumes follow CMWSSB records.',
   },
   flooding: {
     id: 'flooding',
-    title: 'South Indian urban monsoon downpour (2013)',
-    src: 'https://upload.wikimedia.org/wikipedia/commons/4/43/Heavy_rainfall_in_Bengaluru%2C_30May2013.webm',
-    mime: 'video/webm',
-    poster: scarcityFloodPoster,
-    license: 'CC BY-SA 3.0',
-    attribution: 'Subhashish Panigrahi · Wikimedia Commons',
-    sourceUrl: 'https://commons.wikimedia.org/wiki/File:Heavy_rainfall_in_Bengaluru,_30May2013.webm',
-    durationSec: 31,
-    approxSizeMb: 7.5,
-    contextNote:
-      'Documentary monsoon rainfall context (South India) — Chennai flood mapping depicts static terrain & drainage susceptibility, not real-time storm alerts.',
+    title: 'Chennai monsoon floods (2015 aerial archive)',
+    src: null,
+    mime: 'image/jpeg',
+    poster: chennaiFlood2015,
+    license: 'GODL-India',
+    attribution: 'Indian Air Force · Wikimedia Commons',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:2015_South_Indian_flood_Chennai_by_Indian_Air_Force_helicopters.jpg',
+    contextNote: 'Historical 2015 inundation photo — map highlights static terrain susceptibility, not live forecasts.',
   },
   contamination: {
     id: 'contamination',
-    title: 'Water-quality laboratory coagulation jar test',
-    src: 'https://upload.wikimedia.org/wikipedia/commons/transcoded/c/c1/Jar_test_for_coagulation.webm/Jar_test_for_coagulation.webm.480p.vp9.webm',
-    mime: 'video/webm',
-    poster: contaminationPoster,
-    license: 'CC BY-SA 4.0',
-    attribution: 'Jigchen L. Norbu · Wikimedia Commons',
-    sourceUrl: 'https://commons.wikimedia.org/wiki/File:Jar_test_for_coagulation.webm',
-    durationSec: 6,
-    approxSizeMb: 0.6,
-    contextNote:
-      'Documentary water-testing laboratory visual context — readings below reflect actual Chennai TN SW GW and CPCB station records.',
+    title: 'Water-quality testing laboratory bench',
+    src: null,
+    mime: 'image/jpeg',
+    poster: waterLabTesting,
+    license: 'Public domain',
+    attribution: 'USEPA · Wikimedia Commons',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:Jar_testing_equipment_for_testing_water_quality._(15052115711).jpg',
+    contextNote: 'Laboratory testing context — Chennai water readings come from TN SW GW and CPCB.',
   },
   overview: {
     id: 'overview',
-    title: 'Greater Chennai unified water basin',
-    src: 'https://upload.wikimedia.org/wikipedia/commons/transcoded/3/3b/Chennai_-_bird%27s-eye_view.ogv/Chennai_-_bird%27s-eye_view.ogv.480p.vp9.webm',
-    mime: 'video/webm',
-    poster: heroChennaiPoster,
+    title: 'Marina Beach & Greater Chennai shoreline',
+    src: null,
+    mime: 'image/jpeg',
+    poster: chennaiShoreline,
     license: 'CC BY-SA 4.0',
-    attribution: 'SlowPhoton · Wikimedia Commons',
-    sourceUrl: 'https://commons.wikimedia.org/wiki/File:Chennai_-_bird%27s-eye_view.ogv',
-    durationSec: 14,
-    approxSizeMb: 1.7,
-    contextNote:
-      'Aerial Chennai context transitioning directly to the unified four-domain verified PostGIS map.',
+    attribution: 'KARTY JazZ · Wikimedia Commons',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:Marina_Beach_as_seen_from_Light_house..JPG',
+    contextNote: 'Chennai urban shoreline context.',
   },
 };

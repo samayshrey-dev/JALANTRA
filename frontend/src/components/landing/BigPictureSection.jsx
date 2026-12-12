@@ -1,111 +1,104 @@
-import { ArrowDownRight } from 'lucide-react';
+import { useEffect, useRef } from 'react';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { ArrowDown } from 'lucide-react';
 import { MotionReveal } from '../../motion/MotionPrimitives';
-import heroChennaiImg from '../../assets/images/hero-chennai-water.jpg';
-import groundwaterImg from '../../assets/images/module-groundwater.jpg';
-import scarcityFloodImg from '../../assets/images/module-scarcity-flood.jpg';
-import waterQualityImg from '../../assets/images/module-water-quality.jpg';
+import { VERIFIED_PHOTOS } from '../../data/storyMedia';
 
-const THEMES = [
-  {
-    id: 'challenge-groundwater',
-    num: '01',
-    title: 'Groundwater',
-    line: 'How deep underground water sits beneath neighbourhoods across Chennai.',
-    image: groundwaterImg,
-    alt: 'Groundwater well extraction in India',
-  },
-  {
-    id: 'challenge-scarcity',
-    num: '02',
-    title: 'Water Shortage',
-    line: 'How much drinking water Chennai holds across its six major lakes.',
-    image: heroChennaiImg,
-    alt: 'Chennai coastal reservoir and city skyline',
-  },
-  {
-    id: 'challenge-flooding',
-    num: '03',
-    title: 'Urban Flooding',
-    line: 'Why flat land and storm drains make some areas pool during heavy rain.',
-    image: scarcityFloodImg,
-    alt: 'Heavy urban rainfall and drainage corridors',
-  },
-  {
-    id: 'challenge-contamination',
-    num: '04',
-    title: 'Water Quality',
-    line: 'What local water tests reveal about salts and nitrates across stations.',
-    image: waterQualityImg,
-    alt: 'Water testing laboratory sample analysis',
-  },
-];
+if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+  gsap.registerPlugin(ScrollTrigger);
+}
 
-export default function BigPictureSection({ onSelectTheme }) {
+/**
+ * Story 1 — The City (Natural Off-White #F4F1EA editorial chapter)
+ * Includes a GSAP ScrollTrigger expanding image composition that evolves smoothly
+ * as the reader scrolls out of the dark Chennai Hero.
+ */
+export default function BigPictureSection({
+  onSelectTheme,
+  reducedMotion = false,
+}) {
+  const expandWrapRef = useRef(null);
+
+  useEffect(() => {
+    const el = expandWrapRef.current;
+    if (!el || reducedMotion || typeof ScrollTrigger === 'undefined') return undefined;
+
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        el,
+        { scale: 0.94, borderRadius: '6px' },
+        {
+          scale: 1,
+          borderRadius: '2px',
+          ease: 'none',
+          scrollTrigger: {
+            trigger: el,
+            start: 'top 88%',
+            end: 'top 32%',
+            scrub: true,
+          },
+        }
+      );
+    }, expandWrapRef);
+
+    return () => ctx.revert();
+  }, [reducedMotion]);
+
   return (
     <section
-      id="big-picture"
-      aria-labelledby="big-picture-heading"
-      className="border-t border-white/[0.07] bg-[#050C1A] py-24 lg:py-32"
+      id="story-city"
+      aria-labelledby="story-city-heading"
+      className="bg-[#F4F1EA] py-24 text-[#071725] lg:py-32"
     >
-      <div className="mx-auto max-w-[1440px] px-4 sm:px-8">
-        <MotionReveal className="grid gap-8 lg:grid-cols-12 lg:items-end">
+      <div className="mx-auto max-w-[1360px] px-5 sm:px-10">
+        <MotionReveal className="grid gap-10 lg:grid-cols-12 lg:items-end">
           <div className="lg:col-span-7">
-            <p className="text-xs font-medium tracking-[0.16em] text-[#42C7E8]">
-              The Big Picture
+            <p className="text-xs font-medium tracking-[0.14em] text-[#31566B]">
+              Story 01 · The City
             </p>
             <h2
-              id="big-picture-heading"
-              className="mt-3 font-display text-3xl font-normal tracking-[-0.025em] text-[#F4F8FC] sm:text-5xl"
+              id="story-city-heading"
+              className="mt-3 font-display text-3xl font-normal leading-[1.12] tracking-[-0.025em] text-[#071725] sm:text-5xl"
             >
-              One city. Four water challenges.
+              Every city has a relationship with water.
             </h2>
           </div>
-          <p className="text-base leading-relaxed text-[#A5B5C8] lg:col-span-5 lg:text-lg">
-            Chennai depends on water every day. But understanding where water is available, where risks are growing and how different problems connect is not always easy.
-          </p>
+
+          <div className="space-y-4 lg:col-span-5">
+            <p className="text-base leading-relaxed text-[#31566B] sm:text-lg">
+              Chennai depends every day on water drawn from underground aquifers, six seasonal reservoirs, northeast monsoon rainfall and low-lying coastal drainage basins.
+            </p>
+            <button
+              type="button"
+              onClick={() => onSelectTheme?.('water-challenges')}
+              className="inline-flex items-center gap-2 border-b border-[#071725]/35 pb-1 text-sm font-medium text-[#071725] transition-colors hover:border-[#31566B] hover:text-[#31566B]"
+            >
+              <span>See the four water challenges</span>
+              <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
         </MotionReveal>
 
-        <div className="mt-14 grid grid-cols-1 gap-6 md:grid-cols-2">
-          {THEMES.map((theme, idx) => (
-            <MotionReveal key={theme.id} delayMs={idx * 60}>
-              <button
-                type="button"
-                onClick={() => onSelectTheme?.(theme.id)}
-                className="group relative flex w-full flex-col overflow-hidden rounded-sm border border-white/[0.08] bg-[#071224] text-left transition-colors duration-200 hover:border-[#42C7E8]/45"
-              >
-                <div className="relative aspect-[16/9] w-full overflow-hidden">
-                  <img
-                    src={theme.image}
-                    alt={theme.alt}
-                    loading="lazy"
-                    className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
-                  />
-                  <div
-                    aria-hidden="true"
-                    className="absolute inset-0 bg-gradient-to-t from-[#071224] via-[#071224]/30 to-transparent"
-                  />
-                  <span className="absolute left-5 top-4 text-xs font-medium tracking-[0.14em] text-[#42C7E8]">
-                    {theme.num}
-                  </span>
-                </div>
-
-                <div className="flex items-end justify-between gap-4 px-6 py-6">
-                  <div>
-                    <h3 className="font-display text-2xl font-normal text-[#F4F8FC]">
-                      {theme.title}
-                    </h3>
-                    <p className="mt-1.5 text-sm leading-relaxed text-[#A5B5C8]">
-                      {theme.line}
-                    </p>
-                  </div>
-                  <ArrowDownRight
-                    className="h-5 w-5 shrink-0 text-[#42C7E8] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:translate-y-0.5"
-                    aria-hidden="true"
-                  />
-                </div>
-              </button>
-            </MotionReveal>
-          ))}
+        {/* Scroll-expanding authentic Chennai coastline frame */}
+        <div
+          ref={expandWrapRef}
+          className="mt-14 overflow-hidden bg-[#102A3A] will-change-transform"
+        >
+          <div className="relative aspect-[16/9] max-h-[560px] w-full overflow-hidden">
+            <img
+              src={VERIFIED_PHOTOS.shoreline.src}
+              alt={VERIFIED_PHOTOS.shoreline.alt}
+              loading="lazy"
+              className="h-full w-full object-cover object-center"
+            />
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-[#102A3A] px-6 py-4 text-xs text-[#A6AFB5]">
+            <span className="text-white">
+              Greater Chennai Corporation coastline — 200 wards and 15 administrative zones along the Bay of Bengal.
+            </span>
+            <span>{VERIFIED_PHOTOS.shoreline.caption}</span>
+          </div>
         </div>
       </div>
     </section>

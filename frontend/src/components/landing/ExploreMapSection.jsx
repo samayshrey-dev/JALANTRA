@@ -12,6 +12,9 @@ const MAP_THEMES = [
   { key: 'contamination', label: 'Water Quality' },
 ];
 
+/**
+ * Story 6 — Bringing It Together: Interactive Chennai Map (#071725 Deep Navy)
+ */
 export default function ExploreMapSection({ story }) {
   const [activeTheme, setActiveTheme] = useState('groundwater');
   const [showWaterways, setShowWaterways] = useState(true);
@@ -67,16 +70,16 @@ export default function ExploreMapSection({ story }) {
         (story.groundwater?.comparisons || [])[0];
       return {
         name: gwMatch?.location_name || locName,
-        measured: 'Underground water level (depth)',
+        measured: 'Groundwater depth below surface',
         value:
           gwMatch?.latest_depth_m != null
             ? Number(gwMatch.latest_depth_m).toFixed(2)
-            : 'See module telemetry',
+            : 'See module view',
         unit: gwMatch?.latest_depth_m != null ? 'metres below ground (m bgl)' : 'station',
         date:
           gwMatch?.latest_recorded_at || gwMatch?.latest_date
             ? formatDateTime(gwMatch.latest_recorded_at || gwMatch.latest_date).split(',')[0]
-            : props.dataset_date || 'Archived record',
+            : props.dataset_date || 'Archived log',
         source: props.dataset_source || story.groundwater?.data_source || 'CGWB',
       };
     }
@@ -86,8 +89,12 @@ export default function ExploreMapSection({ story }) {
       return {
         name: props.name || 'Chennai Six-Reservoir Supply Network',
         measured: 'Combined metropolitan reservoir storage',
-        value: sum.storage_pct != null ? `${Number(sum.storage_pct).toFixed(1)}% full` : 'Citywide supply',
-        unit: sum.total_storage_mcft != null ? `${Number(sum.total_storage_mcft).toLocaleString()} mcft stored` : 'citywide',
+        value:
+          sum.storage_pct != null ? `${Number(sum.storage_pct).toFixed(1)}% full` : 'City supply',
+        unit:
+          sum.total_storage_mcft != null
+            ? `${Number(sum.total_storage_mcft).toLocaleString()} mcft`
+            : 'citywide',
         date: props.dataset_date || 'Latest agency record',
         source: props.dataset_source || story.reservoirs?.data_source || 'CMWSSB',
       };
@@ -102,8 +109,10 @@ export default function ExploreMapSection({ story }) {
         measured: 'Land height & flood hazard overlap',
         value:
           flMatch?.elevation_m != null
-            ? `${Number(flMatch.elevation_m).toFixed(1)} m (${flMatch.cflows_hazard_overlap_pct ?? '—'}% CFLOWS)`
-            : 'Terrain & drainage geometry',
+            ? `${Number(flMatch.elevation_m).toFixed(1)} m (${
+                flMatch.cflows_hazard_overlap_pct ?? '—'
+              }% CFLOWS)`
+            : 'Terrain geometry',
         unit: 'elevation (m) · static susceptibility',
         date: props.dataset_date || '2022–2023 baseline surveys',
         source: props.dataset_source || 'GCC SWD + FABDEM + CFLOWS',
@@ -114,8 +123,8 @@ export default function ExploreMapSection({ story }) {
     const wqMatch = wqSamples.find((s) => s.location_id === locId) || wqSamples[0];
     return {
       name: wqMatch?.location_name || locName,
-      measured: 'Dissolved salts (TDS) & nitrate screening',
-      value: wqMatch?.tds_mg_l != null ? Number(wqMatch.tds_mg_l).toFixed(0) : 'Station measurement',
+      measured: 'Dissolved salts (TDS)',
+      value: wqMatch?.tds_mg_l != null ? Number(wqMatch.tds_mg_l).toFixed(0) : 'Station log',
       unit: wqMatch?.tds_mg_l != null ? 'mg/L TDS' : 'station',
       date:
         wqMatch?.sampled_at || wqMatch?.recorded_at
@@ -129,51 +138,53 @@ export default function ExploreMapSection({ story }) {
     <section
       id="explore-map"
       aria-labelledby="explore-map-heading"
-      className="border-t border-white/[0.07] bg-[#050C1A] py-24 lg:py-32"
+      className="border-t border-white/10 bg-[#071725] py-24 text-white lg:py-28"
     >
-      <div className="mx-auto max-w-[1440px] px-4 sm:px-8">
+      <div className="mx-auto max-w-[1360px] px-5 sm:px-10">
         <MotionReveal className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
-          <div>
-            <p className="text-xs font-medium tracking-[0.16em] text-[#42C7E8]">
-              Interactive Map
+          <div className="max-w-2xl">
+            <p className="text-xs font-medium tracking-[0.14em] text-[#62B6C9]">
+              Story 06 · Bringing It Together
             </p>
             <h2
               id="explore-map-heading"
-              className="mt-3 font-display text-3xl font-normal tracking-[-0.025em] text-[#F4F8FC] sm:text-5xl"
+              className="mt-3 font-display text-3xl font-normal tracking-[-0.025em] text-white sm:text-5xl"
             >
-              Explore Chennai.
+              One city. A clearer picture.
             </h2>
-            <p className="mt-3 max-w-xl text-base text-[#A5B5C8]">
-              See the city&apos;s water information come together in one place. Select a theme or click any location to inspect real records.
+            <p className="mt-3 text-base text-[#A6AFB5]">
+              Explore verified groundwater stations, reservoirs, stormwater boundaries and water-quality sites on one geographic canvas.
             </p>
           </div>
 
           <Link
             to="/map"
-            className="inline-flex shrink-0 items-center gap-2 self-start rounded-sm bg-[#168BCE] px-5 py-2.5 text-sm font-medium text-[#F4F8FC] transition-colors hover:bg-[#1a9be3] lg:self-auto"
+            className="inline-flex shrink-0 items-center gap-2 self-start rounded-sm bg-[#62B6C9] px-5 py-2.5 text-sm font-medium text-[#071725] transition-colors hover:bg-[#7bc5d6] lg:self-auto"
           >
             <span>Open Full Map</span>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </MotionReveal>
 
-        {/* Theme & Context Layer Switchers */}
-        <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.09] pb-4">
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Map water themes">
+        {/* Clean Solid Theme & Overlay Controls */}
+        <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-b border-white/12 pb-5">
+          <div className="flex flex-wrap gap-2" role="tablist" aria-label="Chennai map themes">
             {MAP_THEMES.map((theme) => {
               const active = activeTheme === theme.key;
               return (
                 <button
                   key={theme.key}
+                  role="tab"
                   type="button"
+                  aria-selected={active}
                   onClick={() => {
                     setActiveTheme(theme.key);
                     setSelectedLocId('');
                   }}
-                  className={`rounded-sm border px-4 py-2 text-xs font-medium transition-colors ${
+                  className={`rounded-sm border px-4 py-2 text-xs font-medium transition-colors duration-150 ${
                     active
-                      ? 'border-[#42C7E8] bg-[#168BCE]/25 text-[#F4F8FC]'
-                      : 'border-white/15 bg-[#071224] text-[#A5B5C8] hover:text-[#F4F8FC]'
+                      ? 'border-[#62B6C9] bg-[#31566B] text-white'
+                      : 'border-white/15 bg-[#102A3A] text-[#A6AFB5] hover:text-white'
                   }`}
                 >
                   {theme.label}
@@ -182,76 +193,68 @@ export default function ExploreMapSection({ story }) {
             })}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="inline-flex items-center gap-1 text-[#A5B5C8]">
-              <Layers className="h-3.5 w-3.5 text-[#42C7E8]" aria-hidden="true" />
-              <span>Map overlays:</span>
-            </span>
-            <button
-              type="button"
-              onClick={() => setShowWaterways((v) => !v)}
-              className={`rounded-sm border px-3 py-1 transition-colors ${
-                showWaterways
-                  ? 'border-[#42C7E8]/60 bg-[#0B172C] text-[#42C7E8]'
-                  : 'border-white/10 text-[#A5B5C8] hover:text-[#F4F8FC]'
-              }`}
-            >
-              + Waterways
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowHotspots((v) => !v)}
-              className={`rounded-sm border px-3 py-1 transition-colors ${
-                showHotspots
-                  ? 'border-[#42C7E8]/60 bg-[#0B172C] text-[#42C7E8]'
-                  : 'border-white/10 text-[#A5B5C8] hover:text-[#F4F8FC]'
-              }`}
-            >
-              + 2015/20 Flood Spots
-            </button>
+          <div className="flex flex-wrap items-center gap-4 text-xs text-[#A6AFB5]">
+            <label className="inline-flex cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                checked={showWaterways}
+                onChange={(e) => setShowWaterways(e.target.checked)}
+                className="accent-[#62B6C9]"
+              />
+              <span>Rivers &amp; Water Bodies</span>
+            </label>
+            <label className="inline-flex cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                checked={showHotspots}
+                onChange={(e) => setShowHotspots(e.target.checked)}
+                className="accent-[#62B6C9]"
+              />
+              <span>Past Flood Spots</span>
+            </label>
           </div>
         </div>
 
-        {/* Map Canvas + Location Information Panel */}
-        <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Large Geographic Map + Minimal Location Inspector */}
+        <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12">
           <div className="lg:col-span-8">
             <ChennaiRiskMap
               activeModule={activeTheme}
               visibleModules={visibleModules}
-              selectedLocation={selectedLocId ? { id: selectedLocId } : undefined}
-              onSelectLocationId={setSelectedLocId}
-              autoFocusSelected
+              selectedLocation={selectedLocId ? { id: selectedLocId } : null}
+              onSelectLocationId={(locId) => setSelectedLocId(locId)}
               scrollWheelZoom={false}
+              allowDataModeSwitch
               heightPx={480}
               onLayersLoaded={handleLayersLoaded}
             />
           </div>
 
-          <aside
-            aria-label="Selected Chennai location information"
-            className="flex flex-col justify-between rounded-sm border border-white/[0.1] bg-[#0B172C] p-6 lg:col-span-4"
-          >
+          <aside className="flex flex-col justify-between rounded-sm border border-white/12 bg-[#102A3A] p-6 lg:col-span-4">
             <div className="space-y-5">
-              <div className="flex items-center justify-between border-b border-white/[0.09] pb-3">
-                <div className="flex items-center gap-2 text-xs font-medium text-[#42C7E8]">
-                  <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Location Information</span>
-                </div>
-                <span className="text-[11px] text-[#A5B5C8]">EPSG:4326</span>
+              <div className="flex items-center justify-between border-b border-white/12 pb-3">
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#62B6C9]">
+                  <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+                  Location Information
+                </span>
+                <span className="text-[11px] text-[#A6AFB5]">EPSG:4326</span>
               </div>
 
-              {selectableLocations.length > 1 && (
+              {selectableLocations.length > 0 && (
                 <div>
-                  <label htmlFor="explore-location-picker" className="block text-xs text-[#A5B5C8]">
-                    Jump to a monitoring location ({selectableLocations.length})
+                  <label
+                    htmlFor="landing-map-location-select"
+                    className="block text-xs text-[#A6AFB5]"
+                  >
+                    Select a mapped location
                   </label>
                   <select
-                    id="explore-location-picker"
+                    id="landing-map-location-select"
                     value={selectedLocId}
                     onChange={(e) => setSelectedLocId(e.target.value)}
-                    className="mt-1.5 w-full rounded-sm border border-white/15 bg-[#071224] px-3 py-2 text-xs text-[#F4F8FC] focus:border-[#42C7E8] focus:outline-none"
+                    className="mt-1.5 w-full rounded-sm border border-white/20 bg-[#071725] px-3 py-2 text-xs text-white focus:border-[#62B6C9] focus:outline-none"
                   >
-                    <option value="">Featured Chennai Location</option>
+                    <option value="">First verified location in layer</option>
                     {selectableLocations.map((loc) => (
                       <option key={loc.id} value={loc.id}>
                         {loc.name}
@@ -262,41 +265,54 @@ export default function ExploreMapSection({ story }) {
               )}
 
               <div>
-                <h3 className="font-display text-xl font-normal text-[#F4F8FC]">
+                <p className="inline-flex items-center gap-1.5 text-xs text-[#62B6C9]">
+                  <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>Location</span>
+                </p>
+                <h3 className="mt-1 font-display text-2xl font-normal text-white">
                   {inspectedRecord.name}
                 </h3>
-                <p className="mt-1 text-xs text-[#A5B5C8]">{inspectedRecord.measured}</p>
               </div>
 
-              <dl className="space-y-3 border-t border-white/[0.09] pt-4 text-sm">
-                <div className="flex justify-between gap-4">
-                  <dt className="text-xs text-[#A5B5C8]">Recorded value</dt>
-                  <dd className="font-medium text-[#42C7E8] tabular-nums">
-                    {inspectedRecord.value}
+              <dl className="space-y-3 border-t border-white/12 pt-4 text-xs">
+                <div>
+                  <dt className="text-[#A6AFB5]">Measured parameter</dt>
+                  <dd className="mt-0.5 text-sm font-medium text-white">
+                    {inspectedRecord.measured}
                   </dd>
                 </div>
-                <div className="flex justify-between gap-4">
-                  <dt className="text-xs text-[#A5B5C8]">Unit / scale</dt>
-                  <dd className="text-right text-xs text-[#F4F8FC]">{inspectedRecord.unit}</dd>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <dt className="text-[#A6AFB5]">Recorded value</dt>
+                    <dd className="mt-0.5 font-medium text-white tabular-nums">
+                      {inspectedRecord.value}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[#A6AFB5]">Unit</dt>
+                    <dd className="mt-0.5 font-medium text-white">{inspectedRecord.unit}</dd>
+                  </div>
                 </div>
-                <div className="flex justify-between gap-4">
-                  <dt className="text-xs text-[#A5B5C8]">Date</dt>
-                  <dd className="text-right text-xs text-[#F4F8FC]">{inspectedRecord.date}</dd>
-                </div>
-                <div className="flex justify-between gap-4">
-                  <dt className="text-xs text-[#A5B5C8]">Data source</dt>
-                  <dd className="text-right text-xs text-[#F4F8FC]">{inspectedRecord.source}</dd>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <dt className="text-[#A6AFB5]">Date</dt>
+                    <dd className="mt-0.5 font-medium text-white">{inspectedRecord.date}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-[#A6AFB5]">Source</dt>
+                    <dd className="mt-0.5 font-medium text-white">{inspectedRecord.source}</dd>
+                  </div>
                 </div>
               </dl>
             </div>
 
-            <div className="mt-6 border-t border-white/[0.09] pt-4">
+            <div className="mt-6 border-t border-white/12 pt-4">
               <Link
                 to="/map"
-                className="inline-flex w-full items-center justify-center gap-2 rounded-sm border border-[#42C7E8]/55 bg-[#071224] px-4 py-2.5 text-xs font-medium text-[#F4F8FC] transition-colors hover:border-[#42C7E8] hover:bg-[#168BCE]/20"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-sm border border-[#62B6C9]/60 bg-[#071725] px-4 py-2.5 text-xs font-medium text-white transition-colors hover:bg-[#31566B]"
               >
-                <span>Explore Full Spatial Workspace</span>
-                <ArrowRight className="h-3.5 w-3.5 text-[#42C7E8]" aria-hidden="true" />
+                <span>Inspect Full Spatial Layers</span>
+                <ArrowRight className="h-3.5 w-3.5 text-[#62B6C9]" aria-hidden="true" />
               </Link>
             </div>
           </aside>

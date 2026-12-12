@@ -4,22 +4,22 @@ const STEPS = [
   {
     num: '01',
     title: 'Collect',
-    description: 'Bring together information from trusted water and environmental sources.',
+    description: 'Bring together records from trusted government and environmental monitoring sources.',
   },
   {
     num: '02',
     title: 'Understand',
-    description: 'Explore measurements, locations and changes over time.',
+    description: 'Examine water depths, reservoir volumes, terrain and lab parameters clearly.',
   },
   {
     num: '03',
     title: 'Identify',
-    description: 'Understand where water-related challenges may need attention.',
+    description: 'See which parts of Chennai show long-term drawdown, exposure or chemical strain.',
   },
   {
     num: '04',
     title: 'Explore',
-    description: 'Use maps and reports to examine the available information.',
+    description: 'Navigate interactive maps, compare historical timelines and export source records.',
   },
 ];
 
@@ -28,35 +28,35 @@ export default function HowItWorksSection() {
     <section
       id="how-it-works"
       aria-labelledby="how-it-works-heading"
-      className="border-t border-white/[0.07] bg-[#050C1A] py-24 lg:py-32"
+      className="border-t border-white/10 bg-[#102A3A] py-24 text-white lg:py-28"
     >
-      <div className="mx-auto max-w-[1440px] px-4 sm:px-8">
+      <div className="mx-auto max-w-[1360px] px-5 sm:px-10">
         <MotionReveal className="max-w-2xl">
-          <p className="text-xs font-medium tracking-[0.16em] text-[#42C7E8]">
+          <p className="text-xs font-medium tracking-[0.14em] text-[#62B6C9]">
             How JALNETRA Works
           </p>
           <h2
             id="how-it-works-heading"
-            className="mt-3 font-display text-3xl font-normal tracking-[-0.025em] text-[#F4F8FC] sm:text-5xl"
+            className="mt-3 font-display text-3xl font-normal tracking-[-0.025em] text-white sm:text-5xl"
           >
             From information to understanding.
           </h2>
         </MotionReveal>
 
-        <div className="mt-16 grid grid-cols-1 gap-10 md:grid-cols-2 lg:grid-cols-4 lg:gap-8">
+        <div className="mt-14 grid grid-cols-1 gap-10 md:grid-cols-2 lg:grid-cols-4 lg:gap-8">
           {STEPS.map((step, idx) => (
             <MotionReveal
               key={step.num}
-              delayMs={idx * 70}
-              className="border-t border-white/[0.15] pt-6"
+              delayMs={idx * 65}
+              className="border-t border-white/20 pt-6"
             >
-              <span className="font-display text-sm font-medium tracking-[0.14em] text-[#42C7E8]">
+              <span className="font-display text-sm font-medium tracking-[0.12em] text-[#62B6C9]">
                 {step.num}
               </span>
-              <h3 className="mt-3 font-display text-2xl font-normal text-[#F4F8FC]">
+              <h3 className="mt-3 font-display text-2xl font-normal text-white">
                 {step.title}
               </h3>
-              <p className="mt-3 text-sm leading-relaxed text-[#A5B5C8]">
+              <p className="mt-3 text-sm leading-relaxed text-[#A6AFB5]">
                 {step.description}
               </p>
             </MotionReveal>

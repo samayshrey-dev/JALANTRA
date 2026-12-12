@@ -30,7 +30,9 @@ describe('Landing page & BranchedMenu console navigation', () => {
     // Public Landing Page at /
     const brandMatches = await screen.findAllByText(/India Water Intelligence Initiative/i);
     expect(brandMatches[0]).toBeInTheDocument();
-    expect(screen.getByLabelText('WATER IS OUR FUTURE.')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 1, name: /Understanding Chennai's Water Challenges\./i })
+    ).toBeInTheDocument();
 
     // Enter Dashboard at /dashboard
     await user.click(screen.getAllByRole('link', { name: /open dashboard/i })[0]);
