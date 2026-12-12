@@ -230,6 +230,7 @@ const ChennaiRiskMap = forwardRef(function ChennaiRiskMap(
     autoFocusSelected = true,
     focusBasemap,
     interactive = true,
+    scrollWheelZoom,
     allowDataModeSwitch = true,
     hideControls = false,
     onLayersLoaded,
@@ -422,9 +423,8 @@ const ChennaiRiskMap = forwardRef(function ChennaiRiskMap(
   return (
     <div
       ref={containerRef}
-      className={`relative overflow-hidden rounded border border-white/[0.11] bg-[#040914] shadow-2xl ${
-        heightPx ? '' : 'h-full w-full'
-      }`}
+      className={`relative overflow-hidden rounded border border-white/[0.11] bg-[#040914] shadow-2xl ${heightPx ? '' : 'h-full w-full'
+        }`}
     >
       <div
         className={`w-full ${heightClass}`}
@@ -438,7 +438,7 @@ const ChennaiRiskMap = forwardRef(function ChennaiRiskMap(
           center={CHENNAI_DEFAULT_CENTER}
           zoom={CHENNAI_DEFAULT_ZOOM}
           zoomControl={false}
-          scrollWheelZoom={interactive}
+          scrollWheelZoom={scrollWheelZoom ?? interactive}
           dragging={interactive}
           style={{ height: '100%', width: '100%' }}
         >
@@ -537,7 +537,7 @@ const ChennaiRiskMap = forwardRef(function ChennaiRiskMap(
 
                 return (
                   <CircleMarker
-                    key={feat.id || `${layer.module}-${idx}`}
+                    key={`${layer.module}-${feat.id ?? 'pt'}-${idx}`}
                     center={[lat, lon]}
                     radius={isSelected ? 10.5 : isHotspot ? 5 : 6.5}
                     pathOptions={{
@@ -642,11 +642,10 @@ const ChennaiRiskMap = forwardRef(function ChennaiRiskMap(
                   setTileErrorCount(0);
                   setBasemap(key);
                 }}
-                className={`rounded px-2.5 py-1 font-medium transition-colors duration-150 ${
-                  basemap === key
+                className={`rounded px-2.5 py-1 font-medium transition-colors duration-150 ${basemap === key
                     ? 'bg-[#1677FF] text-white'
                     : 'text-[#A8BCD6] hover:bg-white/5 hover:text-white'
-                }`}
+                  }`}
               >
                 {cfg.label}
               </button>
@@ -657,11 +656,10 @@ const ChennaiRiskMap = forwardRef(function ChennaiRiskMap(
             <button
               type="button"
               onClick={() => setForceDemoFallback((prev) => !prev)}
-              className={`rounded border px-2.5 py-1.5 font-mono text-[10px] backdrop-blur-md transition-colors duration-150 ${
-                showingRealData
+              className={`rounded border px-2.5 py-1.5 font-mono text-[10px] backdrop-blur-md transition-colors duration-150 ${showingRealData
                   ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
                   : 'border-amber-400/40 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25'
-              }`}
+                }`}
               title="Switch between Verified Chennai PostGIS GIS layers and Demo Mock pins"
             >
               {showingRealData ? 'VERIFIED GIS · Click for Demo' : 'DEMO MOCK · Try Verified GIS'}

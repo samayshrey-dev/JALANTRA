@@ -28,13 +28,12 @@ describe('Landing page & BranchedMenu console navigation', () => {
     render(<App />);
 
     // Public Landing Page at /
-    expect(
-      await screen.findByText(/India Water Intelligence Initiative/i)
-    ).toBeInTheDocument();
+    const brandMatches = await screen.findAllByText(/India Water Intelligence Initiative/i);
+    expect(brandMatches[0]).toBeInTheDocument();
     expect(screen.getByLabelText('WATER IS OUR FUTURE.')).toBeInTheDocument();
 
     // Enter Dashboard at /dashboard
-    await user.click(screen.getByRole('link', { name: /launch console/i }));
+    await user.click(screen.getAllByRole('link', { name: /open dashboard/i })[0]);
     expect(
       await screen.findByRole('heading', { level: 1, name: /Chennai Urban Water Overview/i })
     ).toBeInTheDocument();

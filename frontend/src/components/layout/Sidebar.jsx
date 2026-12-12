@@ -102,7 +102,7 @@ export default function Sidebar({ isOpen, onClose }) {
       </AnimatePresence>
       <aside
         aria-label="Primary navigation"
-        className={`fixed inset-y-0 left-0 z-40 flex w-[264px] flex-col border-r border-white/[0.09] bg-[#040914] transition-transform duration-200 lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 flex w-[264px] flex-col border-r border-white/[0.09] bg-[#050C1A] transition-transform duration-200 lg:static lg:translate-x-0 ${
           isOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -136,7 +136,7 @@ export default function Sidebar({ isOpen, onClose }) {
             activeValue={pathname}
             onSelect={handleSelect}
             color="#D8E4F5"
-            accentColor="#28D7FF"
+            accentColor="#42C7E8"
             lineColor="#24466D"
             width={236}
             rowHeight={36}
@@ -158,12 +158,12 @@ export default function Sidebar({ isOpen, onClose }) {
               </span>
               <Link
                 to="/"
-                className="font-mono text-[10px] text-[#28D7FF] hover:underline"
+                className="font-mono text-[10px] text-[#42C7E8] hover:underline"
               >
                 Landing ↗
               </Link>
             </div>
-            <p className="mt-1 font-medium text-[#F4F8FF]">Chennai, Tamil Nadu</p>
+            <p className="mt-1 font-medium text-[#F4F8FC]">Chennai, Tamil Nadu</p>
             <p className="text-[10px] text-[#7E95B3]">GCC Reference · EPSG:4326</p>
           </div>
         </div>

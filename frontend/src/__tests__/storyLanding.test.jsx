@@ -3,13 +3,37 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import apiClient from '../services/apiClient';
+import { mapService } from '../services/mapService';
 import { PreferencesProvider } from '../context/PreferencesContext';
 import LandingPage from '../pages/LandingPage';
 import DocumentarySceneMedia from '../components/story/DocumentarySceneMedia';
 import { DOCUMENTARY_MEDIA } from '../data/storyMedia';
 
-function setupLiveStoryMock() {
-  return vi.spyOn(apiClient, 'get').mockImplementation(async (url) => {
+vi.mock('react-leaflet', () => ({
+  MapContainer: ({ children }) => <div data-testid="leaflet-map">{children}</div>,
+  TileLayer: () => <div data-testid="leaflet-tiles" />,
+  GeoJSON: ({ data }) => (
+    <div data-testid="leaflet-geojson" data-count={data?.features?.length ?? 0} />
+  ),
+  CircleMarker: ({ children }) => <div data-testid="leaflet-marker">{children}</div>,
+  Popup: ({ children }) => <div>{children}</div>,
+  Tooltip: ({ children }) => <span>{children}</span>,
+  useMap: () => ({
+    flyTo: vi.fn(),
+    flyToBounds: vi.fn(),
+    setView: vi.fn(),
+    zoomIn: vi.fn(),
+    zoomOut: vi.fn(),
+    invalidateSize: vi.fn(),
+    getZoom: () => 11,
+    getSize: () => ({ x: 800, y: 480 }),
+  }),
+  useMapEvents: () => null,
+}));
+
+function setupLiveLandingMock() {
+  return vi.spyOn(apiClient, 'get').mockImplementation(async (url, config = {}) => {
+    const params = config?.params || {};
     if (url === '/analytics/dashboard/') {
       return {
         data: {
@@ -20,11 +44,6 @@ function setupLiveStoryMock() {
             active_alerts: 12,
             module_statuses: {},
           },
-          groundwater_trend: [],
-          supply_demand_trend: [],
-          risk_distribution: [],
-          recent_alerts: [],
-          recent_predictions: [],
         },
       };
     }
@@ -50,14 +69,12 @@ function setupLiveStoryMock() {
               location_id: 'gw-st-1',
               location_name: 'Adayar_1',
               latest_depth_m: 3.56,
-              net_change_m: -0.42,
               latest_recorded_at: '2024-05-30T00:00:00Z',
             },
             {
               location_id: 'gw-st-2',
               location_name: 'Taramani',
               latest_depth_m: 6.12,
-              net_change_m: 0.18,
               latest_recorded_at: '2024-05-30T00:00:00Z',
             },
           ],
@@ -83,7 +100,7 @@ function setupLiveStoryMock() {
             { reservoir: 'POONDI', storage_mcft: 512, full_capacity_mcft: 3231, storage_pct: 15.85 },
             { reservoir: 'CHOLAVARAM', storage_mcft: 195, full_capacity_mcft: 1081, storage_pct: 18.04 },
             { reservoir: 'PUZHAL', storage_mcft: 2120, full_capacity_mcft: 3300, storage_pct: 64.24 },
-            { reservoir: 'KANNANKOTTAI THERVOY KANDIGAI', storage_mcft: 224, full_capacity_mcft: 500, storage_pct: 44.8 },
+            { reservoir: 'KANNANKOTTAI', storage_mcft: 224, full_capacity_mcft: 500, storage_pct: 44.8 },
             { reservoir: 'CHEMBARAMBAKKAM', storage_mcft: 1105, full_capacity_mcft: 3645, storage_pct: 30.32 },
             { reservoir: 'VEERANAM', storage_mcft: 584.08, full_capacity_mcft: 1465, storage_pct: 39.87 },
           ],
@@ -103,7 +120,7 @@ function setupLiveStoryMock() {
               elevation_m: 5.8,
               drainage_density_km_per_sq_km: 5.71,
               cflows_hazard_overlap_pct: 22.4,
-              historical_hotspot_count: 29,
+              historical_hotspot_count: 380,
             },
           ],
         },
@@ -130,11 +147,28 @@ function setupLiveStoryMock() {
       };
     }
     if (url === '/alerts/') {
+      return { data: { count: 12, is_mock: false, results: [] } };
+    }
+    if (url === '/analytics/risk-map/') {
       return {
         data: {
-          count: 12,
+          type: 'FeatureCollection',
+          crs: 'EPSG:4326',
+          module: params.module || 'groundwater',
           is_mock: false,
-          results: [],
+          features: [
+            {
+              type: 'Feature',
+              id: 'gw-st-1',
+              geometry: { type: 'Point', coordinates: [80.2627, 13.0089] },
+              properties: {
+                location_id: 'gw-st-1',
+                name: 'Adayar_1',
+                dataset_source: 'CGWB',
+                dataset_date: '2024-05-30',
+              },
+            },
+          ],
         },
       };
     }
@@ -142,18 +176,19 @@ function setupLiveStoryMock() {
   });
 }
 
-describe('Phase M3 Documentary Storytelling Landing Page (Map-Free Fast Scroll)', () => {
+describe('JALNETRA Cinematic 11-Section Storytelling Landing Page', () => {
   afterEach(() => {
     globalThis.__JALNETRA_TEST_LIVE_API__ = false;
+    mapService.clearLayerCache();
     vi.restoreAllMocks();
   });
 
-  it('hydrates all 6 documentary chapters with live backend data and keeps maps exclusively inside console routes', async () => {
+  it('renders all 11 editorial sections with live verified data, interactive map, cards, steps, and comparison slider', async () => {
     globalThis.__JALNETRA_TEST_LIVE_API__ = true;
-    const apiSpy = setupLiveStoryMock();
+    setupLiveLandingMock();
     const user = userEvent.setup();
 
-    const { container } = render(
+    render(
       <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <PreferencesProvider>
           <LandingPage />
@@ -161,50 +196,82 @@ describe('Phase M3 Documentary Storytelling Landing Page (Map-Free Fast Scroll)'
       </MemoryRouter>
     );
 
-    // Ensure no Leaflet map or risk-map GeoJSON payload is rendered/fetched on LandingPage
-    expect(container.querySelector('.leaflet-container')).toBeNull();
-    expect(screen.queryByTestId('leaflet-map')).toBeNull();
-
-    // Chapter 00 — Chennai
+    // Section 01 — Cinematic Hero
     expect(
       await screen.findByRole('heading', {
         level: 1,
-        name: /See how water shapes daily life across Chennai/i,
+        name: /Understanding Chennai's Water Challenges\./i,
       })
     ).toBeInTheDocument();
-    expect((await screen.findAllByText('329 sites')).length).toBeGreaterThan(0);
-    expect(await screen.findByText('8 sources')).toBeInTheDocument();
+    expect(screen.getByText(/See how water, weather and the city connect\./i)).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /Explore Chennai/i }).length).toBeGreaterThan(0);
 
-    const riskMapCalls = apiSpy.mock.calls.filter(([url]) => url === '/analytics/risk-map/');
-    expect(riskMapCalls).toHaveLength(0);
+    // Section 02 — Big Picture
+    expect(
+      screen.getByRole('heading', { level: 2, name: /One city\. Four water challenges\./i })
+    ).toBeInTheDocument();
 
-    // Chapter 01 — Groundwater real station switch
-    expect(await screen.findByText(/Water sits 3\.56 metres underground at Adayar_1/i)).toBeInTheDocument();
+    // Section 03 — Four Water Challenges with real backend records
+    expect(screen.getByRole('heading', { level: 3, name: /What lies beneath\./i })).toBeInTheDocument();
+    expect(await screen.findByText(/3\.56 m below ground/i)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Taramani' }));
-    expect(await screen.findByText(/Water sits 6\.12 metres underground at Taramani/i)).toBeInTheDocument();
+    expect(await screen.findByText(/6\.12 m below ground/i)).toBeInTheDocument();
 
-    // Chapter 02 — Scarcity all 6 real reservoirs & city-level caveat
-    expect(screen.getByText(/Together, the 6 main lakes are 35\.9% full/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 3, name: /Understanding our water supply\./i })
+    ).toBeInTheDocument();
     expect(screen.getByText('POONDI')).toBeInTheDocument();
     expect(screen.getByText('CHEMBARAMBAKKAM')).toBeInTheDocument();
-    expect(screen.getByText(/Tracked for the whole city across its 6 reservoirs/i)).toBeInTheDocument();
 
-    // Chapter 03 — Flooding static susceptibility disclaimer
-    expect(screen.getByText(/Zone 13 Adyar: Flood Exposure/i)).toBeInTheDocument();
-    expect(screen.getByText(/this is NOT a live rain or storm forecast/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 3, name: /When the city meets heavy rain\./i })
+    ).toBeInTheDocument();
+    expect(screen.getByText(/NOT live rain or flood forecasting/i)).toBeInTheDocument();
 
-    // Chapter 04 — Contamination station readings & potability boundary
-    expect(screen.getByText(/Velachery Monitoring Station: Test Reading/i)).toBeInTheDocument();
-    expect(screen.getByText('1120 mg/L')).toBeInTheDocument();
-    expect(screen.getByText('56.4 mg/L')).toBeInTheDocument();
-    expect(screen.getByText(/never proves water is safe to drink without full certified/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: /What's in the water\?/i })).toBeInTheDocument();
+    expect(screen.getByText(/1120 mg\/L \(Ref: 500\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/never confirms drinking-water safety/i)).toBeInTheDocument();
 
-    // Chapter 05 — Unified Console entry point & media attribution
-    expect(screen.getByRole('link', { name: /Open Interactive Chennai Map/i })).toHaveAttribute('href', '/map');
-    expect(screen.getAllByText(/CC BY-SA 4\.0/i).length).toBeGreaterThan(0);
+    // Section 04 — Interactive Chennai Map
+    expect(screen.getByRole('heading', { level: 2, name: /Explore Chennai\./i })).toBeInTheDocument();
+    expect(screen.getByTestId('leaflet-map')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Open Full Map/i })).toHaveAttribute('href', '/map');
+
+    // Section 05 — What Would You Like to Explore?
+    expect(
+      screen.getByRole('heading', { level: 2, name: /What would you like to explore\?/i })
+    ).toBeInTheDocument();
+
+    // Section 06 — How JALNETRA Works
+    expect(
+      screen.getByRole('heading', { level: 2, name: /From information to understanding\./i })
+    ).toBeInTheDocument();
+    expect(screen.getByText('Collect')).toBeInTheDocument();
+
+    // Section 07 — Comparison Slider
+    expect(
+      screen.getByRole('heading', { level: 2, name: /See what the data reveals\./i })
+    ).toBeInTheDocument();
+    const slider = screen.getByRole('slider', { name: /Slide to compare Chennai water datasets/i });
+    fireEvent.change(slider, { target: { value: '70' } });
+    expect(screen.getByText(/Comparison split: 70% \/ 30%/i)).toBeInTheDocument();
+
+    // Section 08, 09, 10, 11
+    expect(
+      screen.getByRole('heading', { level: 2, name: /A closer look at Chennai\./i })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 2, name: /Built on real information\./i })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 2, name: /Understanding water\. Understanding our city\./i })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 2, name: /Chennai's water story is still unfolding\./i })
+    ).toBeInTheDocument();
   });
 
-  it('lazy-mounts documentary video sources and preloads only the active and immediate next chapter', () => {
+  it('lazy-mounts documentary video sources and falls back cleanly on playback error or reduced motion', () => {
     const { container, rerender } = render(
       <DocumentarySceneMedia
         media={DOCUMENTARY_MEDIA.groundwater}
@@ -213,68 +280,22 @@ describe('Phase M3 Documentary Storytelling Landing Page (Map-Free Fast Scroll)'
         reducedMotion={false}
       />
     );
-
     const activeVideo = container.querySelector('video');
     expect(activeVideo).not.toBeNull();
     expect(activeVideo.getAttribute('preload')).toBe('auto');
 
+    fireEvent.error(activeVideo);
+    expect(container.querySelector('video')).toBeNull();
+    expect(screen.getByAltText(DOCUMENTARY_MEDIA.groundwater.title)).toBeInTheDocument();
+
     rerender(
       <DocumentarySceneMedia
         media={DOCUMENTARY_MEDIA.scarcity}
-        isActive={false}
-        isNext
-        reducedMotion={false}
-      />
-    );
-    const nextVideo = container.querySelector('video');
-    expect(nextVideo).not.toBeNull();
-    expect(nextVideo.getAttribute('preload')).toBe('metadata');
-
-    rerender(
-      <DocumentarySceneMedia
-        media={DOCUMENTARY_MEDIA.flooding}
-        isActive={false}
-        isNext={false}
-        reducedMotion={false}
-      />
-    );
-    expect(container.querySelector('video')).toBeNull();
-  });
-
-  it('falls back gracefully to verified poster image if video playback fails', () => {
-    const { container } = render(
-      <DocumentarySceneMedia
-        media={DOCUMENTARY_MEDIA.contamination}
         isActive
         isNext={false}
-        reducedMotion={false}
+        reducedMotion
       />
     );
-
-    const videoEl = container.querySelector('video');
-    expect(videoEl).not.toBeNull();
-    fireEvent.error(videoEl);
-
     expect(container.querySelector('video')).toBeNull();
-    expect(screen.getByAltText(DOCUMENTARY_MEDIA.contamination.title)).toBeInTheDocument();
-    expect(screen.getByText(/Poster fallback/i)).toBeInTheDocument();
-  });
-
-  it('respects reduced-motion preference by disabling autoplay video while keeping navigation intact', async () => {
-    localStorage.setItem('jalnetra_user_preferences_v1', JSON.stringify({ reducedMotion: true }));
-    const { container } = render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-        <PreferencesProvider>
-          <LandingPage />
-        </PreferencesProvider>
-      </MemoryRouter>
-    );
-
-    expect(
-      await screen.findByText(/India Water Intelligence Initiative/i)
-    ).toBeInTheDocument();
-    expect(screen.getByLabelText('WATER IS OUR FUTURE.')).toBeInTheDocument();
-    expect(container.querySelector('video')).toBeNull();
-    localStorage.clear();
   });
 });

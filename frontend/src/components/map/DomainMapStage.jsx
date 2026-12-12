@@ -48,7 +48,7 @@ export default function DomainMapStage({
         <aside className="ocean-panel flex flex-col justify-between rounded p-5 lg:col-span-5">
           <div className="space-y-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
-              <div className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.12em] text-[#28D7FF]">
+              <div className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.12em] text-[#42C7E8]">
                 <Compass className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{eyebrow}</span>
               </div>
@@ -64,9 +64,9 @@ export default function DomainMapStage({
             </div>
 
             <div>
-              <h2 className="font-display text-lg font-medium text-[#F4F8FF]">{title}</h2>
+              <h2 className="font-display text-lg font-medium text-[#F4F8FC]">{title}</h2>
               {selectedLocation?.name && (
-                <p className="mt-1 flex items-center gap-1.5 text-xs text-[#28D7FF]">
+                <p className="mt-1 flex items-center gap-1.5 text-xs text-[#42C7E8]">
                   <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span className="truncate">{selectedLocation.name}</span>
                 </p>
@@ -81,7 +81,7 @@ export default function DomainMapStage({
                     <dt className="text-[10px] uppercase tracking-wider text-[#7E95B3]">
                       {m.label}
                     </dt>
-                    <dd className="mt-0.5 truncate font-medium text-[#F4F8FF] tabular-nums">
+                    <dd className="mt-0.5 truncate font-medium text-[#F4F8FC] tabular-nums">
                       {m.value ?? '—'}
                     </dd>
                   </div>

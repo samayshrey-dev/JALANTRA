@@ -108,17 +108,17 @@ export default function TopHeader({ onMenuOpen }) {
           type="button"
           onClick={onMenuOpen}
           aria-label="Open navigation menu"
-          className="rounded border border-white/10 bg-[#0B172C] p-1.5 text-[#A8BCD6] hover:border-white/25 hover:text-white lg:hidden"
+          className="rounded border border-white/10 bg-[#0B172C] p-1.5 text-[#A5B5C8] hover:border-white/25 hover:text-white lg:hidden"
         >
           <Menu className="h-4 w-4" />
         </button>
 
-        <h2 className="text-sm font-medium tracking-[-0.02em] text-[#F4F8FF] sm:text-base">
+        <h2 className="text-sm font-medium tracking-[-0.02em] text-[#F4F8FC] sm:text-base">
           {pageTitle}
         </h2>
 
-        <span className="hidden items-center gap-1.5 rounded-full border border-white/10 bg-[#0B172C] px-3 py-1 text-xs text-[#A8BCD6] md:inline-flex">
-          <MapPin className="h-3.5 w-3.5 text-[#28D7FF]" aria-hidden="true" />
+        <span className="hidden items-center gap-1.5 rounded-full border border-white/10 bg-[#0B172C] px-3 py-1 text-xs text-[#A5B5C8] md:inline-flex">
+          <MapPin className="h-3.5 w-3.5 text-[#42C7E8]" aria-hidden="true" />
           <span className="text-[#E2ECFA]">
             {studyCity}, {studyRegion}
           </span>
@@ -145,12 +145,12 @@ export default function TopHeader({ onMenuOpen }) {
               setSearchOpen(true);
             }}
             placeholder="Jump to location or page..."
-            className="w-48 rounded-full border border-white/10 bg-[#0B172C] py-1.5 pl-8 pr-3 text-xs text-[#F4F8FF] placeholder:text-[#6B84A3] transition-all focus:w-64 focus:border-[#28D7FF]/60 focus:outline-none"
+            className="w-48 rounded-full border border-white/10 bg-[#0B172C] py-1.5 pl-8 pr-3 text-xs text-[#F4F8FC] placeholder:text-[#6B84A3] transition-all focus:w-64 focus:border-[#42C7E8]/60 focus:outline-none"
           />
 
           <AnimatePresence>
             {searchOpen && (
-              <MotionPopover className="absolute right-0 top-full z-40 mt-2 w-80 rounded-lg border border-white/15 bg-[#071326] p-2 shadow-2xl">
+              <MotionPopover className="absolute right-0 top-full z-40 mt-2 w-80 rounded-lg border border-white/15 bg-[#071224] p-2 shadow-2xl">
                 <p className="px-2 py-1 text-[10px] font-medium uppercase tracking-wider text-[#7E96B5]">
                   Chennai Reference Locations
                 </p>
@@ -170,7 +170,7 @@ export default function TopHeader({ onMenuOpen }) {
                               description: `${loc.name} selected.`,
                             });
                           }}
-                          className="flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-xs text-[#C8D6E8] transition-colors duration-150 hover:bg-white/5 hover:text-[#28D7FF]"
+                          className="flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-xs text-[#C8D6E8] transition-colors duration-150 hover:bg-white/5 hover:text-[#42C7E8]"
                         >
                           <span className="truncate">{loc.name}</span>
                           <span className="ml-2 font-mono text-[10px] text-[#7E96B5]">
@@ -194,7 +194,7 @@ export default function TopHeader({ onMenuOpen }) {
                           navigate(route.to);
                           setSearchOpen(false);
                         }}
-                        className="flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-xs text-[#C8D6E8] transition-colors duration-150 hover:bg-white/5 hover:text-[#28D7FF]"
+                        className="flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-xs text-[#C8D6E8] transition-colors duration-150 hover:bg-white/5 hover:text-[#42C7E8]"
                       >
                         <span>{route.label}</span>
                         <span className="font-mono text-[10px] text-[#7E96B5]">{route.tag}</span>
@@ -217,7 +217,7 @@ export default function TopHeader({ onMenuOpen }) {
               setProfileOpen(false);
               setSearchOpen(false);
             }}
-            className="relative rounded-full border border-white/10 bg-[#0B172C] p-2 text-[#A8BCD6] hover:border-white/25 hover:text-white"
+            className="relative rounded-full border border-white/10 bg-[#0B172C] p-2 text-[#A5B5C8] hover:border-white/25 hover:text-white"
           >
             <Bell className="h-4 w-4" />
             {activeCount > 0 && (
@@ -229,15 +229,15 @@ export default function TopHeader({ onMenuOpen }) {
 
           <AnimatePresence>
             {notifOpen && (
-              <MotionPopover className="absolute right-0 top-full z-40 mt-2 w-80 rounded-lg border border-white/15 bg-[#071326] p-3 shadow-2xl">
+              <MotionPopover className="absolute right-0 top-full z-40 mt-2 w-80 rounded-lg border border-white/15 bg-[#071224] p-3 shadow-2xl">
                 <div className="flex items-center justify-between border-b border-white/10 pb-2">
-                  <span className="text-xs font-medium text-[#F4F8FF]">
+                  <span className="text-xs font-medium text-[#F4F8FC]">
                     Active Notifications ({activeCount})
                   </span>
                   <Link
                     to="/alerts"
                     onClick={() => setNotifOpen(false)}
-                    className="text-xs font-medium text-[#28D7FF] hover:underline"
+                    className="text-xs font-medium text-[#42C7E8] hover:underline"
                   >
                     Open Queue
                   </Link>
@@ -251,9 +251,9 @@ export default function TopHeader({ onMenuOpen }) {
                     {activeAlerts.slice(0, 3).map((alert) => (
                       <li
                         key={alert.id}
-                        className="rounded border border-white/10 bg-[#040914] p-2.5 text-xs"
+                        className="rounded border border-white/10 bg-[#050C1A] p-2.5 text-xs"
                       >
-                        <p className="font-medium text-[#F4F8FF]">{alert.title}</p>
+                        <p className="font-medium text-[#F4F8FC]">{alert.title}</p>
                         <div className="mt-1.5 flex items-center justify-between">
                           <span className="font-mono text-[10px] uppercase text-[#7E96B5]">
                             {alert.module} · {alert.severity}
@@ -269,7 +269,7 @@ export default function TopHeader({ onMenuOpen }) {
                                   tone: 'success',
                                 });
                               }}
-                              className="text-xs font-medium text-[#28D7FF] hover:underline"
+                              className="text-xs font-medium text-[#42C7E8] hover:underline"
                             >
                               Acknowledge
                             </button>
@@ -296,25 +296,25 @@ export default function TopHeader({ onMenuOpen }) {
             }}
             className="flex items-center gap-2 rounded-full border border-white/10 bg-[#0B172C] px-3 py-1.5 hover:border-white/25"
           >
-            <User className="h-3.5 w-3.5 text-[#28D7FF]" aria-hidden="true" />
+            <User className="h-3.5 w-3.5 text-[#42C7E8]" aria-hidden="true" />
             <div className="hidden text-left leading-tight md:block">
-              <span className="block text-xs font-medium text-[#F4F8FF]">{headerName}</span>
+              <span className="block text-xs font-medium text-[#F4F8FC]">{headerName}</span>
             </div>
             <ChevronDown className="hidden h-3 w-3 text-[#7E96B5] md:block" aria-hidden="true" />
           </button>
 
           <AnimatePresence>
             {profileOpen && (
-              <MotionPopover className="absolute right-0 top-full z-40 mt-2 w-60 rounded-lg border border-white/15 bg-[#071326] p-2 shadow-2xl">
+              <MotionPopover className="absolute right-0 top-full z-40 mt-2 w-60 rounded-lg border border-white/15 bg-[#071224] p-2 shadow-2xl">
                 <div className="border-b border-white/10 px-2.5 py-2">
-                  <p className="text-xs font-medium text-[#F4F8FF]">{headerName}</p>
-                  <p className="font-mono text-[11px] uppercase text-[#28D7FF]">{headerRole}</p>
+                  <p className="text-xs font-medium text-[#F4F8FC]">{headerName}</p>
+                  <p className="font-mono text-[11px] uppercase text-[#42C7E8]">{headerRole}</p>
                 </div>
                 <div className="mt-1 space-y-0.5 text-xs">
                   <Link
                     to="/settings"
                     onClick={() => setProfileOpen(false)}
-                    className="flex items-center gap-2 rounded px-2.5 py-1.5 text-[#C8D6E8] transition-colors duration-150 hover:bg-white/5 hover:text-[#28D7FF]"
+                    className="flex items-center gap-2 rounded px-2.5 py-1.5 text-[#C8D6E8] transition-colors duration-150 hover:bg-white/5 hover:text-[#42C7E8]"
                   >
                     <Settings className="h-3.5 w-3.5" aria-hidden="true" />
                     Preferences &amp; Config
@@ -323,7 +323,7 @@ export default function TopHeader({ onMenuOpen }) {
                     <Link
                       to="/admin/users"
                       onClick={() => setProfileOpen(false)}
-                      className="flex items-center gap-2 rounded px-2.5 py-1.5 text-[#C8D6E8] transition-colors duration-150 hover:bg-white/5 hover:text-[#28D7FF]"
+                      className="flex items-center gap-2 rounded px-2.5 py-1.5 text-[#C8D6E8] transition-colors duration-150 hover:bg-white/5 hover:text-[#42C7E8]"
                     >
                       <Shield className="h-3.5 w-3.5" aria-hidden="true" />
                       User &amp; Role Admin
@@ -332,7 +332,7 @@ export default function TopHeader({ onMenuOpen }) {
                   <Link
                     to="/"
                     onClick={() => setProfileOpen(false)}
-                    className="flex items-center gap-2 rounded px-2.5 py-1.5 text-[#C8D6E8] transition-colors duration-150 hover:bg-white/5 hover:text-[#28D7FF]"
+                    className="flex items-center gap-2 rounded px-2.5 py-1.5 text-[#C8D6E8] transition-colors duration-150 hover:bg-white/5 hover:text-[#42C7E8]"
                   >
                     <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                     Public Mission Page
@@ -355,7 +355,7 @@ export default function TopHeader({ onMenuOpen }) {
                     <Link
                       to="/login"
                       onClick={() => setProfileOpen(false)}
-                      className="flex items-center gap-2 rounded px-2.5 py-1.5 font-medium text-[#28D7FF] transition-colors duration-150 hover:bg-white/5"
+                      className="flex items-center gap-2 rounded px-2.5 py-1.5 font-medium text-[#42C7E8] transition-colors duration-150 hover:bg-white/5"
                     >
                       <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
                       Sign In / Register
