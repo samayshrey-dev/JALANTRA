@@ -507,12 +507,18 @@ def _parse_iso_date(val):
         return None
 
 
-def _periods_comparable(start_a, end_a, start_b, end_b, max_gap_days=365):
-    """Check whether two observation windows overlap or terminate within max_gap_days."""
+def _periods_comparable(start_a, end_a, start_b, end_b, max_gap_days=365, max_end_divergence_days=730):
+    """Check whether two observation windows overlap with aligned currency (no multi-year tail skew)."""
     sa, ea = _parse_iso_date(start_a), _parse_iso_date(end_a)
     sb, eb = _parse_iso_date(start_b), _parse_iso_date(end_b)
     if not sa or not ea or not sb or not eb:
         return False, 'Observation period bounds are missing for one or both locations.'
+    end_diff = abs((ea - eb).days)
+    if end_diff > max_end_divergence_days:
+        return (
+            False,
+            f'Observation windows terminate {end_diff} days apart ({sa}..{ea} vs {sb}..{eb}); multi-year period skew prevents direct delta.',
+        )
     if max(sa, sb) <= min(ea, eb):
         return True, None
     gap_days = abs((max(sa, sb) - min(ea, eb)).days)
@@ -682,6 +688,9 @@ class LocationCompareView(APIView):
                     incompatibility_reasons.append(gw_reason)
                     skipped_comparisons.append({'domain': 'groundwater', 'period_a': pa, 'period_b': pb, 'reason': gw_reason})
                 else:
+                    ea = _parse_iso_date(gw_a.get('latest_recorded_at'))
+                    eb = _parse_iso_date(gw_b.get('latest_recorded_at'))
+                    latest_diff_days = abs((ea - eb).days) if (ea and eb) else None
                     for key, label, unit in (
                         ('latest_depth_m', 'Latest Groundwater Depth', 'm bgl'),
                         ('median_depth_m', 'Median Groundwater Depth', 'm bgl'),
@@ -689,6 +698,16 @@ class LocationCompareView(APIView):
                         ('max_depth_m', 'Deepest Depth Recorded', 'm bgl'),
                         ('net_observed_change_m', 'Net Observed Depth Change', 'm'),
                     ):
+                        if key == 'latest_depth_m' and latest_diff_days is not None and latest_diff_days > 365:
+                            skipped_comparisons.append(
+                                {
+                                    'domain': 'groundwater.latest_depth_m',
+                                    'period_a': gw_a.get('latest_recorded_at'),
+                                    'period_b': gw_b.get('latest_recorded_at'),
+                                    'reason': f'Latest readings are {latest_diff_days} days apart (> 365 days); snapshot delta omitted.',
+                                }
+                            )
+                            continue
                         row = _build_metric_delta(key, label, unit, gw_a.get(key), gw_b.get(key), pa, pb)
                         if row:
                             comparable_metrics.append(row)

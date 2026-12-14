@@ -148,20 +148,20 @@ export default function ComparePage() {
 
   useEffect(() => {
     if (filteredLocations.length === 0) return;
-    if (!locationAId || !filteredLocations.some((l) => l.id === locationAId)) {
-      const preferred =
-        filteredLocations.find((l) => l.location_type === 'ward') || filteredLocations[0];
-      setLocationAId(preferred?.id || '');
+    let nextA = filteredLocations.find((l) => l.id === locationAId);
+    if (!nextA) {
+      nextA = filteredLocations.find((l) => l.location_type === 'ward') || filteredLocations[0];
+      if (nextA?.id) setLocationAId(nextA.id);
     }
-    if (!locationBId || !filteredLocations.some((l) => l.id === locationBId)) {
-      const targetType =
-        filteredLocations.find((l) => l.id === (locationAId || filteredLocations[0]?.id))
-          ?.location_type || filteredLocations[0]?.location_type;
-      const candidate =
+    const existingB = filteredLocations.find((l) => l.id === locationBId);
+    if (!existingB && nextA) {
+      const nextB =
         filteredLocations.find(
-          (l) => l.location_type === targetType && l.id !== locationAId
-        ) || filteredLocations[1] || filteredLocations[0];
-      setLocationBId(candidate?.id || '');
+          (l) => l.location_type === nextA.location_type && l.id !== nextA.id
+        ) ||
+        filteredLocations.find((l) => l.id !== nextA.id) ||
+        nextA;
+      if (nextB?.id) setLocationBId(nextB.id);
     }
   }, [filteredLocations, locationAId, locationBId]);
 

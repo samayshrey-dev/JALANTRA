@@ -1732,6 +1732,20 @@ def test_phase5a_two_location_comparison_compatibility_and_invalid_inputs():
     assert djs['comparable_metrics'] == []
     assert len(djs['comparability']['skipped_comparisons']) >= 1
 
+    # Overlapping start (2000..2005 vs 2000..2025) with >730d end skew is also withheld
+    GroundwaterData.objects.create(
+        location=gw_new,
+        dataset_source=tn_src,
+        recorded_at=datetime.datetime(2000, 1, 10, 0, 0, tzinfo=datetime.timezone.utc),
+        spatial_resolution='station',
+        water_table_depth_m=Decimal('3.500'),
+        is_mock=False,
+    )
+    cmp_skew = cli.get(f'/api/v1/analytics/compare/?location_a={gw_old.id}&location_b={gw_new.id}')
+    assert cmp_skew.status_code == 200
+    assert cmp_skew.json()['comparability']['periods_comparable'] is False
+    assert cmp_skew.json()['comparable_metrics'] == []
+
     # Groundwater WQ vs Surface CPCB WQ withheld
     cmp_media = cli.get(f'/api/v1/analytics/compare/?location_a={wq_gw.id}&location_b={wq_surf.id}')
     assert cmp_media.status_code == 200
