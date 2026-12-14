@@ -4,8 +4,10 @@ import { ArrowUpRight, Info, Layers, MapPin, Search } from 'lucide-react';
 import { useFilters } from '../context/FilterContext';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { dashboardService } from '../services/dashboardService';
+import { locationService } from '../services/locationService';
 import PageHeader from '../components/common/PageHeader';
 import ChennaiRiskMap from '../components/map/ChennaiRiskMap';
+import WardProfileDrawer from '../components/map/WardProfileDrawer';
 import RiskBadge from '../components/common/RiskBadge';
 import KpiCard from '../components/common/KpiCard';
 import LoadingSkeleton from '../components/common/LoadingSkeleton';
@@ -50,6 +52,14 @@ export default function RiskMapPage() {
   const { data, loading, error, refetch } = useAsyncData(
     () => dashboardService.getSummary(),
     []
+  );
+
+  const { data: profileData, loading: profileLoading } = useAsyncData(
+    () =>
+      selectedLocation?.id
+        ? locationService.getProfile(selectedLocation.id).catch(() => null)
+        : Promise.resolve(null),
+    [selectedLocation?.id]
   );
 
   const zones = useMemo(
@@ -178,11 +188,10 @@ export default function RiskMapPage() {
                     key={ov.key}
                     type="button"
                     onClick={() => toggleOverlay(ov.key)}
-                    className={`rounded-sm border px-2.5 py-0.5 transition-colors ${
-                      enabled
-                        ? 'border-[#62B6C9] bg-[#31566B] text-white'
-                        : 'border-white/15 bg-[#071725] text-[#A6AFB5] hover:text-white'
-                    }`}
+                    className={`rounded-sm border px-2.5 py-0.5 transition-colors ${enabled
+                      ? 'border-[#62B6C9] bg-[#31566B] text-white'
+                      : 'border-white/15 bg-[#071725] text-[#A6AFB5] hover:text-white'
+                      }`}
                   >
                     + {ov.label}
                   </button>
@@ -311,6 +320,13 @@ export default function RiskMapPage() {
               <p className="mt-2 text-xs text-[#A6AFB5]">Select a pin or list item below to inspect.</p>
             )}
           </div>
+
+          <WardProfileDrawer
+            profile={profileData}
+            loading={profileLoading}
+            onSelectLocationId={setSelectedLocationId}
+            onCompare={(locId) => navigate(`/compare?a=${encodeURIComponent(locId)}`)}
+          />
 
           <div className="ocean-panel rounded-sm p-4">
             <h3 className="mb-2.5 text-xs font-medium uppercase tracking-wider text-[#A6AFB5]">

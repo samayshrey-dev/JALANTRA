@@ -18,6 +18,7 @@ import FloodingPage from '../pages/FloodingPage';
 import ContaminationPage from '../pages/ContaminationPage';
 import RiskMapPage from '../pages/RiskMapPage';
 import ReportsPage from '../pages/ReportsPage';
+import ComparePage from '../pages/ComparePage';
 
 vi.mock('recharts', async () => {
   const actual = await vi.importActual('recharts');
@@ -313,13 +314,74 @@ function buildRealRoutesMock() {
           results: Array.from({ length: 8 }, (_, idx) => ({
             id: `ds-${idx + 1}`,
             name: `Verified Chennai Dataset ${idx + 1}`,
-            module: 'groundwater',
+            module: idx === 7 ? 'contamination' : 'groundwater',
             source_organization: 'Official Chennai / NWIC Registry',
-            dataset_date: '2025-12-31',
+            dataset_date: '2023-07-13',
+            temporal_start: '1972-08-01',
+            temporal_end: '2023-07-13',
+            update_frequency: 'Half-Yearly (Manual)',
+            observed_range: { min_date: '1972-08-01', max_date: '2023-07-13' },
+            parameter_completeness: idx === 7 ? { ph: 97.4, tds_mg_l: 89.9 } : {},
             spatial_resolution: 'station',
             licence: 'other-open',
             record_counts: { locations: 10, groundwater: 100, environmental: 20, water_quality: 50 },
           })),
+        },
+      };
+    }
+    if (url.endsWith('/profile/')) {
+      return {
+        data: {
+          location: {
+            id: realLocations[1].id,
+            code: realLocations[1].code,
+            name: realLocations[1].name,
+            location_type: 'zone',
+            area_sq_km: 19.8,
+            elevation_m: 5.8,
+          },
+          terrain_and_infrastructure: {
+            spatial_resolution: 'zone',
+            area_sq_km: 19.8,
+            elevation_m: 5.8,
+            elevation_tier: 'Moderate Elevation (5–10m MSL)',
+            drain_segments_count: 340,
+            drain_length_km: 82.4,
+            drainage_density_km_per_sq_km: 4.16,
+            cflows_high_hazard_sq_km: 2.1,
+            cflows_hazard_overlap_pct: 10.6,
+            historical_hotspot_count: 17,
+          },
+          nearby_monitoring_stations: {
+            spatial_resolution: 'station',
+            groundwater: [
+              { location_id: realLocations[2].id, location_name: realLocations[2].name, latest_depth_m: 3.56, distance_km: 0.9 },
+            ],
+            water_quality: [],
+          },
+          scarcity_resolution_notice: {
+            ward_level_available: false,
+            note: 'Water scarcity applies strictly at city / six-reservoir macro resolution.',
+          },
+          is_mock: false,
+        },
+      };
+    }
+    if (url === '/analytics/compare/') {
+      return {
+        data: {
+          comparability: {
+            same_granularity: true,
+            granularity_a: 'zone',
+            granularity_b: 'zone',
+            note: 'Direct metric deltas reflect observed records at identical spatial granularity.',
+          },
+          location_a: { location: realLocations[1], terrain_and_infrastructure: { elevation_m: 5.8, drainage_density_km_per_sq_km: 4.16 } },
+          location_b: { location: { ...realLocations[1], id: '10000000-0000-4000-8000-000000000099', name: 'Zone 09 Teynampet' }, terrain_and_infrastructure: { elevation_m: 7.4, drainage_density_km_per_sq_km: 6.12 } },
+          comparable_metrics: [
+            { key: 'elevation_m', label: 'Mean Elevation', unit: 'm MSL', value_a: 5.8, value_b: 7.4, delta_b_minus_a: 1.6 },
+          ],
+          is_mock: false,
         },
       };
     }
@@ -466,9 +528,32 @@ describe('Phase 4D Live API Integration & Offline Fallback', () => {
     renderLivePage(<RiskMapPage />);
     expect(await screen.findByRole('button', { name: /CGWB GWR Blocks \(16\)/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Drilldown Zone to Child Wards/i })).toBeInTheDocument();
+    expect(await screen.findByTestId('ward-profile-drawer')).toBeInTheDocument();
+    expect(screen.getByText(/82\.4 km \(340\)/i)).toBeInTheDocument();
 
     renderLivePage(<ReportsPage />);
-    await user.click(await screen.findByRole('tab', { name: /Dataset Provenance Audit/i }));
+    await user.click(await screen.findByRole('tab', { name: /Dataset Explorer & Provenance/i }));
     expect(await screen.findByText(/Verified Chennai Dataset 8/i)).toBeInTheDocument();
+    expect(screen.getByText(/97\.4%/i)).toBeInTheDocument();
+
+    // Filter Dataset Explorer to contamination only
+    await user.click(screen.getByRole('button', { name: 'contamination' }));
+    expect(screen.queryByText(/^Verified Chennai Dataset 1$/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/Verified Chennai Dataset 8/i)).toBeInTheDocument();
+  });
+
+  it('renders ComparePage with side-by-side deltas and renders GroundwaterPage Alias Clusters', async () => {
+    globalThis.__JALNETRA_TEST_LIVE_API__ = true;
+    buildRealRoutesMock();
+    const user = userEvent.setup();
+
+    renderLivePage(<ComparePage />);
+    expect(await screen.findByText(/Comparable Spatial Granularity \(zone vs zone\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/\+1\.6/)).toBeInTheDocument();
+
+    renderLivePage(<GroundwaterPage />);
+    const aliasTab = await screen.findByRole('tab', { name: /Alias Clusters/i });
+    await user.click(aliasTab);
+    expect(await screen.findByText(/CGWB Station Alias Clusters/i)).toBeInTheDocument();
   });
 });

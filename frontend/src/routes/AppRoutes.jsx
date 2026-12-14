@@ -14,6 +14,7 @@ import AlertsPage from '../pages/AlertsPage';
 import ReportsPage from '../pages/ReportsPage';
 import SettingsPage from '../pages/SettingsPage';
 import AdminUsersPage from '../pages/AdminUsersPage';
+import ComparePage from '../pages/ComparePage';
 
 function ConsoleLayout() {
   const { pathname } = useLocation();
@@ -35,6 +36,7 @@ export default function AppRoutes() {
       <Route element={<ConsoleLayout />}>
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/map" element={<RiskMapPage />} />
+        <Route path="/compare" element={<ComparePage />} />
         <Route path="/groundwater" element={<GroundwaterPage />} />
         <Route path="/scarcity" element={<ScarcityPage />} />
         <Route path="/flooding" element={<FloodingPage />} />

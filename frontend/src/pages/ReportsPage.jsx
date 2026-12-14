@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Database, Download, FileBarChart2, FileJson } from 'lucide-react';
+import { Database, Download, ExternalLink, FileBarChart2, FileJson, Search } from 'lucide-react';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { useToast } from '../context/ToastContext';
 import { reportsService } from '../services/reportsService';
@@ -27,6 +27,8 @@ export default function ReportsPage() {
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [exporting, setExporting] = useState(false);
+  const [datasetSearch, setDatasetSearch] = useState('');
+  const [datasetModule, setDatasetModule] = useState('all');
 
   const { data, loading, error, refetch } = useAsyncData(
     async () => {
@@ -49,6 +51,17 @@ export default function ReportsPage() {
 
   const summary = data?.summary || {};
   const datasets = data?.prov?.results || [];
+  const filteredDatasets = datasets.filter((ds) => {
+    if (datasetModule !== 'all' && ds.module !== datasetModule) return false;
+    if (!datasetSearch.trim()) return true;
+    const q = datasetSearch.toLowerCase();
+    return (
+      (ds.name || '').toLowerCase().includes(q) ||
+      (ds.source_organization || '').toLowerCase().includes(q) ||
+      (ds.licence || '').toLowerCase().includes(q) ||
+      (ds.notes || '').toLowerCase().includes(q)
+    );
+  });
   const isMock = Boolean(summary.is_mock);
 
   const histRows = (summary.historical_observations || []).filter((item) => {
@@ -310,7 +323,7 @@ export default function ReportsPage() {
             label: showingPredictionsTable ? 'ML Prediction Ledger' : 'Historical Observations',
             count: activeRows.length,
           },
-          { key: 'provenance', label: 'Dataset Provenance Audit', count: datasets.length || 1 },
+          { key: 'provenance', label: 'Dataset Explorer & Provenance', count: datasets.length || 1 },
         ]}
       />
 
@@ -354,39 +367,126 @@ export default function ReportsPage() {
         )
       ) : (
         <ChartCard
-          title="Dataset & Model Provenance Ledger"
-          subtitle="Complete DatasetSource audit tracking source organization, snapshot date, resolution, licence, and row counts"
-          badge={`${datasets.length || 1} source(s)`}
+          title="Interactive Dataset Explorer &amp; Provenance"
+          subtitle="Searchable DatasetSource registry showing true temporal bounds, update cadence, licences, record counts, and parameter completeness"
+          badge={`${filteredDatasets.length} / ${datasets.length || 1} source(s)`}
         >
           {datasets.length > 0 ? (
-            <div className="grid grid-cols-1 gap-4 text-xs md:grid-cols-2">
-              {datasets.map((ds) => (
-                <article key={ds.id} className="space-y-2 rounded border border-white/10 bg-[#050C1A] p-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <Database className="h-4 w-4 shrink-0 text-[#28D7FF]" />
-                      <h3 className="font-medium text-[#F4F8FF]">{ds.name}</h3>
-                    </div>
-                    <span className="shrink-0 rounded border border-white/10 bg-[#0B172C] px-2 py-0.5 font-mono text-[10px] text-[#28D7FF]">
-                      res: {ds.spatial_resolution}
-                    </span>
-                  </div>
-                  <p className="text-[#C8D6E8]">{ds.source_organization}</p>
-                  <div className="flex flex-wrap gap-3 font-mono text-[11px] text-[#7E95B3]">
-                    <span>Date: {ds.dataset_date}</span>
-                    <span>Module: {ds.module}</span>
-                    <span>Licence: {ds.licence}</span>
-                  </div>
-                  {ds.record_counts && (
-                    <div className="flex flex-wrap gap-2 border-t border-white/10 pt-2 font-mono text-[10px] text-emerald-300">
-                      <span>Locations: {ds.record_counts.locations}</span>
-                      <span>GW: {ds.record_counts.groundwater}</span>
-                      <span>Env: {ds.record_counts.environmental}</span>
-                      <span>WQ: {ds.record_counts.water_quality}</span>
-                    </div>
-                  )}
-                </article>
-              ))}
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
+                <div className="w-full sm:w-72">
+                  <Input
+                    type="search"
+                    icon={Search}
+                    value={datasetSearch}
+                    onChange={(e) => setDatasetSearch(e.target.value)}
+                    placeholder="Search dataset, publisher, licence..."
+                    aria-label="Search datasets"
+                  />
+                </div>
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Dataset module filter">
+                  {['all', 'geography', 'groundwater', 'scarcity', 'flooding', 'contamination'].map((mod) => (
+                    <button
+                      key={mod}
+                      type="button"
+                      onClick={() => setDatasetModule(mod)}
+                      className={`rounded-sm border px-2.5 py-1 text-[11px] capitalize transition-colors ${
+                        datasetModule === mod
+                          ? 'border-[#62B6C9] bg-[#31566B] text-white'
+                          : 'border-white/15 bg-[#071725] text-[#A6AFB5] hover:text-white'
+                      }`}
+                    >
+                      {mod}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {filteredDatasets.length === 0 ? (
+                <p className="py-6 text-center text-xs text-[#A6AFB5]">
+                  No datasets match your current search or module filter.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 gap-4 text-xs md:grid-cols-2">
+                  {filteredDatasets.map((ds) => {
+                    const compEntries = Object.entries(ds.parameter_completeness || {});
+                    const temporalLabel =
+                      ds.temporal_start && ds.temporal_end
+                        ? `${ds.temporal_start} → ${ds.temporal_end}`
+                        : ds.observed_range?.min_date && ds.observed_range?.max_date
+                        ? `${ds.observed_range.min_date} → ${ds.observed_range.max_date}`
+                        : ds.dataset_date;
+                    return (
+                      <article key={ds.id} className="space-y-2.5 rounded border border-white/10 bg-[#050C1A] p-4">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <Database className="h-4 w-4 shrink-0 text-[#28D7FF]" />
+                            <h3 className="font-medium text-[#F4F8FF]">{ds.name}</h3>
+                          </div>
+                          <span className="shrink-0 rounded border border-white/10 bg-[#0B172C] px-2 py-0.5 font-mono text-[10px] text-[#28D7FF]">
+                            res: {ds.spatial_resolution}
+                          </span>
+                        </div>
+                        <p className="text-[#C8D6E8]">{ds.source_organization}</p>
+                        <div className="grid grid-cols-2 gap-1.5 font-mono text-[11px] text-[#A6AFB5]">
+                          <span>Window: {temporalLabel}</span>
+                          <span>Latest: {ds.dataset_date}</span>
+                          <span>Cadence: {ds.update_frequency || 'Archived'}</span>
+                          <span>Module: {ds.module}</span>
+                        </div>
+                        <p className="font-mono text-[10px] text-[#7E95B3]">
+                          Licence: {ds.licence}
+                        </p>
+                        {ds.notes && <p className="text-[11px] text-[#A6AFB5]">{ds.notes}</p>}
+                        {compEntries.length > 0 && (
+                          <div className="space-y-1.5 border-t border-white/10 pt-2">
+                            <span className="block font-mono text-[10px] uppercase tracking-wider text-[#62B6C9]">
+                              Parameter Completeness
+                            </span>
+                            <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
+                              {compEntries.map(([paramKey, pct]) => (
+                                <div key={paramKey} className="space-y-0.5">
+                                  <div className="flex justify-between font-mono text-[10px] text-[#C8D6E8]">
+                                    <span>{paramKey}</span>
+                                    <span>{pct}%</span>
+                                  </div>
+                                  <div className="h-1 w-full overflow-hidden rounded bg-white/10">
+                                    <div
+                                      className="h-full bg-[#62B6C9]"
+                                      style={{ width: `${Math.min(100, Math.max(0, Number(pct) || 0))}%` }}
+                                    />
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-2">
+                          {ds.record_counts && (
+                            <div className="flex flex-wrap gap-2 font-mono text-[10px] text-emerald-300">
+                              <span>Locations: {ds.record_counts.locations}</span>
+                              <span>GW: {ds.record_counts.groundwater}</span>
+                              <span>Env: {ds.record_counts.environmental}</span>
+                              <span>WQ: {ds.record_counts.water_quality}</span>
+                            </div>
+                          )}
+                          {ds.source_url && (
+                            <a
+                              href={ds.source_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 font-mono text-[10px] text-[#62B6C9] hover:underline"
+                            >
+                              Source Portal
+                              <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                            </a>
+                          )}
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           ) : (
             <dl className="grid grid-cols-1 gap-4 text-xs sm:grid-cols-2">

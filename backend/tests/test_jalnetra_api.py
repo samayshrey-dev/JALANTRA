@@ -1244,6 +1244,261 @@ def test_real_city_endpoints_never_leak_seeded_mock_predictions(seed_domain_data
     assert len(export_mock.json()['predictions']) == 1
 
 
+def test_phase5a_dataset_temporal_metadata_and_completeness():
+    from importlib import import_module
+    from django.apps import apps
+    from django.contrib.gis.geos import MultiPolygon, Polygon as GeosPolygon
+
+    mig = import_module('apps.locations.migrations.0003_datasetsource_temporal_metadata')
+    tn_src = DatasetSource.objects.create(
+        name='TN SW GW Ground Water Quality Manual Half-Yearly (Chennai)',
+        module='contamination',
+        source_organization='TN SW GW via NWIC',
+        dataset_date=datetime.date(2025, 12, 31),
+        spatial_resolution='station',
+        licence='other-nc',
+        is_mock=False,
+    )
+    cpcb_src = DatasetSource.objects.create(
+        name='CPCB NWMP Surface Water Quality Manual (Chennai, 2021-2025)',
+        module='contamination',
+        source_organization='CPCB via NWIC',
+        dataset_date=datetime.date(2025, 12, 31),
+        spatial_resolution='station',
+        licence='other-open',
+        is_mock=False,
+    )
+    mig.backfill_temporal_metadata(apps, None)
+    tn_src.refresh_from_db()
+    cpcb_src.refresh_from_db()
+
+    assert tn_src.dataset_date == datetime.date(2023, 7, 13)
+    assert tn_src.temporal_start == datetime.date(1972, 8, 1)
+    assert tn_src.temporal_end == datetime.date(2023, 7, 13)
+    assert cpcb_src.dataset_date == datetime.date(2021, 12, 3)
+
+    st = Location.objects.create(
+        name='TN WQ Probe',
+        code='WQ-TN-TEST-1',
+        location_type='station',
+        city='Chennai',
+        centroid=Point(80.25, 13.02, srid=4326),
+        dataset_source=tn_src,
+        is_mock=False,
+    )
+    WaterQualityData.objects.create(
+        location=st,
+        dataset_source=tn_src,
+        sampled_at=datetime.datetime(2023, 7, 13, 0, 0, tzinfo=datetime.timezone.utc),
+        spatial_resolution='station',
+        ph=Decimal('7.40'),
+        tds_mg_l=Decimal('620.00'),
+        fecal_coliform_cfu=None,
+        is_mock=False,
+    )
+    WaterQualityData.objects.create(
+        location=st,
+        dataset_source=tn_src,
+        sampled_at=datetime.datetime(2022, 1, 10, 0, 0, tzinfo=datetime.timezone.utc),
+        spatial_resolution='station',
+        ph=Decimal('7.20'),
+        tds_mg_l=None,
+        fecal_coliform_cfu=None,
+        is_mock=False,
+    )
+
+    cli = APIClient()
+    res = cli.get('/api/v1/locations/datasets/?module=contamination')
+    assert res.status_code == 200
+    rows = res.json()['results']
+    tn_row = next(r for r in rows if r['id'] == str(tn_src.id))
+    assert tn_row['temporal_start'] == '1972-08-01'
+    assert tn_row['temporal_end'] == '2023-07-13'
+    assert tn_row['parameter_completeness']['ph'] == 100.0
+    assert tn_row['parameter_completeness']['tds_mg_l'] == 50.0
+    assert tn_row['parameter_completeness']['fecal_coliform_cfu'] == 0.0
+    assert tn_row['observed_range'] == {'min_date': '2022-01-10', 'max_date': '2023-07-13'}
+
+
+def test_phase5a_cgwb_station_alias_grouping_preserves_original_ids():
+    src = DatasetSource.objects.create(
+        name='CGWB Ground Water Level Manual Quarterly (Chennai)',
+        module='groundwater',
+        source_organization='CGWB via NWIC',
+        dataset_date=datetime.date(2025, 1, 30),
+        spatial_resolution='station',
+        licence='other-open',
+        is_mock=False,
+    )
+    st_a = Location.objects.create(
+        name='Adyar (CGWB Well)',
+        code='CGWB-ADYAR',
+        location_type='station',
+        city='Chennai',
+        centroid=Point(80.257, 13.006, srid=4326),
+        supported_modules=['groundwater'],
+        dataset_source=src,
+        is_mock=False,
+    )
+    st_b = Location.objects.create(
+        name='ADAYAR_1 (CGWB Well)',
+        code='CGWB-ADAYAR_1',
+        location_type='station',
+        city='Chennai',
+        centroid=Point(80.258, 13.007, srid=4326),
+        supported_modules=['groundwater'],
+        dataset_source=src,
+        is_mock=False,
+    )
+    GroundwaterData.objects.create(
+        location=st_a,
+        dataset_source=src,
+        recorded_at=datetime.datetime(2023, 5, 15, 0, 0, tzinfo=datetime.timezone.utc),
+        spatial_resolution='station',
+        water_table_depth_m=Decimal('6.000'),
+        is_mock=False,
+    )
+    GroundwaterData.objects.create(
+        location=st_b,
+        dataset_source=src,
+        recorded_at=datetime.datetime(2024, 5, 15, 0, 0, tzinfo=datetime.timezone.utc),
+        spatial_resolution='station',
+        water_table_depth_m=Decimal('8.000'),
+        is_mock=False,
+    )
+
+    cli = APIClient()
+    res = cli.get('/api/v1/groundwater/measurements/')
+    assert res.status_code == 200
+    js = res.json()
+
+    # Original station identifiers preserved untouched
+    names = {c['location_name'] for c in js['comparisons']}
+    assert names == {'Adyar (CGWB Well)', 'ADAYAR_1 (CGWB Well)'}
+    assert all(c['alias_group_id'] == 'cgwb-adyar' for c in js['comparisons'])
+
+    adyar_group = next(g for g in js['alias_groups'] if g['alias_group_id'] == 'cgwb-adyar')
+    assert adyar_group['is_aliased_group'] is True
+    assert adyar_group['member_station_count'] == 2
+    assert adyar_group['observation_count'] == 2
+    assert adyar_group['net_observed_change_m'] == 2.0
+    assert adyar_group['identifiers_preserved'] is True
+
+
+def test_phase5a_location_profile_and_two_location_comparison():
+    from django.contrib.gis.geos import MultiPolygon, Polygon as GeosPolygon
+
+    src = DatasetSource.objects.create(
+        name='GCC Test GIS Source',
+        module='flooding',
+        source_organization='GCC',
+        dataset_date=datetime.date(2023, 6, 1),
+        spatial_resolution='ward',
+        licence='Open',
+        is_mock=False,
+    )
+    poly_a = MultiPolygon(
+        GeosPolygon(((80.24, 13.00), (80.26, 13.00), (80.26, 13.02), (80.24, 13.02), (80.24, 13.00))),
+        srid=4326,
+    )
+    poly_b = MultiPolygon(
+        GeosPolygon(((80.26, 13.00), (80.28, 13.00), (80.28, 13.02), (80.26, 13.02), (80.26, 13.00))),
+        srid=4326,
+    )
+    ward_a = Location.objects.create(
+        name='Ward 170 Kotturpuram',
+        code='GCC-W-170',
+        location_type='ward',
+        city='Chennai',
+        boundary=poly_a,
+        centroid=Point(80.25, 13.01, srid=4326),
+        area_sq_km=Decimal('2.0000'),
+        elevation_m=Decimal('3.20'),
+        supported_modules=['flooding'],
+        dataset_source=src,
+        is_mock=False,
+    )
+    ward_b = Location.objects.create(
+        name='Ward 175 Velachery',
+        code='GCC-W-175',
+        location_type='ward',
+        city='Chennai',
+        boundary=poly_b,
+        centroid=Point(80.27, 13.01, srid=4326),
+        area_sq_km=Decimal('3.0000'),
+        elevation_m=Decimal('6.50'),
+        supported_modules=['flooding'],
+        dataset_source=src,
+        is_mock=False,
+    )
+    EnvironmentalData.objects.create(
+        location=ward_a,
+        dataset_source=src,
+        recorded_at=datetime.datetime(2023, 6, 1, 0, 0, tzinfo=datetime.timezone.utc),
+        spatial_resolution='ward',
+        drainage_capacity_index=Decimal('0.420'),
+        source_reference='SWD:120segs/4500m|HS:4|CFLOWS_HI_KM2:0.500',
+        is_mock=False,
+    )
+    EnvironmentalData.objects.create(
+        location=ward_b,
+        dataset_source=src,
+        recorded_at=datetime.datetime(2023, 6, 1, 0, 0, tzinfo=datetime.timezone.utc),
+        spatial_resolution='ward',
+        drainage_capacity_index=Decimal('0.680'),
+        source_reference='SWD:200segs/9000m|HS:1|CFLOWS_HI_KM2:0.150',
+        is_mock=False,
+    )
+    st_inside = Location.objects.create(
+        name='Kotturpuram (CGWB Well)',
+        code='CGWB-KOTTUR',
+        location_type='station',
+        city='Chennai',
+        centroid=Point(80.251, 13.011, srid=4326),
+        supported_modules=['groundwater'],
+        dataset_source=src,
+        is_mock=False,
+    )
+    GroundwaterData.objects.create(
+        location=st_inside,
+        dataset_source=src,
+        recorded_at=datetime.datetime(2025, 1, 20, 0, 0, tzinfo=datetime.timezone.utc),
+        spatial_resolution='station',
+        water_table_depth_m=Decimal('5.400'),
+        is_mock=False,
+    )
+
+    cli = APIClient()
+    bad_profile = cli.get('/api/v1/locations/not-a-uuid/profile/')
+    assert bad_profile.status_code == 400
+
+    prof = cli.get(f'/api/v1/locations/{ward_a.id}/profile/')
+    assert prof.status_code == 200
+    pjs = prof.json()
+    assert pjs['terrain_and_infrastructure']['drain_length_km'] == 4.5
+    assert pjs['terrain_and_infrastructure']['historical_hotspot_count'] == 4
+    assert pjs['terrain_and_infrastructure']['is_real_time_forecast'] is False
+    assert pjs['scarcity_resolution_notice']['ward_level_available'] is False
+    assert len(pjs['nearby_monitoring_stations']['groundwater']) == 1
+    assert pjs['nearby_monitoring_stations']['groundwater'][0]['spatial_relation'] == 'inside_boundary'
+
+    bad_cmp = cli.get('/api/v1/analytics/compare/?location_a=invalid')
+    assert bad_cmp.status_code == 400
+
+    cmp_same = cli.get(f'/api/v1/analytics/compare/?location_a={ward_a.id}&location_b={ward_b.id}')
+    assert cmp_same.status_code == 200
+    cjs = cmp_same.json()
+    assert cjs['comparability']['same_granularity'] is True
+    elev_delta = next(m for m in cjs['comparable_metrics'] if m['key'] == 'elevation_m')
+    assert elev_delta['delta_b_minus_a'] == 3.3
+
+    cmp_mixed = cli.get(f'/api/v1/analytics/compare/?location_a={ward_a.id}&location_b={st_inside.id}')
+    assert cmp_mixed.status_code == 200
+    mjs = cmp_mixed.json()
+    assert mjs['comparability']['same_granularity'] is False
+    assert mjs['comparable_metrics'] == []
+
+
 
 
 

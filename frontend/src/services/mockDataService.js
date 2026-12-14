@@ -512,6 +512,10 @@ export const mockDataService = {
         {
           location_id: '22222222-2222-4222-8222-222222222201',
           location_name: 'Observation Station Alpha (Mock)',
+          alias_group_id: 'mock-alpha',
+          canonical_station_name: 'Observation Station Alpha (Mock Cluster)',
+          is_aliased_group: false,
+          grouped_raw_names: ['Observation Station Alpha (Mock)'],
           resolution: 'station',
           latest_depth_m: 9.9,
           pre_monsoon_m: 11.8,
@@ -520,6 +524,30 @@ export const mockDataService = {
           risk_level: 'high',
         },
       ],
+      alias_groups: [
+        {
+          alias_group_id: 'mock-alpha-cluster',
+          canonical_station_name: 'Reference Observation Cluster (Mock)',
+          is_aliased_group: true,
+          member_station_count: 2,
+          member_stations: [
+            { location_id: '22222222-2222-4222-8222-222222222201', code: 'STN-GW-01', location_name: 'Observation Station Alpha (Mock)', raw_station_label: 'Observation Station Alpha (Mock)' },
+            { location_id: '22222222-2222-4222-8222-222222222202', code: 'STN-GW-02', location_name: 'Observation Station Beta (Mock)', raw_station_label: 'Observation Station Beta (Mock)' },
+          ],
+          grouped_raw_names: ['Observation Station Alpha (Mock)', 'Observation Station Beta (Mock)'],
+          observation_count: 6,
+          earliest_recorded_at: '2026-07-01',
+          latest_recorded_at: '2026-12-01',
+          latest_depth_m: 9.9,
+          min_depth_m: 8.6,
+          max_depth_m: 11.8,
+          median_depth_m: 10.1,
+          net_observed_change_m: 1.3,
+          identifiers_preserved: true,
+          series: [],
+        },
+      ],
+      alias_policy: 'Original station identifiers preserved untouched; mock fallback alias grouping.',
       is_mock: true,
       data_source: 'mock',
       provenance: MOCK_PROVENANCE,
@@ -736,6 +764,180 @@ export const mockDataService = {
     return {
       count: MOCK_ALERTS.length,
       results: MOCK_ALERTS.map((a) => ({ ...a })),
+      is_mock: true,
+      data_source: 'mock',
+    };
+  },
+
+  async getDatasets(params = {}) {
+    const mockDatasets = [
+      {
+        id: 'mock-ds-1',
+        name: 'JALNETRA Mock Reference Dataset',
+        module: 'geography',
+        source_organization: MOCK_PROVENANCE.source,
+        source_url: '',
+        dataset_date: MOCK_PROVENANCE.date,
+        temporal_start: '2026-07-01',
+        temporal_end: '2026-12-07',
+        update_frequency: 'Synthetic Offline Placeholder',
+        last_synced_at: '2026-12-07T00:00:00Z',
+        observed_range: { min_date: '2026-07-01', max_date: '2026-12-07' },
+        parameter_completeness: { ph: 100, tds_mg_l: 100, nitrate_mg_l: 100 },
+        spatial_resolution: 'zone',
+        licence: MOCK_PROVENANCE.licence,
+        is_mock: true,
+        notes: 'Displayed only when backend API is unavailable or inside Vitest offline mode.',
+        record_counts: {
+          locations: MOCK_LOCATIONS.length,
+          groundwater: 6,
+          environmental: 6,
+          water_quality: 3,
+        },
+      },
+    ];
+    const mod = params.module;
+    const filtered = mod && mod !== 'all' ? mockDatasets.filter((d) => d.module === mod) : mockDatasets;
+    return {
+      count: filtered.length,
+      include_mock: true,
+      is_mock: true,
+      results: filtered,
+    };
+  },
+
+  async getLocationProfile(locationId) {
+    const loc = MOCK_LOCATIONS.find((l) => l.id === locationId) || MOCK_LOCATIONS[0];
+    const flood = MOCK_FLOOD_FACTORS.find((f) => f.location_id === loc.id);
+    return {
+      location: {
+        ...loc,
+        area_sq_km: 12.4,
+        elevation_tier: loc.elevation_m < 5 ? 'Low-Lying (< 5m MSL)' : 'Moderate Elevation (5–10m MSL)',
+        has_geometry: false,
+        parent: null,
+        child_wards_count: 0,
+        dataset_source: MOCK_PROVENANCE.source,
+        dataset_date: MOCK_PROVENANCE.date,
+        licence: MOCK_PROVENANCE.licence,
+      },
+      terrain_and_infrastructure: flood
+        ? {
+            spatial_resolution: flood.resolution,
+            recorded_at: '2026-12-07',
+            area_sq_km: 12.4,
+            elevation_m: flood.elevation_m,
+            elevation_tier: flood.elevation_m < 5 ? 'Low-Lying (< 5m MSL)' : 'Moderate Elevation (5–10m MSL)',
+            slope_deg: flood.slope_deg,
+            drainage_capacity_index: flood.drainage_capacity_index,
+            drain_segments_count: 84,
+            drain_length_km: 18.2,
+            drainage_density_km_per_sq_km: 1.47,
+            cflows_high_hazard_sq_km: 1.8,
+            cflows_hazard_overlap_pct: 14.5,
+            historical_hotspot_count: 5,
+            source_reference: 'MOCK-SWD',
+            is_real_time_forecast: false,
+            observation_only: true,
+            risk_score: null,
+            provenance: MOCK_PROVENANCE,
+          }
+        : null,
+      groundwater_station:
+        loc.location_type === 'station'
+          ? {
+              location_id: loc.id,
+              code: loc.code,
+              location_name: loc.name,
+              latest_depth_m: 9.9,
+              median_depth_m: 10.1,
+              min_depth_m: 8.6,
+              max_depth_m: 11.8,
+              net_observed_change_m: 1.3,
+              observation_count: 6,
+              earliest_recorded_at: '2026-07-01',
+              latest_recorded_at: '2026-12-01',
+              series: MOCK_GROUNDWATER_SERIES.default,
+            }
+          : null,
+      water_quality_station: null,
+      nearby_monitoring_stations: {
+        spatial_resolution: 'station',
+        search_radius_km: 5.0,
+        note: 'Offline mock fallback point station references.',
+        groundwater: [
+          {
+            location_id: '22222222-2222-4222-8222-222222222201',
+            location_name: 'Observation Station Alpha (Mock)',
+            latest_depth_m: 9.9,
+            latest_recorded_at: '2026-12-01',
+            spatial_relation: 'nearby_within_5km',
+            distance_km: 1.8,
+            resolution_note: 'Point monitoring station only; not a ward-wide mean.',
+          },
+        ],
+        water_quality: [],
+      },
+      scarcity_resolution_notice: {
+        ward_level_available: false,
+        applicable_resolution: 'city',
+        note: 'Water scarcity applies strictly at city / six-reservoir macro resolution.',
+      },
+      limitations: [
+        'Offline mock fallback dataset displayed because backend API is unreachable.',
+      ],
+      is_mock: true,
+      data_source: 'mock',
+    };
+  },
+
+  async compareLocations(locationAId, locationBId) {
+    const profA = await this.getLocationProfile(locationAId);
+    const profB = await this.getLocationProfile(locationBId);
+    const same = profA.location.location_type === profB.location.location_type;
+    const comparable_metrics = [];
+    if (same && profA.terrain_and_infrastructure && profB.terrain_and_infrastructure) {
+      comparable_metrics.push(
+        {
+          key: 'elevation_m',
+          label: 'Mean Elevation',
+          unit: 'm MSL',
+          value_a: profA.terrain_and_infrastructure.elevation_m,
+          value_b: profB.terrain_and_infrastructure.elevation_m,
+          delta_b_minus_a: Number(
+            (
+              profB.terrain_and_infrastructure.elevation_m -
+              profA.terrain_and_infrastructure.elevation_m
+            ).toFixed(2)
+          ),
+        },
+        {
+          key: 'drainage_capacity_index',
+          label: 'Structural Drainage Indicator',
+          unit: '0–1 index',
+          value_a: profA.terrain_and_infrastructure.drainage_capacity_index,
+          value_b: profB.terrain_and_infrastructure.drainage_capacity_index,
+          delta_b_minus_a: Number(
+            (
+              profB.terrain_and_infrastructure.drainage_capacity_index -
+              profA.terrain_and_infrastructure.drainage_capacity_index
+            ).toFixed(3)
+          ),
+        }
+      );
+    }
+    return {
+      comparability: {
+        same_granularity: same,
+        granularity_a: profA.location.location_type,
+        granularity_b: profB.location.location_type,
+        note: same
+          ? 'Offline mock comparison at identical spatial granularity.'
+          : 'Different spatial granularities selected; raw side-by-side profiles preserved.',
+      },
+      location_a: profA,
+      location_b: profB,
+      comparable_metrics,
       is_mock: true,
       data_source: 'mock',
     };

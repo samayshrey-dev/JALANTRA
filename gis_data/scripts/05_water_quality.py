@@ -184,7 +184,10 @@ def main():
             defaults={
                 'source_organization': 'Tamil Nadu SW GW Data Centre via NWIC',
                 'source_url': TN_GWQ_URL,
-                'dataset_date': datetime.date(2025, 12, 31),
+                'dataset_date': datetime.date(2023, 7, 13),
+                'temporal_start': datetime.date(1972, 8, 1),
+                'temporal_end': datetime.date(2023, 7, 13),
+                'update_frequency': 'Half-Yearly (Manual)',
                 'spatial_resolution': 'station',
                 'licence': 'other-nc (Non-Commercial Government Open Data on NWIC)',
                 'is_mock': False,
@@ -197,7 +200,10 @@ def main():
             defaults={
                 'source_organization': 'Central Pollution Control Board (CPCB) via NWIC',
                 'source_url': CPCB_CHEM_URL,
-                'dataset_date': datetime.date(2025, 12, 31),
+                'dataset_date': datetime.date(2021, 12, 3),
+                'temporal_start': datetime.date(2021, 1, 6),
+                'temporal_end': datetime.date(2021, 12, 3),
+                'update_frequency': 'Periodic (Manual)',
                 'spatial_resolution': 'station',
                 'licence': 'other-open',
                 'is_mock': False,

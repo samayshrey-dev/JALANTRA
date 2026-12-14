@@ -122,11 +122,26 @@ export default function GroundwaterPage() {
   const stats = data?.descriptive_stats || {};
   const rainCorr = data?.rainfall_correlation || {};
   const comparisons = data?.comparisons || [];
+  const aliasGroups = (data?.alias_groups || []).filter((g) => g.is_aliased_group);
   const trend = data?.trend || [];
   const rainOverlapTrend = trend.filter((t) => t.rainfall_mm !== null && t.rainfall_mm !== undefined);
 
   const comparisonColumns = [
-    { key: 'location_name', label: 'Station', sortable: true },
+    {
+      key: 'location_name',
+      label: 'Station',
+      sortable: true,
+      render: (r) => (
+        <div>
+          <span className="text-white">{r.location_name}</span>
+          {r.is_aliased_group && r.canonical_station_name && (
+            <span className="block font-mono text-[10px] text-[#62B6C9]">
+              Cluster: {r.canonical_station_name}
+            </span>
+          )}
+        </div>
+      ),
+    },
     {
       key: 'latest_depth_m',
       label: 'Latest (m bgl)',
@@ -292,6 +307,7 @@ export default function GroundwaterPage() {
             { key: 'trends', label: 'Depth & Seasonal Trends' },
             { key: 'multi', label: 'Multi-Station Overlay', count: compareIds.length || multiStationChart.series.length },
             { key: 'comparisons', label: 'Station Statistics Table', count: comparisons.length },
+            { key: 'aliases', label: 'Alias Clusters', count: aliasGroups.length },
           ]}
         />
         {data.provenance?.source && (
@@ -405,6 +421,80 @@ export default function GroundwaterPage() {
             />
           </ChartCard>
         </div>
+      ) : activeTab === 'aliases' ? (
+        <ChartCard
+          title="CGWB Station Alias Clusters (Identifiers Preserved)"
+          subtitle={
+            data?.alias_policy ||
+            'Groups variant CGWB station spellings across historical CSV snapshots without modifying raw PostGIS station names or records.'
+          }
+          badge={`${aliasGroups.length} multi-spelling cluster(s)`}
+        >
+          {aliasGroups.length === 0 ? (
+            <EmptyState
+              title="No multi-spelling alias groups in this window"
+              description="Switch to the All timeframe to inspect grouped CGWB well clusters across 1996–2025."
+            />
+          ) : (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              {aliasGroups.map((grp) => (
+                <article
+                  key={grp.alias_group_id}
+                  className="space-y-3 rounded-sm border border-white/12 bg-[#071725] p-4 text-xs"
+                >
+                  <div className="flex items-start justify-between gap-2 border-b border-white/10 pb-2">
+                    <div>
+                      <h3 className="font-medium text-white">{grp.canonical_station_name}</h3>
+                      <p className="font-mono text-[10px] text-[#A6AFB5]">
+                        {grp.earliest_recorded_at} → {grp.latest_recorded_at} · {grp.observation_count} readings
+                      </p>
+                    </div>
+                    <span className="rounded-sm border border-[#62B6C9]/40 bg-[#102A3A] px-2 py-0.5 font-mono text-[10px] text-[#62B6C9]">
+                      {grp.member_station_count} raw IDs
+                    </span>
+                  </div>
+
+                  <dl className="grid grid-cols-4 gap-2 font-mono text-[11px]">
+                    <div>
+                      <dt className="text-[10px] text-[#A6AFB5]">Latest</dt>
+                      <dd className="text-white">{grp.latest_depth_m}m</dd>
+                    </div>
+                    <div>
+                      <dt className="text-[10px] text-[#A6AFB5]">Min</dt>
+                      <dd className="text-white">{grp.min_depth_m}m</dd>
+                    </div>
+                    <div>
+                      <dt className="text-[10px] text-[#A6AFB5]">Median</dt>
+                      <dd className="text-[#62B6C9]">{grp.median_depth_m}m</dd>
+                    </div>
+                    <div>
+                      <dt className="text-[10px] text-[#A6AFB5]">Max</dt>
+                      <dd className="text-white">{grp.max_depth_m}m</dd>
+                    </div>
+                  </dl>
+
+                  <div className="space-y-1.5 border-t border-white/10 pt-2">
+                    <span className="block text-[10px] uppercase tracking-wider text-[#A6AFB5]">
+                      Preserved Raw Station Identifiers
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {grp.member_stations.map((st) => (
+                        <button
+                          key={st.location_id}
+                          type="button"
+                          onClick={() => setSelectedLocationId(st.location_id)}
+                          className="rounded-sm border border-white/15 bg-[#102A3A] px-2 py-1 font-mono text-[10px] text-[#F4F1EA] hover:border-[#62B6C9]"
+                        >
+                          {st.raw_station_label} ({st.code})
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </ChartCard>
       ) : (
         <ChartCard
           title={isMock ? 'Cross-Location Depth Comparison (Mock)' : 'CGWB Station Descriptive Statistics'}

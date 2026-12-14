@@ -41,6 +41,7 @@ export default function Sidebar({ isOpen, onClose }) {
         label: 'INTELLIGENCE',
         children: [
           { value: '/map', label: 'Risk Map', icon: MapsGlobal01Icon },
+          { value: '/compare', label: 'Compare Locations', icon: Analytics01Icon },
           { value: '/groundwater', label: 'Groundwater', icon: DropletsIcon },
           {
             value: '/scarcity',
@@ -102,9 +103,8 @@ export default function Sidebar({ isOpen, onClose }) {
       </AnimatePresence>
       <aside
         aria-label="Primary navigation"
-        className={`fixed inset-y-0 left-0 z-40 flex w-[264px] flex-col border-r border-white/10 bg-[#071725] transition-transform duration-200 lg:static lg:translate-x-0 ${
-          isOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
+        className={`fixed inset-y-0 left-0 z-40 flex w-[264px] flex-col border-r border-white/10 bg-[#071725] transition-transform duration-200 lg:static lg:translate-x-0 ${isOpen ? 'translate-x-0' : '-translate-x-full'
+          }`}
       >
         <div className="flex h-14 items-center justify-between border-b border-white/10 px-4">
           <Link to="/" onClick={onClose} className="flex items-center gap-2.5">

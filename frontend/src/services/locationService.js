@@ -37,7 +37,22 @@ export const locationService = {
   listDatasets(params = {}) {
     return requestWithMockFallback(
       () => apiClient.get('/locations/datasets/', { params }),
-      async () => ({ count: 0, include_mock: true, results: [], is_mock: true })
+      () => mockDataService.getDatasets(params)
+    );
+  },
+  getProfile(locationId, params = {}) {
+    return requestWithMockFallback(
+      () => apiClient.get(`/locations/${locationId}/profile/`, { params }),
+      () => mockDataService.getLocationProfile(locationId)
+    );
+  },
+  compareLocations(locationAId, locationBId, params = {}) {
+    return requestWithMockFallback(
+      () =>
+        apiClient.get('/analytics/compare/', {
+          params: { location_a: locationAId, location_b: locationBId, ...params },
+        }),
+      () => mockDataService.compareLocations(locationAId, locationBId)
     );
   },
 };

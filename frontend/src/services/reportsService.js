@@ -17,12 +17,7 @@ export const reportsService = {
   getProvenance(params = {}) {
     return requestWithMockFallback(
       () => apiClient.get('/analytics/provenance/', { params }),
-      async () => ({
-        count: 0,
-        include_mock: true,
-        is_mock: true,
-        results: [],
-      })
+      () => mockDataService.getDatasets(params)
     );
   },
   exportReport(params = {}) {

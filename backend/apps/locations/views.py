@@ -1,11 +1,14 @@
 import json
 from django.conf import settings
 from django.contrib.gis.geos import Polygon
-from django.db.models import BooleanField, Case, Count, Q, Value, When
+from django.db.models import BooleanField, Case, Count, Max, Min, Q, Value, When
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.analytics.models import EnvironmentalData
+from apps.contamination.models import WaterQualityData
+from apps.groundwater.models import GroundwaterData
 from jalnetra_backend.exceptions import api_error_response
 from jalnetra_backend.pagination import JalnetraPagination
 from jalnetra_backend.validators import (
@@ -18,11 +21,12 @@ from jalnetra_backend.validators import (
 )
 from .geo_utils import annotate_readonly_geojson
 from .models import DatasetSource, Location
+from .profiles import build_location_profile
 from .serializers import DatasetSourceSerializer, LocationSerializer
 
 
 class DatasetSourceListView(APIView):
-    """Expose the complete verified DatasetSource provenance registry with record counts."""
+    """Expose the verified DatasetSource registry with temporal metadata & parameter completeness."""
 
     def get(self, request):
         module = validate_enum_param(
@@ -46,8 +50,58 @@ class DatasetSourceListView(APIView):
         if module and module != 'all':
             qs = qs.filter(module=module)
 
+        ds_list = list(qs)
+        ds_ids = [ds.id for ds in ds_list]
+
+        gw_bounds = {
+            row['dataset_source_id']: row
+            for row in GroundwaterData.objects.filter(dataset_source_id__in=ds_ids)
+            .values('dataset_source_id')
+            .annotate(
+                min_dt=Min('recorded_at'),
+                max_dt=Max('recorded_at'),
+                total=Count('id'),
+                depth_nn=Count('id', filter=Q(water_table_depth_m__isnull=False)),
+                extraction_nn=Count('id', filter=Q(extraction_rate_mld__isnull=False)),
+                recharge_nn=Count('id', filter=Q(recharge_estimate_mm__isnull=False)),
+            )
+        }
+        env_bounds = {
+            row['dataset_source_id']: row
+            for row in EnvironmentalData.objects.filter(dataset_source_id__in=ds_ids)
+            .values('dataset_source_id')
+            .annotate(
+                min_dt=Min('recorded_at'),
+                max_dt=Max('recorded_at'),
+                total=Count('id'),
+                rain_nn=Count('id', filter=Q(rainfall_mm__isnull=False)),
+                drain_nn=Count('id', filter=Q(drainage_capacity_index__isnull=False)),
+                supply_nn=Count('id', filter=Q(water_supply_mld__isnull=False)),
+                slope_nn=Count('id', filter=Q(slope_deg__isnull=False)),
+            )
+        }
+        wq_bounds = {
+            row['dataset_source_id']: row
+            for row in WaterQualityData.objects.filter(dataset_source_id__in=ds_ids)
+            .values('dataset_source_id')
+            .annotate(
+                min_dt=Min('sampled_at'),
+                max_dt=Max('sampled_at'),
+                total=Count('id'),
+                ph_nn=Count('id', filter=Q(ph__isnull=False)),
+                tds_nn=Count('id', filter=Q(tds_mg_l__isnull=False)),
+                turbidity_nn=Count('id', filter=Q(turbidity_ntu__isnull=False)),
+                do_nn=Count('id', filter=Q(dissolved_oxygen_mg_l__isnull=False)),
+                nitrate_nn=Count('id', filter=Q(nitrate_mg_l__isnull=False)),
+                fc_nn=Count('id', filter=Q(fecal_coliform_cfu__isnull=False)),
+            )
+        }
+
+        def _pct(nn, total):
+            return round((nn / total) * 100.0, 1) if total else 0.0
+
         rows = []
-        for ds in qs:
+        for ds in ds_list:
             item = DatasetSourceSerializer(ds).data
             item['record_counts'] = {
                 'locations': ds.location_count,
@@ -55,6 +109,61 @@ class DatasetSourceListView(APIView):
                 'environmental': ds.environmental_count,
                 'water_quality': ds.water_quality_count,
             }
+
+            min_dates = []
+            max_dates = []
+            completeness = {}
+
+            gw_b = gw_bounds.get(ds.id)
+            if gw_b and gw_b['total']:
+                if gw_b['min_dt']:
+                    min_dates.append(gw_b['min_dt'].date())
+                if gw_b['max_dt']:
+                    max_dates.append(gw_b['max_dt'].date())
+                completeness['water_table_depth_m'] = _pct(gw_b['depth_nn'], gw_b['total'])
+                completeness['extraction_rate_mld'] = _pct(gw_b['extraction_nn'], gw_b['total'])
+                completeness['recharge_estimate_mm'] = _pct(gw_b['recharge_nn'], gw_b['total'])
+
+            env_b = env_bounds.get(ds.id)
+            if env_b and env_b['total']:
+                if env_b['min_dt']:
+                    min_dates.append(env_b['min_dt'].date())
+                if env_b['max_dt']:
+                    max_dates.append(env_b['max_dt'].date())
+                if env_b['rain_nn']:
+                    completeness['rainfall_mm'] = _pct(env_b['rain_nn'], env_b['total'])
+                if env_b['drain_nn']:
+                    completeness['drainage_capacity_index'] = _pct(env_b['drain_nn'], env_b['total'])
+                if env_b['supply_nn']:
+                    completeness['water_supply_mld'] = _pct(env_b['supply_nn'], env_b['total'])
+                if env_b['slope_nn']:
+                    completeness['slope_deg'] = _pct(env_b['slope_nn'], env_b['total'])
+
+            wq_b = wq_bounds.get(ds.id)
+            if wq_b and wq_b['total']:
+                if wq_b['min_dt']:
+                    min_dates.append(wq_b['min_dt'].date())
+                if wq_b['max_dt']:
+                    max_dates.append(wq_b['max_dt'].date())
+                completeness['ph'] = _pct(wq_b['ph_nn'], wq_b['total'])
+                completeness['tds_mg_l'] = _pct(wq_b['tds_nn'], wq_b['total'])
+                completeness['nitrate_mg_l'] = _pct(wq_b['nitrate_nn'], wq_b['total'])
+                completeness['fecal_coliform_cfu'] = _pct(wq_b['fc_nn'], wq_b['total'])
+                completeness['dissolved_oxygen_mg_l'] = _pct(wq_b['do_nn'], wq_b['total'])
+                completeness['turbidity_ntu'] = _pct(wq_b['turbidity_nn'], wq_b['total'])
+
+            obs_min = min(min_dates).isoformat() if min_dates else (str(ds.temporal_start) if ds.temporal_start else str(ds.dataset_date))
+            obs_max = max(max_dates).isoformat() if max_dates else (str(ds.temporal_end) if ds.temporal_end else str(ds.dataset_date))
+            if not item.get('temporal_start'):
+                item['temporal_start'] = obs_min
+            if not item.get('temporal_end'):
+                item['temporal_end'] = obs_max
+
+            item['observed_range'] = {
+                'min_date': obs_min,
+                'max_date': obs_max,
+            }
+            item['parameter_completeness'] = completeness
             rows.append(item)
 
         any_mock = any(item.get('is_mock') for item in rows)
@@ -147,6 +256,33 @@ class LocationDetailView(APIView):
             )
 
         return Response(LocationSerializer(loc).data)
+
+
+class LocationProfileView(APIView):
+    """Ward, zone, or station PostGIS terrain, drainage, flood susceptibility, and monitoring profile."""
+
+    def get(self, request, pk):
+        loc_id = validate_uuid_param(pk, 'location_id')
+        include_mock = validate_bool_param(
+            request.query_params.get('include_mock'), 'include_mock', default=False
+        )
+        try:
+            loc = Location.objects.select_related('parent', 'dataset_source').get(pk=loc_id)
+        except Location.DoesNotExist:
+            return api_error_response(
+                'not_found',
+                'Target location not found.',
+                http_status=status.HTTP_404_NOT_FOUND,
+            )
+
+        if loc.is_mock and not include_mock and Location.objects.filter(city__iexact=loc.city, is_mock=False).exists():
+            return api_error_response(
+                'not_found',
+                'Mock location hidden unless include_mock=true.',
+                http_status=status.HTTP_404_NOT_FOUND,
+            )
+
+        return Response(build_location_profile(loc, include_mock=include_mock))
 
 
 class LocationGeoJSONView(APIView):

@@ -8,6 +8,7 @@ from django.conf import settings
 from django.db.models import Count, Q
 from django.http import HttpResponse
 from django.utils import timezone
+from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -17,9 +18,11 @@ from apps.contamination.models import WaterQualityData
 from apps.groundwater.models import GroundwaterData
 from apps.locations.geo_utils import annotate_readonly_geojson
 from apps.locations.models import DatasetSource, Location
+from apps.locations.profiles import build_location_profile
 from apps.locations.views import DatasetSourceListView
 from apps.ml_engine.models import Prediction
 from apps.ml_engine.serializers import PredictionSerializer
+from jalnetra_backend.exceptions import api_error_response
 from jalnetra_backend.risk_bands import get_risk_band_scale_metadata
 from jalnetra_backend.validators import (
     ALLOWED_LOCATION_TYPES,
@@ -492,6 +495,149 @@ def _baseline_for_prediction(pred):
 
 class AnalyticsProvenanceView(DatasetSourceListView):
     """Complete DatasetSource provenance registry endpoint under /api/v1/analytics/provenance/."""
+
+
+def _build_metric_delta(key, label, unit, val_a, val_b):
+    if val_a is None and val_b is None:
+        return None
+    delta = (
+        round(float(val_b) - float(val_a), 3)
+        if (val_a is not None and val_b is not None)
+        else None
+    )
+    return {
+        'key': key,
+        'label': label,
+        'unit': unit,
+        'value_a': val_a,
+        'value_b': val_b,
+        'delta_b_minus_a': delta,
+    }
+
+
+class LocationCompareView(APIView):
+    """Side-by-side comparison of any two verified PostGIS locations without cross-scale fabrication."""
+
+    def get(self, request):
+        raw_a = request.query_params.get('location_a')
+        raw_b = request.query_params.get('location_b')
+        missing = {}
+        if not raw_a:
+            missing['location_a'] = ['location_a UUID query parameter is required.']
+        if not raw_b:
+            missing['location_b'] = ['location_b UUID query parameter is required.']
+        if missing:
+            raise serializers.ValidationError(missing)
+
+        loc_a_id = validate_uuid_param(raw_a, 'location_a')
+        loc_b_id = validate_uuid_param(raw_b, 'location_b')
+        include_mock = validate_bool_param(
+            request.query_params.get('include_mock'), 'include_mock', default=False
+        )
+
+        locs = {
+            str(loc.id): loc
+            for loc in Location.objects.select_related('parent', 'dataset_source').filter(
+                id__in=[loc_a_id, loc_b_id]
+            )
+        }
+        loc_a = locs.get(loc_a_id)
+        loc_b = locs.get(loc_b_id)
+        if not loc_a or not loc_b:
+            return api_error_response(
+                'not_found',
+                'One or both requested locations were not found.',
+                http_status=status.HTTP_404_NOT_FOUND,
+            )
+
+        has_real_city = Location.objects.filter(city__iexact=loc_a.city, is_mock=False).exists()
+        if not include_mock and has_real_city and (loc_a.is_mock or loc_b.is_mock):
+            return api_error_response(
+                'not_found',
+                'Mock comparison targets require include_mock=true when verified city records exist.',
+                http_status=status.HTTP_404_NOT_FOUND,
+            )
+
+        profile_a = build_location_profile(loc_a, include_mock=include_mock)
+        profile_b = build_location_profile(loc_b, include_mock=include_mock)
+        same_granularity = loc_a.location_type == loc_b.location_type
+
+        comparable_metrics = []
+        if same_granularity:
+            terr_a = profile_a.get('terrain_and_infrastructure') or {}
+            terr_b = profile_b.get('terrain_and_infrastructure') or {}
+            if terr_a or terr_b:
+                for key, label, unit in (
+                    ('area_sq_km', 'Administrative Area', 'sq km'),
+                    ('elevation_m', 'Mean Elevation', 'm MSL'),
+                    ('drain_length_km', 'Surveyed SWD Drain Length', 'km'),
+                    ('drainage_density_km_per_sq_km', 'SWD Drainage Density', 'km/sq km'),
+                    ('drainage_capacity_index', 'Structural Drainage Indicator', '0–1 index'),
+                    ('cflows_high_hazard_sq_km', 'CFLOWS High-Hazard Overlap', 'sq km'),
+                    ('cflows_hazard_overlap_pct', 'CFLOWS Overlap Share', '%'),
+                    ('historical_hotspot_count', 'Historical Flood Hotspots (2015/2020)', 'count'),
+                ):
+                    row = _build_metric_delta(key, label, unit, terr_a.get(key), terr_b.get(key))
+                    if row:
+                        comparable_metrics.append(row)
+
+            gw_a = profile_a.get('groundwater_station') or {}
+            gw_b = profile_b.get('groundwater_station') or {}
+            if gw_a or gw_b:
+                for key, label, unit in (
+                    ('latest_depth_m', 'Latest Groundwater Depth', 'm bgl'),
+                    ('median_depth_m', 'Median Groundwater Depth', 'm bgl'),
+                    ('min_depth_m', 'Shallowest Depth Recorded', 'm bgl'),
+                    ('max_depth_m', 'Deepest Depth Recorded', 'm bgl'),
+                    ('net_observed_change_m', 'Net Observed Depth Change', 'm'),
+                    ('observation_count', 'CGWB Observation Count', 'readings'),
+                ):
+                    row = _build_metric_delta(key, label, unit, gw_a.get(key), gw_b.get(key))
+                    if row:
+                        comparable_metrics.append(row)
+
+            wq_a = profile_a.get('water_quality_station') or {}
+            wq_b = profile_b.get('water_quality_station') or {}
+            if wq_a or wq_b:
+                row_cnt = _build_metric_delta(
+                    'sample_count', 'Water-Quality Sample Count', 'samples', wq_a.get('sample_count'), wq_b.get('sample_count')
+                )
+                if row_cnt:
+                    comparable_metrics.append(row_cnt)
+                p_a = wq_a.get('parameters') or {}
+                p_b = wq_b.get('parameters') or {}
+                for field, label, unit in (
+                    ('ph', 'Median pH', 'pH'),
+                    ('tds_mg_l', 'Median TDS', 'mg/L'),
+                    ('nitrate_mg_l', 'Median Nitrate', 'mg/L'),
+                    ('dissolved_oxygen_mg_l', 'Median Dissolved Oxygen', 'mg/L'),
+                ):
+                    va = p_a.get(field, {}).get('median')
+                    vb = p_b.get(field, {}).get('median')
+                    row = _build_metric_delta(f'{field}_median', label, unit, va, vb)
+                    if row:
+                        comparable_metrics.append(row)
+
+        any_mock = bool(loc_a.is_mock or loc_b.is_mock)
+        return Response(
+            {
+                'comparability': {
+                    'same_granularity': same_granularity,
+                    'granularity_a': loc_a.location_type,
+                    'granularity_b': loc_b.location_type,
+                    'note': (
+                        'Direct metric deltas reflect observed records at identical spatial granularity.'
+                        if same_granularity
+                        else 'Different spatial granularities selected; raw location profiles are returned side-by-side without cross-scale interpolation.'
+                    ),
+                },
+                'location_a': profile_a,
+                'location_b': profile_b,
+                'comparable_metrics': comparable_metrics,
+                'is_mock': any_mock,
+                'data_source': 'mock' if any_mock else 'database',
+            }
+        )
 
 
 def _collect_historical_report_rows(city, module, dt_from, dt_to, include_mock=False, per_module_limit=100):
