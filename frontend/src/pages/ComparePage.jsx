@@ -303,23 +303,30 @@ export default function ComparePage() {
         <div className="space-y-6">
           <div
             className={`flex items-start gap-3 rounded-sm border p-4 text-xs ${
-              data.comparability?.same_granularity
+              data.comparability?.is_scientifically_comparable
                 ? 'border-[#62B6C9]/40 bg-[#102A3A] text-[#F4F1EA]'
                 : 'border-amber-400/40 bg-amber-950/30 text-amber-100'
             }`}
           >
-            {data.comparability?.same_granularity ? (
+            {data.comparability?.is_scientifically_comparable ? (
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#62B6C9]" aria-hidden="true" />
             ) : (
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
             )}
-            <div>
+            <div className="space-y-1.5">
               <p className="font-medium text-white">
-                {data.comparability?.same_granularity
+                {data.comparability?.is_scientifically_comparable
                   ? `Comparable Spatial Granularity (${data.comparability.granularity_a} vs ${data.comparability.granularity_b})`
-                  : `Mixed Granularity Warning (${data.comparability?.granularity_a} vs ${data.comparability?.granularity_b})`}
+                  : `Comparability Constraint (${data.comparability?.granularity_a} vs ${data.comparability?.granularity_b})`}
               </p>
-              <p className="mt-0.5 text-[#A6AFB5]">{data.comparability?.note}</p>
+              <p className="text-[#A6AFB5]">{data.comparability?.note}</p>
+              {data.comparability?.incompatibility_reasons?.length > 0 && (
+                <ul className="list-disc space-y-0.5 pl-4 text-[11px] text-amber-200/90">
+                  {data.comparability.incompatibility_reasons.map((reason, idx) => (
+                    <li key={idx}>{reason}</li>
+                  ))}
+                </ul>
+              )}
             </div>
           </div>
 
@@ -331,7 +338,7 @@ export default function ComparePage() {
           {data.comparable_metrics?.length > 0 && (
             <ChartCard
               title="Verified Side-by-Side Metric Comparison"
-              subtitle="Direct PostGIS & historical telemetry comparisons without synthetic interpolation"
+              subtitle="Direct PostGIS & historical telemetry comparisons across matching units, granularity, and observation windows"
               badge={data.is_mock ? 'is_mock: true' : `${data.comparable_metrics.length} metrics`}
             >
               <div className="overflow-x-auto">
@@ -342,7 +349,8 @@ export default function ComparePage() {
                       <th className="py-2 pr-4">Unit</th>
                       <th className="py-2 pr-4">{data.location_a?.location?.name}</th>
                       <th className="py-2 pr-4">{data.location_b?.location?.name}</th>
-                      <th className="py-2">Δ (B − A)</th>
+                      <th className="py-2 pr-4">Δ (B − A)</th>
+                      <th className="py-2">Windows</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/10">
@@ -356,16 +364,41 @@ export default function ComparePage() {
                         <td className="py-2.5 pr-4 font-mono text-[#F4F1EA]">
                           {row.value_b ?? '—'}
                         </td>
-                        <td className="py-2.5 font-mono text-[#62B6C9]">
+                        <td className="py-2.5 pr-4 font-mono text-[#62B6C9]">
                           {row.delta_b_minus_a != null
                             ? `${row.delta_b_minus_a > 0 ? '+' : ''}${row.delta_b_minus_a}`
                             : '—'}
+                        </td>
+                        <td className="py-2.5 font-mono text-[10px] text-[#A6AFB5]">
+                          {row.period_a || '—'} vs {row.period_b || '—'}
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
+            </ChartCard>
+          )}
+
+          {data.comparability?.skipped_comparisons?.length > 0 && (
+            <ChartCard
+              title="Skipped / Non-Comparable Domains"
+              subtitle="Differences intentionally withheld because periods, units, media, or spatial scales are incompatible"
+              badge={`${data.comparability.skipped_comparisons.length} omitted`}
+            >
+              <ul className="space-y-2 text-xs">
+                {data.comparability.skipped_comparisons.map((item, idx) => (
+                  <li
+                    key={`${item.domain}-${idx}`}
+                    className="rounded-sm border border-amber-400/25 bg-[#071725] p-3"
+                  >
+                    <span className="font-mono text-[11px] uppercase text-amber-200">
+                      {item.domain}
+                    </span>
+                    <p className="mt-0.5 text-[#F4F1EA]">{item.reason}</p>
+                  </li>
+                ))}
+              </ul>
             </ChartCard>
           )}
 

@@ -23,16 +23,28 @@ class DatasetSource(models.Model):
         ('grid', 'Grid'),
     ]
 
+    CLASSIFICATION_CHOICES = [
+        ('real', 'Real Observation'),
+        ('derived', 'Derived Product'),
+        ('mock', 'Mock Fixture'),
+    ]
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     name = models.CharField(max_length=150)
     module = models.CharField(max_length=30, choices=MODULE_CHOICES)
     source_organization = models.CharField(max_length=200)
     source_url = models.URLField(blank=True, default='')
     dataset_date = models.DateField()
+    publication_date = models.DateField(null=True, blank=True)
+    source_updated_date = models.DateField(null=True, blank=True)
     temporal_start = models.DateField(null=True, blank=True)
     temporal_end = models.DateField(null=True, blank=True)
     update_frequency = models.CharField(max_length=80, blank=True, default='')
     last_synced_at = models.DateTimeField(null=True, blank=True)
+    geographic_coverage = models.CharField(max_length=180, blank=True, default='')
+    data_classification = models.CharField(
+        max_length=20, choices=CLASSIFICATION_CHOICES, default='real'
+    )
     spatial_resolution = models.CharField(max_length=30, choices=RESOLUTION_CHOICES)
     licence = models.CharField(max_length=120)
     is_mock = models.BooleanField(default=False)

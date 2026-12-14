@@ -35,9 +35,17 @@ class DatasetSourceListView(APIView):
             field_name='module',
             allow_all=True,
         )
+        classification = validate_enum_param(
+            request.query_params.get('classification'),
+            {'real', 'derived', 'mock'},
+            field_name='classification',
+            allow_all=True,
+        )
         include_mock = validate_bool_param(
             request.query_params.get('include_mock'), 'include_mock', default=False
         )
+        search = request.query_params.get('search', '').strip()
+        licence_q = request.query_params.get('licence', '').strip()
 
         qs = DatasetSource.objects.annotate(
             location_count=Count('locations', distinct=True),
@@ -45,10 +53,25 @@ class DatasetSourceListView(APIView):
             environmental_count=Count('environmental_records', distinct=True),
             water_quality_count=Count('water_quality_records', distinct=True),
         )
-        if not include_mock and qs.filter(is_mock=False).exists():
+        if not include_mock and classification != 'mock' and qs.filter(is_mock=False).exists():
             qs = qs.filter(is_mock=False)
         if module and module != 'all':
             qs = qs.filter(module=module)
+        if classification and classification != 'all':
+            if classification == 'mock':
+                qs = qs.filter(Q(data_classification='mock') | Q(is_mock=True))
+            else:
+                qs = qs.filter(data_classification=classification, is_mock=False)
+        if licence_q:
+            qs = qs.filter(licence__icontains=licence_q)
+        if search:
+            qs = qs.filter(
+                Q(name__icontains=search)
+                | Q(source_organization__icontains=search)
+                | Q(geographic_coverage__icontains=search)
+                | Q(licence__icontains=search)
+                | Q(notes__icontains=search)
+            )
 
         ds_list = list(qs)
         ds_ids = [ds.id for ds in ds_list]
@@ -152,17 +175,48 @@ class DatasetSourceListView(APIView):
                 completeness['dissolved_oxygen_mg_l'] = _pct(wq_b['do_nn'], wq_b['total'])
                 completeness['turbidity_ntu'] = _pct(wq_b['turbidity_nn'], wq_b['total'])
 
-            obs_min = min(min_dates).isoformat() if min_dates else (str(ds.temporal_start) if ds.temporal_start else str(ds.dataset_date))
-            obs_max = max(max_dates).isoformat() if max_dates else (str(ds.temporal_end) if ds.temporal_end else str(ds.dataset_date))
-            if not item.get('temporal_start'):
+            obs_min = min(min_dates).isoformat() if min_dates else (str(ds.temporal_start) if ds.temporal_start else None)
+            obs_max = max(max_dates).isoformat() if max_dates else (str(ds.temporal_end) if ds.temporal_end else None)
+            if not item.get('temporal_start') and obs_min:
                 item['temporal_start'] = obs_min
-            if not item.get('temporal_end'):
+            if not item.get('temporal_end') and obs_max:
                 item['temporal_end'] = obs_max
 
+            total_records = (
+                ds.location_count
+                + ds.groundwater_count
+                + ds.environmental_count
+                + ds.water_quality_count
+            )
+            effective_classification = (
+                'mock' if ds.is_mock else (ds.data_classification or 'real')
+            )
+            item['data_classification'] = effective_classification
+            item['geographic_coverage'] = (
+                ds.geographic_coverage
+                or f'Chennai ({ds.spatial_resolution} resolution)'
+            )
+            item['total_record_count'] = total_records
+            item['observation_date_range'] = {
+                'start': item.get('temporal_start') or obs_min,
+                'end': item.get('temporal_end') or obs_max,
+            }
             item['observed_range'] = {
                 'min_date': obs_min,
                 'max_date': obs_max,
             }
+            item['publication_date'] = (
+                ds.publication_date.isoformat() if ds.publication_date else None
+            )
+            item['source_updated_date'] = (
+                ds.source_updated_date.isoformat()
+                if ds.source_updated_date
+                else str(ds.dataset_date)
+            )
+            item['ingested_at'] = item.get('created_at')
+            item['freshness_note'] = (
+                'Pipeline ingestion timestamp (`ingested_at`) reflects database import time only, not source measurement freshness.'
+            )
             item['parameter_completeness'] = completeness
             rows.append(item)
 

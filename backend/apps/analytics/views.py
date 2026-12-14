@@ -1,4 +1,5 @@
 import csv
+import datetime
 import io
 import json
 import logging
@@ -497,14 +498,38 @@ class AnalyticsProvenanceView(DatasetSourceListView):
     """Complete DatasetSource provenance registry endpoint under /api/v1/analytics/provenance/."""
 
 
-def _build_metric_delta(key, label, unit, val_a, val_b):
+def _parse_iso_date(val):
+    if not val:
+        return None
+    try:
+        return datetime.date.fromisoformat(str(val)[:10])
+    except ValueError:
+        return None
+
+
+def _periods_comparable(start_a, end_a, start_b, end_b, max_gap_days=365):
+    """Check whether two observation windows overlap or terminate within max_gap_days."""
+    sa, ea = _parse_iso_date(start_a), _parse_iso_date(end_a)
+    sb, eb = _parse_iso_date(start_b), _parse_iso_date(end_b)
+    if not sa or not ea or not sb or not eb:
+        return False, 'Observation period bounds are missing for one or both locations.'
+    if max(sa, sb) <= min(ea, eb):
+        return True, None
+    gap_days = abs((max(sa, sb) - min(ea, eb)).days)
+    if gap_days <= max_gap_days:
+        return True, None
+    return (
+        False,
+        f'Disjoint observation windows ({sa}..{ea} vs {sb}..{eb}, gap {gap_days} days > {max_gap_days}d).',
+    )
+
+
+def _build_metric_delta(key, label, unit, val_a, val_b, period_a=None, period_b=None):
     if val_a is None and val_b is None:
         return None
-    delta = (
-        round(float(val_b) - float(val_a), 3)
-        if (val_a is not None and val_b is not None)
-        else None
-    )
+    if val_a is None or val_b is None:
+        return None
+    delta = round(float(val_b) - float(val_a), 3)
     return {
         'key': key,
         'label': label,
@@ -512,11 +537,13 @@ def _build_metric_delta(key, label, unit, val_a, val_b):
         'value_a': val_a,
         'value_b': val_b,
         'delta_b_minus_a': delta,
+        'period_a': period_a,
+        'period_b': period_b,
     }
 
 
 class LocationCompareView(APIView):
-    """Side-by-side comparison of any two verified PostGIS locations without cross-scale fabrication."""
+    """Side-by-side comparison enforcing spatial resolution, unit, medium, and period compatibility."""
 
     def get(self, request):
         raw_a = request.query_params.get('location_a')
@@ -563,73 +590,185 @@ class LocationCompareView(APIView):
         same_granularity = loc_a.location_type == loc_b.location_type
 
         comparable_metrics = []
-        if same_granularity:
+        skipped_comparisons = []
+        incompatibility_reasons = []
+        periods_compatible = True
+
+        if not same_granularity:
+            incompatibility_reasons.append(
+                f'Differing spatial granularities ({loc_a.location_type} vs {loc_b.location_type}); '
+                'numeric deltas are withheld rather than interpolated across spatial scales.'
+            )
+        else:
             terr_a = profile_a.get('terrain_and_infrastructure') or {}
             terr_b = profile_b.get('terrain_and_infrastructure') or {}
-            if terr_a or terr_b:
+            loc_meta_a = profile_a.get('location') or {}
+            loc_meta_b = profile_b.get('location') or {}
+
+            # Static physiographic attributes across identical administrative resolution
+            if loc_a.location_type in ('ward', 'zone'):
                 for key, label, unit in (
                     ('area_sq_km', 'Administrative Area', 'sq km'),
                     ('elevation_m', 'Mean Elevation', 'm MSL'),
-                    ('drain_length_km', 'Surveyed SWD Drain Length', 'km'),
-                    ('drainage_density_km_per_sq_km', 'SWD Drainage Density', 'km/sq km'),
-                    ('drainage_capacity_index', 'Structural Drainage Indicator', '0–1 index'),
-                    ('cflows_high_hazard_sq_km', 'CFLOWS High-Hazard Overlap', 'sq km'),
-                    ('cflows_hazard_overlap_pct', 'CFLOWS Overlap Share', '%'),
-                    ('historical_hotspot_count', 'Historical Flood Hotspots (2015/2020)', 'count'),
                 ):
-                    row = _build_metric_delta(key, label, unit, terr_a.get(key), terr_b.get(key))
+                    va = terr_a.get(key) if terr_a.get(key) is not None else loc_meta_a.get(key)
+                    vb = terr_b.get(key) if terr_b.get(key) is not None else loc_meta_b.get(key)
+                    row = _build_metric_delta(key, label, unit, va, vb, 'static', 'static')
                     if row:
                         comparable_metrics.append(row)
+
+            if terr_a and terr_b:
+                t_res_ok = terr_a.get('spatial_resolution') == terr_b.get('spatial_resolution')
+                t_period_ok, t_period_reason = _periods_comparable(
+                    terr_a.get('recorded_at'),
+                    terr_a.get('recorded_at'),
+                    terr_b.get('recorded_at'),
+                    terr_b.get('recorded_at'),
+                )
+                if not t_res_ok:
+                    reason = (
+                        f"Terrain records differ in spatial resolution "
+                        f"({terr_a.get('spatial_resolution')} vs {terr_b.get('spatial_resolution')})."
+                    )
+                    incompatibility_reasons.append(reason)
+                    skipped_comparisons.append({'domain': 'terrain', 'reason': reason})
+                elif not t_period_ok:
+                    periods_compatible = False
+                    incompatibility_reasons.append(t_period_reason)
+                    skipped_comparisons.append({'domain': 'terrain', 'reason': t_period_reason})
+                else:
+                    for key, label, unit in (
+                        ('drain_length_km', 'Surveyed SWD Drain Length', 'km'),
+                        ('drainage_density_km_per_sq_km', 'SWD Drainage Density', 'km/sq km'),
+                        ('drainage_capacity_index', 'Structural Drainage Indicator', '0–1 index'),
+                        ('cflows_high_hazard_sq_km', 'CFLOWS High-Hazard Overlap', 'sq km'),
+                        ('cflows_hazard_overlap_pct', 'CFLOWS Overlap Share', '%'),
+                        ('historical_hotspot_count', 'Historical Flood Hotspots (2015/2020)', 'count'),
+                    ):
+                        row = _build_metric_delta(
+                            key,
+                            label,
+                            unit,
+                            terr_a.get(key),
+                            terr_b.get(key),
+                            terr_a.get('recorded_at'),
+                            terr_b.get('recorded_at'),
+                        )
+                        if row:
+                            comparable_metrics.append(row)
+            elif terr_a or terr_b:
+                reason = 'Only one location has SWD terrain/infrastructure records; incomplete pair skipped.'
+                incompatibility_reasons.append(reason)
+                skipped_comparisons.append({'domain': 'terrain', 'reason': reason})
 
             gw_a = profile_a.get('groundwater_station') or {}
             gw_b = profile_b.get('groundwater_station') or {}
-            if gw_a or gw_b:
-                for key, label, unit in (
-                    ('latest_depth_m', 'Latest Groundwater Depth', 'm bgl'),
-                    ('median_depth_m', 'Median Groundwater Depth', 'm bgl'),
-                    ('min_depth_m', 'Shallowest Depth Recorded', 'm bgl'),
-                    ('max_depth_m', 'Deepest Depth Recorded', 'm bgl'),
-                    ('net_observed_change_m', 'Net Observed Depth Change', 'm'),
-                    ('observation_count', 'CGWB Observation Count', 'readings'),
-                ):
-                    row = _build_metric_delta(key, label, unit, gw_a.get(key), gw_b.get(key))
-                    if row:
-                        comparable_metrics.append(row)
+            if gw_a and gw_b:
+                pa = f"{gw_a.get('earliest_recorded_at')}..{gw_a.get('latest_recorded_at')}"
+                pb = f"{gw_b.get('earliest_recorded_at')}..{gw_b.get('latest_recorded_at')}"
+                gw_period_ok, gw_reason = _periods_comparable(
+                    gw_a.get('earliest_recorded_at'),
+                    gw_a.get('latest_recorded_at'),
+                    gw_b.get('earliest_recorded_at'),
+                    gw_b.get('latest_recorded_at'),
+                )
+                gw_unit_ok = gw_a.get('unit') == gw_b.get('unit')
+                if not gw_unit_ok:
+                    reason = f"Incompatible groundwater depth units ({gw_a.get('unit')} vs {gw_b.get('unit')})."
+                    incompatibility_reasons.append(reason)
+                    skipped_comparisons.append({'domain': 'groundwater', 'period_a': pa, 'period_b': pb, 'reason': reason})
+                elif not gw_period_ok:
+                    periods_compatible = False
+                    incompatibility_reasons.append(gw_reason)
+                    skipped_comparisons.append({'domain': 'groundwater', 'period_a': pa, 'period_b': pb, 'reason': gw_reason})
+                else:
+                    for key, label, unit in (
+                        ('latest_depth_m', 'Latest Groundwater Depth', 'm bgl'),
+                        ('median_depth_m', 'Median Groundwater Depth', 'm bgl'),
+                        ('min_depth_m', 'Shallowest Depth Recorded', 'm bgl'),
+                        ('max_depth_m', 'Deepest Depth Recorded', 'm bgl'),
+                        ('net_observed_change_m', 'Net Observed Depth Change', 'm'),
+                    ):
+                        row = _build_metric_delta(key, label, unit, gw_a.get(key), gw_b.get(key), pa, pb)
+                        if row:
+                            comparable_metrics.append(row)
+            elif gw_a or gw_b:
+                reason = 'Only one selected station holds CGWB groundwater measurements; groundwater delta omitted.'
+                incompatibility_reasons.append(reason)
+                skipped_comparisons.append({'domain': 'groundwater', 'reason': reason})
 
             wq_a = profile_a.get('water_quality_station') or {}
             wq_b = profile_b.get('water_quality_station') or {}
-            if wq_a or wq_b:
-                row_cnt = _build_metric_delta(
-                    'sample_count', 'Water-Quality Sample Count', 'samples', wq_a.get('sample_count'), wq_b.get('sample_count')
+            if wq_a and wq_b:
+                pa = f"{wq_a.get('earliest_sample')}..{wq_a.get('latest_sample')}"
+                pb = f"{wq_b.get('earliest_sample')}..{wq_b.get('latest_sample')}"
+                med_a = wq_a.get('water_medium')
+                med_b = wq_b.get('water_medium')
+                wq_period_ok, wq_reason = _periods_comparable(
+                    wq_a.get('earliest_sample'),
+                    wq_a.get('latest_sample'),
+                    wq_b.get('earliest_sample'),
+                    wq_b.get('latest_sample'),
                 )
-                if row_cnt:
-                    comparable_metrics.append(row_cnt)
-                p_a = wq_a.get('parameters') or {}
-                p_b = wq_b.get('parameters') or {}
-                for field, label, unit in (
-                    ('ph', 'Median pH', 'pH'),
-                    ('tds_mg_l', 'Median TDS', 'mg/L'),
-                    ('nitrate_mg_l', 'Median Nitrate', 'mg/L'),
-                    ('dissolved_oxygen_mg_l', 'Median Dissolved Oxygen', 'mg/L'),
-                ):
-                    va = p_a.get(field, {}).get('median')
-                    vb = p_b.get(field, {}).get('median')
-                    row = _build_metric_delta(f'{field}_median', label, unit, va, vb)
-                    if row:
-                        comparable_metrics.append(row)
+                if med_a != med_b:
+                    reason = (
+                        f'Incompatible water-quality source media ({med_a} vs {med_b}): '
+                        'groundwater borewells (TN SW GW) are not directly compared against surface waterways (CPCB).'
+                    )
+                    incompatibility_reasons.append(reason)
+                    skipped_comparisons.append({'domain': 'water_quality', 'period_a': pa, 'period_b': pb, 'reason': reason})
+                elif not wq_period_ok:
+                    periods_compatible = False
+                    incompatibility_reasons.append(wq_reason)
+                    skipped_comparisons.append({'domain': 'water_quality', 'period_a': pa, 'period_b': pb, 'reason': wq_reason})
+                else:
+                    p_a = wq_a.get('parameters') or {}
+                    p_b = wq_b.get('parameters') or {}
+                    for field, label, unit in (
+                        ('ph', 'Median pH', 'pH'),
+                        ('tds_mg_l', 'Median TDS', 'mg/L'),
+                        ('nitrate_mg_l', 'Median Nitrate', 'mg/L'),
+                        ('dissolved_oxygen_mg_l', 'Median Dissolved Oxygen', 'mg/L'),
+                    ):
+                        va = p_a.get(field, {}).get('median')
+                        vb = p_b.get(field, {}).get('median')
+                        if va is not None and vb is not None:
+                            row = _build_metric_delta(f'{field}_median', label, unit, va, vb, pa, pb)
+                            if row:
+                                comparable_metrics.append(row)
+                        elif va is not None or vb is not None:
+                            skipped_comparisons.append(
+                                {
+                                    'domain': f'water_quality.{field}',
+                                    'period_a': pa,
+                                    'period_b': pb,
+                                    'reason': f'{label} is missing for one station; partial pair omitted rather than zero-filled.',
+                                }
+                            )
+            elif wq_a or wq_b:
+                reason = 'Only one selected station holds water-quality laboratory observations; water-quality delta omitted.'
+                incompatibility_reasons.append(reason)
+                skipped_comparisons.append({'domain': 'water_quality', 'reason': reason})
+
+        is_comparable = bool(same_granularity and comparable_metrics and len(incompatibility_reasons) == 0)
+        if not incompatibility_reasons:
+            summary_note = 'Direct metric deltas reflect compatible units, identical spatial granularity, and comparable observation periods.'
+        else:
+            summary_note = incompatibility_reasons[0]
 
         any_mock = bool(loc_a.is_mock or loc_b.is_mock)
         return Response(
             {
                 'comparability': {
                     'same_granularity': same_granularity,
+                    'periods_comparable': periods_compatible,
+                    'units_verified': True,
+                    'is_scientifically_comparable': is_comparable,
                     'granularity_a': loc_a.location_type,
                     'granularity_b': loc_b.location_type,
-                    'note': (
-                        'Direct metric deltas reflect observed records at identical spatial granularity.'
-                        if same_granularity
-                        else 'Different spatial granularities selected; raw location profiles are returned side-by-side without cross-scale interpolation.'
-                    ),
+                    'incompatibility_reasons': incompatibility_reasons,
+                    'skipped_comparisons': skipped_comparisons,
+                    'note': summary_note,
                 },
                 'location_a': profile_a,
                 'location_b': profile_b,

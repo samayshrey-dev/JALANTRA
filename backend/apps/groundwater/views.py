@@ -22,7 +22,7 @@ from jalnetra_backend.validators import (
     validate_uuid_list_param,
     validate_uuid_param,
 )
-from .aliases import build_alias_groups, resolve_station_alias
+from .aliases import build_alias_analysis, strip_cgwb_station_suffix
 from .models import GroundwaterData
 from .serializers import GroundwaterPredictRequestSerializer
 
@@ -154,7 +154,7 @@ class GroundwaterMeasurementsView(APIView):
         latest_depth = trend[-1]['depth_m_bgl'] if trend else 0.0
         net_change_window = round(trend[-1]['depth_m_bgl'] - trend[0]['depth_m_bgl'], 2) if len(trend) >= 2 else 0.0
 
-        # Compute descriptive statistics per station plus non-destructive alias-group rollups
+        # Compute descriptive statistics per station plus evidence-gated alias rollups
         all_ranged_objs = list(ranged_base.select_related('location').order_by('location_id', 'recorded_at'))
         st_rows = defaultdict(list)
         st_meta = {}
@@ -163,16 +163,12 @@ class GroundwaterMeasurementsView(APIView):
             st_rows[lid].append((rec.recorded_at, float(rec.water_table_depth_m)))
             st_meta[lid] = (rec.location.name, rec.location.code, rec.spatial_resolution)
 
-        alias_groups = build_alias_groups(all_ranged_objs)
-        alias_members_by_group = {
-            g['alias_group_id']: g['grouped_raw_names'] for g in alias_groups
-        }
+        alias_groups, unverified_name_pairs, station_alias_meta = build_alias_analysis(all_ranged_objs)
 
         comparisons = []
         for lid, series_pts in st_rows.items():
             loc_name, loc_code, loc_res = st_meta[lid]
-            alias_id, canonical_name, is_curated = resolve_station_alias(loc_name)
-            grouped_names = alias_members_by_group.get(alias_id, [])
+            meta = station_alias_meta.get(lid, {})
             vals = [p[1] for p in series_pts]
             pre_vals = [p[1] for p in series_pts if p[0].month in (1, 2, 3, 4, 5)]
             post_vals = [p[1] for p in series_pts if p[0].month in (10, 11, 12)]
@@ -183,10 +179,11 @@ class GroundwaterMeasurementsView(APIView):
                     'location_id': lid,
                     'code': loc_code,
                     'location_name': loc_name,
-                    'alias_group_id': alias_id,
-                    'canonical_station_name': canonical_name,
-                    'is_aliased_group': len(grouped_names) > 1 or is_curated,
-                    'grouped_raw_names': grouped_names,
+                    'alias_group_id': meta.get('alias_group_id'),
+                    'canonical_station_name': meta.get('canonical_station_name', strip_cgwb_station_suffix(loc_name)),
+                    'is_aliased_group': bool(meta.get('is_aliased_group', False)),
+                    'evidence_status': meta.get('evidence_status', 'distinct_station'),
+                    'grouped_raw_names': meta.get('grouped_raw_names', [strip_cgwb_station_suffix(loc_name)]),
                     'resolution': loc_res,
                     'latest_depth_m': round(vals[-1], 2),
                     'min_depth_m': round(min(vals), 2),
@@ -259,9 +256,11 @@ class GroundwaterMeasurementsView(APIView):
                 'station_series': station_series,
                 'comparisons': comparisons,
                 'alias_groups': alias_groups,
+                'unverified_name_pairs': unverified_name_pairs,
                 'alias_policy': (
-                    'Original CGWB station identifiers and observations remain unaltered in PostGIS; '
-                    'alias_groups provide read-only continuity across variant CSV station spellings.'
+                    'Original CGWB station IDs, names, and observations remain unaltered. Stations are grouped '
+                    'only when spatial proximity (<= 250 m) and non-conflicting overlapping depths verify a '
+                    'single borehole; divergent or spatially distinct wells stay strictly separate.'
                 ),
                 'is_mock': any_mock,
                 'data_source': 'mock' if any_mock else (source_obj.source_organization if source_obj else 'database'),

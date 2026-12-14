@@ -524,30 +524,22 @@ export const mockDataService = {
           risk_level: 'high',
         },
       ],
-      alias_groups: [
+      alias_groups: [],
+      unverified_name_pairs: [
         {
-          alias_group_id: 'mock-alpha-cluster',
-          canonical_station_name: 'Reference Observation Cluster (Mock)',
-          is_aliased_group: true,
-          member_station_count: 2,
-          member_stations: [
-            { location_id: '22222222-2222-4222-8222-222222222201', code: 'STN-GW-01', location_name: 'Observation Station Alpha (Mock)', raw_station_label: 'Observation Station Alpha (Mock)' },
-            { location_id: '22222222-2222-4222-8222-222222222202', code: 'STN-GW-02', location_name: 'Observation Station Beta (Mock)', raw_station_label: 'Observation Station Beta (Mock)' },
+          candidate_key: 'mock-distinct-stations',
+          candidate_label: 'Observation Station Alpha vs Beta (Mock)',
+          merged: false,
+          evidence_status: 'divergent_simultaneous_readings',
+          divergent_shared_dates: 6,
+          reason: 'Distinct monitoring stations kept strictly separate (never merged).',
+          stations: [
+            { location_id: '22222222-2222-4222-8222-222222222201', code: 'STN-GW-01', location_name: 'Observation Station Alpha (Mock)', raw_station_label: 'Observation Station Alpha (Mock)', observation_count: 6 },
+            { location_id: '22222222-2222-4222-8222-222222222202', code: 'STN-GW-02', location_name: 'Observation Station Beta (Mock)', raw_station_label: 'Observation Station Beta (Mock)', observation_count: 6 },
           ],
-          grouped_raw_names: ['Observation Station Alpha (Mock)', 'Observation Station Beta (Mock)'],
-          observation_count: 6,
-          earliest_recorded_at: '2026-07-01',
-          latest_recorded_at: '2026-12-01',
-          latest_depth_m: 9.9,
-          min_depth_m: 8.6,
-          max_depth_m: 11.8,
-          median_depth_m: 10.1,
-          net_observed_change_m: 1.3,
-          identifiers_preserved: true,
-          series: [],
         },
       ],
-      alias_policy: 'Original station identifiers preserved untouched; mock fallback alias grouping.',
+      alias_policy: 'Original station identifiers preserved untouched; distinct stations never merged.',
       is_mock: true,
       data_source: 'mock',
       provenance: MOCK_PROVENANCE,
@@ -778,16 +770,23 @@ export const mockDataService = {
         source_organization: MOCK_PROVENANCE.source,
         source_url: '',
         dataset_date: MOCK_PROVENANCE.date,
+        publication_date: null,
+        source_updated_date: MOCK_PROVENANCE.date,
         temporal_start: '2026-07-01',
         temporal_end: '2026-12-07',
         update_frequency: 'Synthetic Offline Placeholder',
         last_synced_at: '2026-12-07T00:00:00Z',
+        ingested_at: '2026-12-07T00:00:00Z',
+        geographic_coverage: 'Chennai Synthetic Reference Zones',
+        data_classification: 'mock',
+        observation_date_range: { start: '2026-07-01', end: '2026-12-07' },
         observed_range: { min_date: '2026-07-01', max_date: '2026-12-07' },
         parameter_completeness: { ph: 100, tds_mg_l: 100, nitrate_mg_l: 100 },
         spatial_resolution: 'zone',
         licence: MOCK_PROVENANCE.licence,
         is_mock: true,
         notes: 'Displayed only when backend API is unavailable or inside Vitest offline mode.',
+        total_record_count: MOCK_LOCATIONS.length + 15,
         record_counts: {
           locations: MOCK_LOCATIONS.length,
           groundwater: 6,
@@ -861,22 +860,29 @@ export const mockDataService = {
             }
           : null,
       water_quality_station: null,
-      nearby_monitoring_stations: {
+      monitoring_stations: {
         spatial_resolution: 'station',
-        search_radius_km: 5.0,
-        note: 'Offline mock fallback point station references.',
-        groundwater: [
-          {
-            location_id: '22222222-2222-4222-8222-222222222201',
-            location_name: 'Observation Station Alpha (Mock)',
-            latest_depth_m: 9.9,
-            latest_recorded_at: '2026-12-01',
-            spatial_relation: 'nearby_within_5km',
-            distance_km: 1.8,
-            resolution_note: 'Point monitoring station only; not a ward-wide mean.',
-          },
-        ],
-        water_quality: [],
+        ward_average_computed: false,
+        disclaimer: 'Point station observations only. Outside <= 5 km stations are never averaged into ward values.',
+        inside_ward: {
+          groundwater: [],
+          water_quality: [],
+        },
+        nearby_within_5km: {
+          search_radius_km: 5.0,
+          groundwater: [
+            {
+              location_id: '22222222-2222-4222-8222-222222222201',
+              location_name: 'Observation Station Alpha (Mock)',
+              latest_depth_m: 9.9,
+              latest_recorded_at: '2026-12-01',
+              spatial_relation: 'nearby_within_5km',
+              distance_km: 1.8,
+              resolution_note: 'Point observation OUTSIDE boundary; never treated as a ward average.',
+            },
+          ],
+          water_quality: [],
+        },
       },
       scarcity_resolution_notice: {
         ward_level_available: false,
@@ -929,8 +935,15 @@ export const mockDataService = {
     return {
       comparability: {
         same_granularity: same,
+        periods_comparable: same,
+        units_verified: true,
+        is_scientifically_comparable: same && comparable_metrics.length > 0,
         granularity_a: profA.location.location_type,
         granularity_b: profB.location.location_type,
+        incompatibility_reasons: same
+          ? []
+          : ['Different spatial granularities selected; cross-scale deltas withheld.'],
+        skipped_comparisons: [],
         note: same
           ? 'Offline mock comparison at identical spatial granularity.'
           : 'Different spatial granularities selected; raw side-by-side profiles preserved.',

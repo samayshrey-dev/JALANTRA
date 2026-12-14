@@ -159,6 +159,19 @@ function buildRealRoutesMock() {
           comparisons: [
             { location_id: realLocations[2].id, location_name: 'Adayar_1 (CGWB Well)', latest_depth_m: 3.56, min_depth_m: 1.2, median_depth_m: 2.9, max_depth_m: 5.4, net_observed_change_m: -0.42, pre_monsoon_m: 4.1, post_monsoon_m: 2.6, record_count: 24, risk_score: null, observation_only: true },
           ],
+          alias_groups: [],
+          unverified_name_pairs: [
+            {
+              candidate_key: 'cgwb-adyar-pair',
+              candidate_label: 'Adyar / ADAYAR_1 (CGWB)',
+              merged: false,
+              reason: '965.7 m apart; 2 shared date(s) show conflicting depths — kept strictly separate.',
+              stations: [
+                { location_id: realLocations[2].id, code: 'CGWB-ADAYAR_1', raw_station_label: 'ADAYAR_1', observation_count: 4 },
+                { location_id: '10000000-0000-4000-8000-000000000088', code: 'CGWB-ADYAR', raw_station_label: 'Adyar', observation_count: 5 },
+              ],
+            },
+          ],
           is_mock: false,
           provenance: { source: 'CGWB via NWIC', date: '2025-12-31', licence: 'other-open' },
         },
@@ -314,16 +327,23 @@ function buildRealRoutesMock() {
           results: Array.from({ length: 8 }, (_, idx) => ({
             id: `ds-${idx + 1}`,
             name: `Verified Chennai Dataset ${idx + 1}`,
-            module: idx === 7 ? 'contamination' : 'groundwater',
+            module: idx === 7 ? 'contamination' : idx === 6 ? 'flooding' : 'groundwater',
             source_organization: 'Official Chennai / NWIC Registry',
             dataset_date: '2023-07-13',
+            publication_date: idx === 6 ? '2023-06-01' : null,
+            source_updated_date: '2023-07-13',
+            ingested_at: '2026-12-08T08:00:00Z',
+            geographic_coverage: 'Chennai Study Area',
+            data_classification: idx === 6 ? 'derived' : 'real',
             temporal_start: '1972-08-01',
             temporal_end: '2023-07-13',
             update_frequency: 'Half-Yearly (Manual)',
+            observation_date_range: { start: '1972-08-01', end: '2023-07-13' },
             observed_range: { min_date: '1972-08-01', max_date: '2023-07-13' },
             parameter_completeness: idx === 7 ? { ph: 97.4, tds_mg_l: 89.9 } : {},
             spatial_resolution: 'station',
             licence: 'other-open',
+            total_record_count: 180,
             record_counts: { locations: 10, groundwater: 100, environmental: 20, water_quality: 50 },
           })),
         },
@@ -352,12 +372,22 @@ function buildRealRoutesMock() {
             cflows_hazard_overlap_pct: 10.6,
             historical_hotspot_count: 17,
           },
-          nearby_monitoring_stations: {
+          monitoring_stations: {
             spatial_resolution: 'station',
-            groundwater: [
-              { location_id: realLocations[2].id, location_name: realLocations[2].name, latest_depth_m: 3.56, distance_km: 0.9 },
-            ],
-            water_quality: [],
+            ward_average_computed: false,
+            inside_ward: {
+              groundwater: [
+                { location_id: realLocations[2].id, location_name: 'Inside Boundary Well', latest_depth_m: 3.56, distance_km: 0.4 },
+              ],
+              water_quality: [],
+            },
+            nearby_within_5km: {
+              search_radius_km: 5.0,
+              groundwater: [
+                { location_id: '10000000-0000-4000-8000-000000000077', location_name: 'Outside 5km Well', latest_depth_m: 6.12, distance_km: 2.3 },
+              ],
+              water_quality: [],
+            },
           },
           scarcity_resolution_notice: {
             ward_level_available: false,
@@ -372,14 +402,21 @@ function buildRealRoutesMock() {
         data: {
           comparability: {
             same_granularity: true,
+            periods_comparable: true,
+            units_verified: true,
+            is_scientifically_comparable: true,
             granularity_a: 'zone',
             granularity_b: 'zone',
+            incompatibility_reasons: [],
+            skipped_comparisons: [
+              { domain: 'water_quality', reason: 'Only one station holds lab water-quality readings.' },
+            ],
             note: 'Direct metric deltas reflect observed records at identical spatial granularity.',
           },
           location_a: { location: realLocations[1], terrain_and_infrastructure: { elevation_m: 5.8, drainage_density_km_per_sq_km: 4.16 } },
           location_b: { location: { ...realLocations[1], id: '10000000-0000-4000-8000-000000000099', name: 'Zone 09 Teynampet' }, terrain_and_infrastructure: { elevation_m: 7.4, drainage_density_km_per_sq_km: 6.12 } },
           comparable_metrics: [
-            { key: 'elevation_m', label: 'Mean Elevation', unit: 'm MSL', value_a: 5.8, value_b: 7.4, delta_b_minus_a: 1.6 },
+            { key: 'elevation_m', label: 'Mean Elevation', unit: 'm MSL', value_a: 5.8, value_b: 7.4, delta_b_minus_a: 1.6, period_a: 'static', period_b: 'static' },
           ],
           is_mock: false,
         },
@@ -529,20 +566,23 @@ describe('Phase 4D Live API Integration & Offline Fallback', () => {
     expect(await screen.findByRole('button', { name: /CGWB GWR Blocks \(16\)/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Drilldown Zone to Child Wards/i })).toBeInTheDocument();
     expect(await screen.findByTestId('ward-profile-drawer')).toBeInTheDocument();
+    expect(screen.getByTestId('stations-inside-ward')).toHaveTextContent(/Inside Boundary Well/i);
+    expect(screen.getByTestId('stations-nearby-outside')).toHaveTextContent(/Outside 5km Well/i);
     expect(screen.getByText(/82\.4 km \(340\)/i)).toBeInTheDocument();
 
     renderLivePage(<ReportsPage />);
     await user.click(await screen.findByRole('tab', { name: /Dataset Explorer & Provenance/i }));
     expect(await screen.findByText(/Verified Chennai Dataset 8/i)).toBeInTheDocument();
     expect(screen.getByText(/97\.4%/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Not separately published/i).length).toBeGreaterThanOrEqual(1);
 
-    // Filter Dataset Explorer to contamination only
-    await user.click(screen.getByRole('button', { name: 'contamination' }));
-    expect(screen.queryByText(/^Verified Chennai Dataset 1$/i)).not.toBeInTheDocument();
-    expect(screen.getByText(/Verified Chennai Dataset 8/i)).toBeInTheDocument();
+    // Filter Dataset Explorer by classification (Derived -> dataset 7 only)
+    await user.click(screen.getByRole('button', { name: 'Derived' }));
+    expect(screen.getByText(/Verified Chennai Dataset 7/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Verified Chennai Dataset 8/i)).not.toBeInTheDocument();
   });
 
-  it('renders ComparePage with side-by-side deltas and renders GroundwaterPage Alias Clusters', async () => {
+  it('renders ComparePage skipped/comparable checks and GroundwaterPage kept-separate pairs', async () => {
     globalThis.__JALNETRA_TEST_LIVE_API__ = true;
     buildRealRoutesMock();
     const user = userEvent.setup();
@@ -550,10 +590,12 @@ describe('Phase 4D Live API Integration & Offline Fallback', () => {
     renderLivePage(<ComparePage />);
     expect(await screen.findByText(/Comparable Spatial Granularity \(zone vs zone\)/i)).toBeInTheDocument();
     expect(screen.getByText(/\+1\.6/)).toBeInTheDocument();
+    expect(screen.getByText(/Skipped \/ Non-Comparable Domains/i)).toBeInTheDocument();
 
     renderLivePage(<GroundwaterPage />);
-    const aliasTab = await screen.findByRole('tab', { name: /Alias Clusters/i });
+    const aliasTab = await screen.findByRole('tab', { name: /Alias & Pair Audit/i });
     await user.click(aliasTab);
-    expect(await screen.findByText(/CGWB Station Alias Clusters/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Name-Similar Wells Kept Strictly Separate/i)).toBeInTheDocument();
+    expect(screen.getByText(/NOT MERGED/i)).toBeInTheDocument();
   });
 });

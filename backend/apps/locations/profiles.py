@@ -1,14 +1,15 @@
-"""PostGIS-backed location terrain, infrastructure, and monitoring-station profile builder."""
+"""Optimized PostGIS terrain, infrastructure, and separated station profile builder."""
 
+from collections import defaultdict
 import statistics
 from django.contrib.gis.db.models.functions import Distance, Transform
 from django.contrib.gis.geos import Point
-from django.db.models import F
+from django.db.models import BooleanField, Case, F, Value, When
 
 from apps.analytics.models import EnvironmentalData
 from apps.contamination.models import WaterQualityData
 from apps.flooding.views import _elevation_tier, _parse_flood_source_ref
-from apps.groundwater.aliases import resolve_station_alias
+from apps.groundwater.aliases import build_alias_analysis, resolve_station_alias
 from apps.groundwater.models import GroundwaterData
 from apps.locations.models import Location
 
@@ -34,20 +35,21 @@ def _reference_point_4326(loc):
     return None
 
 
-def _summarize_gw_station(loc, gw_records):
+def _summarize_gw_station(loc, gw_records, alias_meta=None):
     if not gw_records:
         return None
     vals = [float(r.water_table_depth_m) for r in gw_records]
-    alias_id, canonical_name, is_curated = resolve_station_alias(loc.name)
+    _, fallback_canonical, _ = resolve_station_alias(loc.name)
+    meta = alias_meta or {}
     latest = gw_records[-1]
     earliest = gw_records[0]
     return {
         'location_id': str(loc.id),
         'code': loc.code,
         'location_name': loc.name,
-        'alias_group_id': alias_id,
-        'canonical_station_name': canonical_name,
-        'is_curated_alias': is_curated,
+        'alias_group_id': meta.get('alias_group_id'),
+        'canonical_station_name': meta.get('canonical_station_name', fallback_canonical),
+        'is_aliased_group': bool(meta.get('is_aliased_group', False)),
         'spatial_resolution': latest.spatial_resolution,
         'observation_count': len(vals),
         'earliest_recorded_at': earliest.recorded_at.date().isoformat(),
@@ -58,6 +60,7 @@ def _summarize_gw_station(loc, gw_records):
         'median_depth_m': round(statistics.median(vals), 2),
         'net_observed_change_m': round(vals[-1] - vals[0], 2) if len(vals) >= 2 else 0.0,
         'unit': 'm bgl',
+        'dataset_name': latest.dataset_source.name if latest.dataset_source_id else None,
         'dataset_source': latest.dataset_source.source_organization if latest.dataset_source_id else None,
         'observation_only': True,
         'risk_score': None,
@@ -94,12 +97,15 @@ def _summarize_wq_station(loc, wq_records):
                 'max': round(max(vals), 2),
                 'latest': round(vals[-1], 2),
             }
+    ds_name = latest.dataset_source.name if latest.dataset_source_id else ''
+    water_medium = 'surface_water' if 'CPCB' in ds_name.upper() else 'groundwater'
     return {
         'location_id': str(loc.id),
         'code': loc.code,
         'location_name': loc.name,
         'spatial_resolution': latest.spatial_resolution,
-        'dataset_name': latest.dataset_source.name if latest.dataset_source_id else None,
+        'water_medium': water_medium,
+        'dataset_name': ds_name or None,
         'dataset_source': latest.dataset_source.source_organization if latest.dataset_source_id else None,
         'sample_count': total,
         'earliest_sample': earliest.sampled_at.date().isoformat(),
@@ -112,78 +118,138 @@ def _summarize_wq_station(loc, wq_records):
     }
 
 
-def _find_spatial_stations(loc, module_kind, include_mock=False, radius_m=5000.0, limit=5):
-    """Find stations inside boundary or nearest within radius_m via EPSG:32644 distance."""
-    rel_filter = {'groundwater_records__isnull': False} if module_kind == 'groundwater' else {'water_quality_records__isnull': False}
-    qs = Location.objects.filter(
+def _find_spatial_stations_separated(loc, include_mock=False, radius_m=5000.0, limit=5):
+    """Fetch inside-boundary and <=5km outside stations in batched non-N+1 PostGIS queries."""
+    ref_pt = _reference_point_4326(loc)
+    if ref_pt is None and loc.boundary is None:
+        return {'inside_gw': [], 'inside_wq': [], 'nearby_gw': [], 'nearby_wq': []}
+
+    base_qs = Location.objects.filter(
         city__iexact=loc.city,
         location_type='station',
         centroid__isnull=False,
-        **rel_filter,
-    ).distinct()
-
-    if not include_mock and qs.filter(is_mock=False).exists():
-        qs = qs.filter(is_mock=False)
+    )
+    if not include_mock and base_qs.filter(is_mock=False).exists():
+        base_qs = base_qs.filter(is_mock=False)
     elif include_mock and loc.is_mock:
-        qs = qs.filter(is_mock=True)
-
-    ref_pt = _reference_point_4326(loc)
-    matched = []
-    seen_ids = set()
+        base_qs = base_qs.filter(is_mock=True)
 
     if loc.boundary is not None:
-        inside_qs = qs.filter(centroid__intersects=loc.boundary)
-        if ref_pt is not None:
-            ref_utm = Point(ref_pt.x, ref_pt.y, srid=4326)
-            ref_utm.transform(32644)
-            inside_qs = inside_qs.annotate(dist_m=Distance(Transform(F('centroid'), 32644), ref_utm)).order_by('dist_m')
-        for st in inside_qs[:limit]:
-            dist_m = getattr(st, 'dist_m', None)
-            dist_km = round(dist_m.m / 1000.0, 2) if dist_m is not None else 0.0
-            seen_ids.add(st.id)
-            matched.append((st, 'inside_boundary', dist_km))
+        base_qs = base_qs.annotate(
+            is_inside=Case(
+                When(centroid__intersects=loc.boundary, then=Value(True)),
+                default=Value(False),
+                output_field=BooleanField(),
+            )
+        )
+    else:
+        base_qs = base_qs.annotate(is_inside=Value(False, output_field=BooleanField()))
 
-    if ref_pt is not None and len(matched) < limit:
+    if ref_pt is not None:
         ref_utm = Point(ref_pt.x, ref_pt.y, srid=4326)
         ref_utm.transform(32644)
-        nearby_qs = (
-            qs.exclude(id__in=seen_ids)
-            .annotate(dist_m=Distance(Transform(F('centroid'), 32644), ref_utm))
-            .order_by('dist_m')
+        base_qs = base_qs.annotate(dist_m=Distance(Transform(F('centroid'), 32644), ref_utm)).order_by(
+            '-is_inside', 'dist_m'
         )
-        for st in nearby_qs[: limit * 2]:
-            d_m = st.dist_m.m if st.dist_m is not None else None
-            if d_m is not None and d_m <= radius_m:
-                matched.append((st, 'nearby_within_5km', round(d_m / 1000.0, 2)))
-            if len(matched) >= limit:
-                break
+    else:
+        base_qs = base_qs.order_by('-is_inside', 'name')
 
-    out = []
-    for st, spatial_rel, dist_km in matched:
-        if module_kind == 'groundwater':
-            gw_recs = list(
-                GroundwaterData.objects.select_related('dataset_source')
-                .filter(location=st, is_mock=st.is_mock)
-                .order_by('recorded_at')
+    # Single query each for candidate GW & WQ stations
+    gw_candidates = list(base_qs.filter(groundwater_records__isnull=False).distinct()[: limit * 4])
+    wq_candidates = list(base_qs.filter(water_quality_records__isnull=False).distinct()[: limit * 4])
+
+    def _split_buckets(candidates):
+        inside, nearby = [], []
+        for st in candidates:
+            d_m = st.dist_m.m if getattr(st, 'dist_m', None) is not None else None
+            dist_km = round(d_m / 1000.0, 2) if d_m is not None else 0.0
+            if getattr(st, 'is_inside', False):
+                if len(inside) < limit:
+                    inside.append((st, 'inside_ward', dist_km))
+            elif d_m is not None and d_m <= radius_m:
+                if len(nearby) < limit:
+                    nearby.append((st, 'nearby_within_5km', dist_km))
+        return inside, nearby
+
+    inside_gw_meta, nearby_gw_meta = _split_buckets(gw_candidates)
+    inside_wq_meta, nearby_wq_meta = _split_buckets(wq_candidates)
+
+    gw_ids = [st.id for st, _, _ in (inside_gw_meta + nearby_gw_meta)]
+    wq_ids = [st.id for st, _, _ in (inside_wq_meta + nearby_wq_meta)]
+
+    # 1 batched query for all GW observations + 1 batched query for all WQ observations (zero N+1)
+    gw_by_loc = defaultdict(list)
+    if gw_ids:
+        gw_batch = list(
+            GroundwaterData.objects.select_related('location', 'dataset_source')
+            .filter(location_id__in=gw_ids, is_mock=loc.is_mock if include_mock else False)
+            .order_by('location_id', 'recorded_at')
+        )
+        if not gw_batch and include_mock:
+            gw_batch = list(
+                GroundwaterData.objects.select_related('location', 'dataset_source')
+                .filter(location_id__in=gw_ids)
+                .order_by('location_id', 'recorded_at')
             )
-            summary = _summarize_gw_station(st, gw_recs)
-        else:
-            wq_recs = list(
+        for rec in gw_batch:
+            gw_by_loc[rec.location_id].append(rec)
+
+    wq_by_loc = defaultdict(list)
+    if wq_ids:
+        wq_batch = list(
+            WaterQualityData.objects.select_related('dataset_source')
+            .filter(location_id__in=wq_ids, is_mock=loc.is_mock if include_mock else False)
+            .order_by('location_id', 'sampled_at')
+        )
+        if not wq_batch and include_mock:
+            wq_batch = list(
                 WaterQualityData.objects.select_related('dataset_source')
-                .filter(location=st, is_mock=st.is_mock)
-                .order_by('sampled_at')
+                .filter(location_id__in=wq_ids)
+                .order_by('location_id', 'sampled_at')
             )
-            summary = _summarize_wq_station(st, wq_recs)
-        if summary:
-            summary['spatial_relation'] = spatial_rel
-            summary['distance_km'] = dist_km
-            summary['resolution_note'] = 'Point monitoring station only; not a ward-wide mean.'
-            out.append(summary)
-    return out
+        for rec in wq_batch:
+            wq_by_loc[rec.location_id].append(rec)
+
+    def _hydrate_gw(pairs):
+        items = []
+        for st, rel, dist_km in pairs:
+            summary = _summarize_gw_station(st, gw_by_loc.get(st.id, []))
+            if summary:
+                summary['spatial_relation'] = rel
+                summary['distance_km'] = dist_km
+                summary['resolution_note'] = (
+                    'Point observation inside ward boundary; not a ward-wide mean.'
+                    if rel == 'inside_ward'
+                    else 'Point observation OUTSIDE ward boundary (within 5 km); never treated as a ward value.'
+                )
+                items.append(summary)
+        return items
+
+    def _hydrate_wq(pairs):
+        items = []
+        for st, rel, dist_km in pairs:
+            summary = _summarize_wq_station(st, wq_by_loc.get(st.id, []))
+            if summary:
+                summary['spatial_relation'] = rel
+                summary['distance_km'] = dist_km
+                summary['resolution_note'] = (
+                    'Point water-quality sample inside ward boundary; not a ward-wide average.'
+                    if rel == 'inside_ward'
+                    else 'Point water-quality station OUTSIDE ward boundary (within 5 km); never treated as a ward value.'
+                )
+                items.append(summary)
+        return items
+
+    return {
+        'inside_gw': _hydrate_gw(inside_gw_meta),
+        'inside_wq': _hydrate_wq(inside_wq_meta),
+        'nearby_gw': _hydrate_gw(nearby_gw_meta),
+        'nearby_wq': _hydrate_wq(nearby_wq_meta),
+    }
 
 
 def build_location_profile(loc, include_mock=False):
-    """Build complete PostGIS terrain, drainage, flood susceptibility, and monitoring profile."""
+    """Build PostGIS terrain, drainage, susceptibility, and separated station profile."""
     area_km2 = float(loc.area_sq_km) if loc.area_sq_km is not None else None
     elev_m = float(loc.elevation_m) if loc.elevation_m is not None else None
 
@@ -225,16 +291,17 @@ def build_location_profile(loc, include_mock=False):
 
     gw_station_summary = None
     wq_station_summary = None
-    nearby_gw = []
-    nearby_wq = []
+    station_buckets = {'inside_gw': [], 'inside_wq': [], 'nearby_gw': [], 'nearby_wq': []}
 
     if loc.location_type == 'station':
         gw_recs = list(
-            GroundwaterData.objects.select_related('dataset_source')
+            GroundwaterData.objects.select_related('location', 'dataset_source')
             .filter(location=loc, is_mock=loc.is_mock)
             .order_by('recorded_at')
         )
-        gw_station_summary = _summarize_gw_station(loc, gw_recs)
+        if gw_recs:
+            _, _, st_meta = build_alias_analysis(gw_recs)
+            gw_station_summary = _summarize_gw_station(loc, gw_recs, st_meta.get(str(loc.id)))
 
         wq_recs = list(
             WaterQualityData.objects.select_related('dataset_source')
@@ -243,8 +310,7 @@ def build_location_profile(loc, include_mock=False):
         )
         wq_station_summary = _summarize_wq_station(loc, wq_recs)
     elif loc.location_type in ('ward', 'zone'):
-        nearby_gw = _find_spatial_stations(loc, 'groundwater', include_mock=include_mock)
-        nearby_wq = _find_spatial_stations(loc, 'contamination', include_mock=include_mock)
+        station_buckets = _find_spatial_stations_separated(loc, include_mock=include_mock)
 
     child_wards_count = (
         loc.children.filter(location_type='ward', is_mock=loc.is_mock).count()
@@ -286,12 +352,22 @@ def build_location_profile(loc, include_mock=False):
         'terrain_and_infrastructure': terrain_and_infrastructure,
         'groundwater_station': gw_station_summary,
         'water_quality_station': wq_station_summary,
-        'nearby_monitoring_stations': {
+        'monitoring_stations': {
             'spatial_resolution': 'station',
-            'search_radius_km': 5.0,
-            'note': 'Monitoring stations inside boundary or within 5 km (EPSG:32644 geodesic distance). Point observations do not represent full ward averages.',
-            'groundwater': nearby_gw,
-            'water_quality': nearby_wq,
+            'ward_average_computed': False,
+            'disclaimer': (
+                'Point monitoring readings only. Stations inside the ward boundary are explicitly '
+                'separated from nearby outside stations (<= 5 km), which are never treated as ward averages.'
+            ),
+            'inside_ward': {
+                'groundwater': station_buckets['inside_gw'],
+                'water_quality': station_buckets['inside_wq'],
+            },
+            'nearby_within_5km': {
+                'search_radius_km': 5.0,
+                'groundwater': station_buckets['nearby_gw'],
+                'water_quality': station_buckets['nearby_wq'],
+            },
         },
         'scarcity_resolution_notice': {
             'ward_level_available': False,
@@ -300,7 +376,7 @@ def build_location_profile(loc, include_mock=False):
         },
         'limitations': [
             'Flood terrain and SWD metrics represent static susceptibility factors, not real-time flood forecasting.',
-            'Groundwater and water-quality stations are point observations tagged at station resolution.',
+            'Groundwater and water-quality stations are point observations tagged at station resolution; nearby <= 5 km stations lie outside the ward.',
             'Water scarcity metrics remain strictly city/six-reservoir macro resolution.',
             'Drinking-water potability is never inferred without validated full laboratory evidence.',
         ],

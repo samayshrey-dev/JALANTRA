@@ -29,6 +29,7 @@ export default function ReportsPage() {
   const [exporting, setExporting] = useState(false);
   const [datasetSearch, setDatasetSearch] = useState('');
   const [datasetModule, setDatasetModule] = useState('all');
+  const [datasetClassFilter, setDatasetClassFilter] = useState('all');
 
   const { data, loading, error, refetch } = useAsyncData(
     async () => {
@@ -52,12 +53,15 @@ export default function ReportsPage() {
   const summary = data?.summary || {};
   const datasets = data?.prov?.results || [];
   const filteredDatasets = datasets.filter((ds) => {
+    const dsClass = ds.is_mock ? 'mock' : ds.data_classification || 'real';
     if (datasetModule !== 'all' && ds.module !== datasetModule) return false;
+    if (datasetClassFilter !== 'all' && dsClass !== datasetClassFilter) return false;
     if (!datasetSearch.trim()) return true;
     const q = datasetSearch.toLowerCase();
     return (
       (ds.name || '').toLowerCase().includes(q) ||
       (ds.source_organization || '').toLowerCase().includes(q) ||
+      (ds.geographic_coverage || '').toLowerCase().includes(q) ||
       (ds.licence || '').toLowerCase().includes(q) ||
       (ds.notes || '').toLowerCase().includes(q)
     );
@@ -390,32 +394,61 @@ export default function ReportsPage() {
                       key={mod}
                       type="button"
                       onClick={() => setDatasetModule(mod)}
-                      className={`rounded-sm border px-2.5 py-1 text-[11px] capitalize transition-colors ${
-                        datasetModule === mod
-                          ? 'border-[#62B6C9] bg-[#31566B] text-white'
-                          : 'border-white/15 bg-[#071725] text-[#A6AFB5] hover:text-white'
-                      }`}
+                      className={`rounded-sm border px-2.5 py-1 text-[11px] capitalize transition-colors ${datasetModule === mod
+                        ? 'border-[#62B6C9] bg-[#31566B] text-white'
+                        : 'border-white/15 bg-[#071725] text-[#A6AFB5] hover:text-white'
+                        }`}
                     >
                       {mod}
                     </button>
                   ))}
                 </div>
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Dataset classification filter">
+                  {[
+                    { key: 'all', label: 'All Types' },
+                    { key: 'real', label: 'Real' },
+                    { key: 'derived', label: 'Derived' },
+                    { key: 'mock', label: 'Mock' },
+                  ].map((cls) => (
+                    <button
+                      key={cls.key}
+                      type="button"
+                      onClick={() => setDatasetClassFilter(cls.key)}
+                      className={`rounded-sm border px-2.5 py-1 text-[11px] transition-colors ${
+                        datasetClassFilter === cls.key
+                          ? 'border-[#62B6C9] bg-[#102A3A] text-[#62B6C9]'
+                          : 'border-white/15 bg-[#071725] text-[#A6AFB5] hover:text-white'
+                      }`}
+                    >
+                      {cls.label}
+                    </button>
+                  ))}
+                </div>
               </div>
+              <p className="text-[11px] text-[#A6AFB5]">
+                Note: Observation window, source publication date, source update date, and pipeline ingestion timestamp are displayed separately. Ingestion timestamps never represent data freshness.
+              </p>
 
               {filteredDatasets.length === 0 ? (
                 <p className="py-6 text-center text-xs text-[#A6AFB5]">
-                  No datasets match your current search or module filter.
+                  No datasets match your current search, module, or classification filter.
                 </p>
               ) : (
                 <div className="grid grid-cols-1 gap-4 text-xs md:grid-cols-2">
                   {filteredDatasets.map((ds) => {
                     const compEntries = Object.entries(ds.parameter_completeness || {});
-                    const temporalLabel =
-                      ds.temporal_start && ds.temporal_end
-                        ? `${ds.temporal_start} → ${ds.temporal_end}`
-                        : ds.observed_range?.min_date && ds.observed_range?.max_date
-                        ? `${ds.observed_range.min_date} → ${ds.observed_range.max_date}`
-                        : ds.dataset_date;
+                    const obsStart = ds.observation_date_range?.start || ds.temporal_start || ds.observed_range?.min_date;
+                    const obsEnd = ds.observation_date_range?.end || ds.temporal_end || ds.observed_range?.max_date;
+                    const obsLabel = obsStart && obsEnd ? `${obsStart} → ${obsEnd}` : ds.dataset_date;
+                    const dsClass = ds.is_mock ? 'mock' : ds.data_classification || 'real';
+                    const totalCount =
+                      ds.total_record_count ??
+                      (ds.record_counts
+                        ? ds.record_counts.locations +
+                          ds.record_counts.groundwater +
+                          ds.record_counts.environmental +
+                          ds.record_counts.water_quality
+                        : null);
                     return (
                       <article key={ds.id} className="space-y-2.5 rounded border border-white/10 bg-[#050C1A] p-4">
                         <div className="flex items-start justify-between gap-2">
@@ -423,16 +456,36 @@ export default function ReportsPage() {
                             <Database className="h-4 w-4 shrink-0 text-[#28D7FF]" />
                             <h3 className="font-medium text-[#F4F8FF]">{ds.name}</h3>
                           </div>
-                          <span className="shrink-0 rounded border border-white/10 bg-[#0B172C] px-2 py-0.5 font-mono text-[10px] text-[#28D7FF]">
-                            res: {ds.spatial_resolution}
-                          </span>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <span
+                              className={`rounded border px-2 py-0.5 font-mono text-[10px] uppercase ${
+                                dsClass === 'mock'
+                                  ? 'border-amber-400/40 bg-amber-950/40 text-amber-200'
+                                  : dsClass === 'derived'
+                                  ? 'border-sky-400/40 bg-sky-950/40 text-sky-200'
+                                  : 'border-emerald-400/40 bg-emerald-950/40 text-emerald-200'
+                              }`}
+                            >
+                              {dsClass}
+                            </span>
+                            <span className="rounded border border-white/10 bg-[#0B172C] px-2 py-0.5 font-mono text-[10px] text-[#28D7FF]">
+                              res: {ds.spatial_resolution}
+                            </span>
+                          </div>
                         </div>
                         <p className="text-[#C8D6E8]">{ds.source_organization}</p>
+                        {ds.geographic_coverage && (
+                          <p className="text-[11px] text-[#A6AFB5]">
+                            Coverage: <span className="text-[#F4F1EA]">{ds.geographic_coverage}</span>
+                          </p>
+                        )}
                         <div className="grid grid-cols-2 gap-1.5 font-mono text-[11px] text-[#A6AFB5]">
-                          <span>Window: {temporalLabel}</span>
-                          <span>Latest: {ds.dataset_date}</span>
+                          <span>Observed: {obsLabel}</span>
+                          <span>Source Updated: {ds.source_updated_date || ds.dataset_date}</span>
+                          <span>Published: {ds.publication_date || 'Not separately published'}</span>
+                          <span>Ingested (DB): {ds.ingested_at ? formatDateTime(ds.ingested_at) : formatDateTime(ds.created_at)}</span>
                           <span>Cadence: {ds.update_frequency || 'Archived'}</span>
-                          <span>Module: {ds.module}</span>
+                          <span>Total Records: {totalCount ?? '—'}</span>
                         </div>
                         <p className="font-mono text-[10px] text-[#7E95B3]">
                           Licence: {ds.licence}
