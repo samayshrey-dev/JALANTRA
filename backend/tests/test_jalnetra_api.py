@@ -1521,6 +1521,16 @@ def test_phase5a_location_profile_separated_stations_empty_ward_and_queries(djan
         dataset_source=src,
         is_mock=False,
     )
+    st_edge = Location.objects.create(
+        name='Perimeter Touching (CGWB Well)',
+        code='CGWB-EDGE',
+        location_type='station',
+        city='Chennai',
+        centroid=Point(80.260, 13.010, srid=4326),  # lies strictly on east edge of poly_a
+        supported_modules=['groundwater'],
+        dataset_source=src,
+        is_mock=False,
+    )
     st_nearby = Location.objects.create(
         name='Outside Nearby (CGWB Well)',
         code='CGWB-NEARBY-OUT',
@@ -1541,7 +1551,7 @@ def test_phase5a_location_profile_separated_stations_empty_ward_and_queries(djan
         dataset_source=src,
         is_mock=True,
     )
-    for st, depth, mk in ((st_inside, '5.400', False), (st_nearby, '7.100', False), (st_mock, '9.900', True)):
+    for st, depth, mk in ((st_inside, '5.400', False), (st_edge, '6.000', False), (st_nearby, '7.100', False), (st_mock, '9.900', True)):
         GroundwaterData.objects.create(
             location=st,
             dataset_source=src,
@@ -1563,7 +1573,8 @@ def test_phase5a_location_profile_separated_stations_empty_ward_and_queries(djan
     inside_codes = [s['code'] for s in pjs['monitoring_stations']['inside_ward']['groundwater']]
     nearby_codes = [s['code'] for s in pjs['monitoring_stations']['nearby_within_5km']['groundwater']]
     assert inside_codes == ['CGWB-KOTTUR']
-    assert nearby_codes == ['CGWB-NEARBY-OUT']
+    assert 'CGWB-EDGE' in nearby_codes
+    assert 'CGWB-NEARBY-OUT' in nearby_codes
     assert 'MOCK-ST-1' not in inside_codes
 
     # Empty ward with zero environmental or station data degrades cleanly without fake defaults

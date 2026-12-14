@@ -4,7 +4,7 @@ from collections import defaultdict
 import statistics
 from django.contrib.gis.db.models.functions import Distance, Transform
 from django.contrib.gis.geos import Point
-from django.db.models import BooleanField, Case, F, Value, When
+from django.db.models import BooleanField, Case, Exists, F, OuterRef, Value, When
 
 from apps.analytics.models import EnvironmentalData
 from apps.contamination.models import WaterQualityData
@@ -129,7 +129,8 @@ def _find_spatial_stations_separated(loc, include_mock=False, radius_m=5000.0, l
         location_type='station',
         centroid__isnull=False,
     )
-    if not include_mock and base_qs.filter(is_mock=False).exists():
+    has_real = base_qs.filter(is_mock=False).exists()
+    if not include_mock and has_real:
         base_qs = base_qs.filter(is_mock=False)
     elif include_mock and loc.is_mock:
         base_qs = base_qs.filter(is_mock=True)
@@ -137,7 +138,7 @@ def _find_spatial_stations_separated(loc, include_mock=False, radius_m=5000.0, l
     if loc.boundary is not None:
         base_qs = base_qs.annotate(
             is_inside=Case(
-                When(centroid__intersects=loc.boundary, then=Value(True)),
+                When(centroid__within=loc.boundary, then=Value(True)),
                 default=Value(False),
                 output_field=BooleanField(),
             )
@@ -154,9 +155,22 @@ def _find_spatial_stations_separated(loc, include_mock=False, radius_m=5000.0, l
     else:
         base_qs = base_qs.order_by('-is_inside', 'name')
 
-    # Single query each for candidate GW & WQ stations
-    gw_candidates = list(base_qs.filter(groundwater_records__isnull=False).distinct()[: limit * 4])
-    wq_candidates = list(base_qs.filter(water_quality_records__isnull=False).distinct()[: limit * 4])
+    gw_exists = Exists(
+        GroundwaterData.objects.filter(
+            location_id=OuterRef('pk'),
+            **({'is_mock': False} if (not include_mock and has_real) else ({'is_mock': loc.is_mock} if include_mock else {})),
+        )
+    )
+    wq_exists = Exists(
+        WaterQualityData.objects.filter(
+            location_id=OuterRef('pk'),
+            **({'is_mock': False} if (not include_mock and has_real) else ({'is_mock': loc.is_mock} if include_mock else {})),
+        )
+    )
+
+    # Single Exists semi-join query each (no JOIN + DISTINCT ORDER BY collision in PostGIS)
+    gw_candidates = list(base_qs.filter(gw_exists)[: limit * 4])
+    wq_candidates = list(base_qs.filter(wq_exists)[: limit * 4])
 
     def _split_buckets(candidates):
         inside, nearby = [], []
@@ -180,34 +194,26 @@ def _find_spatial_stations_separated(loc, include_mock=False, radius_m=5000.0, l
     # 1 batched query for all GW observations + 1 batched query for all WQ observations (zero N+1)
     gw_by_loc = defaultdict(list)
     if gw_ids:
-        gw_batch = list(
-            GroundwaterData.objects.select_related('location', 'dataset_source')
-            .filter(location_id__in=gw_ids, is_mock=loc.is_mock if include_mock else False)
-            .order_by('location_id', 'recorded_at')
+        gw_qs = GroundwaterData.objects.select_related('location', 'dataset_source').filter(
+            location_id__in=gw_ids
         )
-        if not gw_batch and include_mock:
-            gw_batch = list(
-                GroundwaterData.objects.select_related('location', 'dataset_source')
-                .filter(location_id__in=gw_ids)
-                .order_by('location_id', 'recorded_at')
-            )
-        for rec in gw_batch:
+        if not include_mock and has_real:
+            gw_qs = gw_qs.filter(is_mock=False)
+        elif include_mock:
+            gw_qs = gw_qs.filter(is_mock=loc.is_mock)
+        for rec in gw_qs.order_by('location_id', 'recorded_at'):
             gw_by_loc[rec.location_id].append(rec)
 
     wq_by_loc = defaultdict(list)
     if wq_ids:
-        wq_batch = list(
-            WaterQualityData.objects.select_related('dataset_source')
-            .filter(location_id__in=wq_ids, is_mock=loc.is_mock if include_mock else False)
-            .order_by('location_id', 'sampled_at')
+        wq_qs = WaterQualityData.objects.select_related('dataset_source').filter(
+            location_id__in=wq_ids
         )
-        if not wq_batch and include_mock:
-            wq_batch = list(
-                WaterQualityData.objects.select_related('dataset_source')
-                .filter(location_id__in=wq_ids)
-                .order_by('location_id', 'sampled_at')
-            )
-        for rec in wq_batch:
+        if not include_mock and has_real:
+            wq_qs = wq_qs.filter(is_mock=False)
+        elif include_mock:
+            wq_qs = wq_qs.filter(is_mock=loc.is_mock)
+        for rec in wq_qs.order_by('location_id', 'sampled_at'):
             wq_by_loc[rec.location_id].append(rec)
 
     def _hydrate_gw(pairs):
